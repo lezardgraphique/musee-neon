@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Musée néon</title>
+<meta name="claude:search" content="Musée virtuel en 3D dans un univers néon rose et cyan. On parcourt un hall sombre avec une aile photographie et une aile dessin, on touche le sol ou une œuvre pour s'y rendre, on lit les cartels, et on peut ajouter ses propres images qui restent gardées. Ressemble à une galerie d'art virtuelle ou une exposition en ligne interactive.">
+<style>
+:root{color-scheme:dark;--bg:#07060c;--ink:#f4f0ff;--pink:#ff2d95;--cyan:#22e4ff;--panel:rgba(12,10,22,.82)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Outfit",system-ui,sans-serif;overflow:hidden}
+button,label.btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid rgba(255,45,149,.6);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;-webkit-tap-highlight-color:transparent}
+button:hover,label.btn:hover{border-color:var(--pink);box-shadow:0 0 14px rgba(255,45,149,.55)}
+button:focus-visible,label.btn:focus-within{outline:2px solid var(--cyan);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<style>
+#scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;pointer-events:none;background:linear-gradient(#07060ce6,#07060c00)}
+header>*{pointer-events:auto}
+h1{margin:0;font:400 clamp(26px,6vw,44px)/1.05 "Monoton",sans-serif;color:#ffd6ec;text-shadow:0 0 6px var(--pink),0 0 18px var(--pink)}
+.sub{margin:2px 0 0;font-size:13px;color:#c9c0e8}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+#reset{display:none;border-color:rgba(255,255,255,.25)}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:#c9c0e8}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+</style>
+<div id="load">Ouverture du musée…</div>
+<canvas id="scene" aria-label="Hall du musée virtuel en 3D"></canvas>
+<header>
+  <div>
+    <h1>Musée néon</h1>
+    <p class="sub" id="sub">Aile photo à gauche, aile dessin à droite · œuvres d'exemple</p>
+  </div>
+  <div class="acts">
+    <label class="btn" for="files">Ajouter mes images<input id="files" type="file" accept="image/*" multiple></label>
+    <button id="reset">Retirer mes images</button>
+  </div>
+</header>
+
+<style>
+#bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none;background:linear-gradient(#07060c00,#07060ce6)}
+#bar>*{pointer-events:auto}
+#card{width:min(560px,100%);background:var(--panel);border:1px solid rgba(34,228,255,.45);border-radius:16px;padding:12px 16px;display:none}
+#card.on{display:block}
+#card h2{margin:0;font-size:19px;line-height:1.2}
+#card p{margin:4px 0 0;font-size:14px;color:#c9c0e8}
+#card .wing{color:var(--pink);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#hint{font-size:13px;color:#a99fce;text-align:center;margin:0}
+#joy{position:fixed;left:16px;bottom:calc(150px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;border:1px solid rgba(255,45,149,.6);background:rgba(12,10,22,.6);touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:radial-gradient(#ffd6ec,#ff2d95);box-shadow:0 0 12px #ff2d95;pointer-events:none}
+#plan{position:fixed;right:16px;top:50%;transform:translateY(-50%);width:62px;height:210px;border:1px solid rgba(34,228,255,.5);border-radius:10px;background:rgba(12,10,22,.65)}
+#plan button{position:absolute;width:22px;height:22px;min-height:0;padding:0;margin:-11px;border-radius:4px;font-size:11px;justify-content:center}
+#plan .ph{border-color:var(--pink)}#plan .dr{border-color:var(--cyan)}#plan .act{background:#ff2d95;color:#07060c}
+#me{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:#fff;box-shadow:0 0 10px #fff;pointer-events:none}
+@media(min-width:900px) and (hover:hover){#joy{display:none}}
+</style>
+<div id="bar">
+  <div id="card" aria-live="polite"><h2 id="ct"></h2><p id="cm"></p><p id="cd"></p></div>
+  <div class="row">
+    <button id="prev" aria-label="Œuvre précédente">‹ Précédente</button>
+    <button id="tour">Visite guidée</button>
+    <button id="next" aria-label="Œuvre suivante">Suivante ›</button>
+    <button id="hall">Vue du hall</button>
+  </div>
+  <p id="hint">Touchez le sol pour y aller · touchez une œuvre pour l'approcher · glissez pour regarder</p>
+</div>
+<div id="joy" aria-label="Manette de déplacement"><div id="knob"></div></div>
+<nav id="plan" aria-label="Plan du musée"><div id="me"></div></nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const PINK=0xff2d95,CYAN=0x22e4ff,W=14,H=6,STEP=7.5;
+const PH='Photographie',DR='Dessin';
+const SAMPLES=[
+ ["Pluie sur Pigalle",PH,"Photo argentique, 2023","Reflets d'enseignes sur le pavé mouillé."],
+ ["Ligne 2, 23h",PH,"Photo numérique, 2024","Quai désert, lumière des néons du métro."],
+ ["Laverie",PH,"Photo numérique, 2022","Une vitrine allumée dans une rue endormie."],
+ ["Toits de Belleville",PH,"Photo numérique, 2025","Heure bleue sur les cheminées."],
+ ["Passage couvert",PH,"Photo argentique, 2021","Verrière, lampes et longue pose."],
+ ["Lézard électrique",DR,"Encre et feutre fluo, 2024","Étude de personnage, trait continu."],
+ ["Ville-circuit",DR,"Dessin numérique, 2025","Plan imaginaire d'une ville câblée."],
+ ["Spirale",DR,"Crayon et posca, 2023","Exercice de rythme et de courbes."],
+ ["Masque",DR,"Dessin numérique, 2022","Portrait géométrique, deux couleurs."],
+ ["Jardin nocturne",DR,"Feutres sur papier noir, 2024","Plantes imaginaires, contours lumineux."]
+].map(([t,wing,tech,desc])=>({t,wing,tech,desc}));
+
+// Œuvres permanentes : oeuvres.json à côté de la page (dépôt GitHub)
+async function manifest(){try{const r=await fetch('oeuvres.json',{cache:'no-cache'});if(!r.ok)return null;const a=await r.json();
+ if(!Array.isArray(a)||!a.length)return null;
+ return a.map(o=>({t:String(o.titre||'Sans titre'),wing:o.aile===DR?DR:PH,tech:String(o.technique||''),desc:String(o.texte||''),src:String(o.fichier||'')}))}catch(e){return null}}
+
+// Stockage des images ajoutées sur cet appareil (IndexedDB)
+let dbp=null;
+function db(){return dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('musee-neon',1);r.onupgradeneeded=()=>r.result.createObjectStore('img',{keyPath:'slot'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function idb(mode,fn){const d=await db();return new Promise((res,rej)=>{const tx=d.transaction('img',mode);const q=fn(tx.objectStore('img'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)})}
+
+const canvas=$('scene');
+const dpr=Math.min(1.5,devicePixelRatio||1);
+const R=new THREE.WebGLRenderer({canvas,antialias:dpr<1.5,powerPreference:'high-performance'});
+R.setPixelRatio(dpr);
+const S=new THREE.Scene();S.background=new THREE.Color(0x07060c);S.fog=new THREE.Fog(0x07060c,16,48);
+const C=new THREE.PerspectiveCamera(62,1,.1,100);
+let dirty=true;
+function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);C.aspect=w/h;C.fov=w<h?74:62;C.updateProjectionMatrix();dirty=true}
+size();addEventListener('resize',size);
+
+function cv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')]}
+const rnd=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+function photo(i){const [c,g]=cv(384,480),r=rnd(i*97+7);
+ const sky=g.createLinearGradient(0,0,0,480);sky.addColorStop(0,['#1a0b3d','#071a33','#2a0a2a'][i%3]);sky.addColorStop(.7,['#ff2d95','#22e4ff','#ff7a3d'][i%3]);g.fillStyle=sky;g.fillRect(0,0,384,480);
+ for(let k=0;k<12;k++){const w=24+r()*46,h=90+r()*240,x=r()*384;g.fillStyle='#08060f';g.fillRect(x,480-h,w,h);
+  g.fillStyle=r()>.5?'#ffd6ec':'#bff6ff';for(let y=480-h+8;y<465;y+=14)for(let xx=x+5;xx<x+w-5;xx+=9)if(r()>.72)g.fillRect(xx,y,4,6)}
+ return c}
+function drawing(i){const [c,g]=cv(384,480),r=rnd(i*31+3);g.fillStyle='#0b0914';g.fillRect(0,0,384,480);g.lineCap='round';g.shadowBlur=10;
+ for(let k=0;k<7;k++){const col=k%2?'#ff2d95':'#22e4ff';g.strokeStyle=col;g.shadowColor=col;g.lineWidth=2+r()*3;g.beginPath();g.moveTo(192,240);
+  for(let s=0;s<40;s++){const a=s*.45+k+r()*.6,d=s*3.8;g.lineTo(192+Math.cos(a)*d*(.6+r()*.2),240+Math.sin(a)*d)}g.stroke()}
+ return c}
+function label(t,m){const [c,g]=cv(512,128);g.fillStyle='#f4f0ff';g.font='600 40px Outfit, sans-serif';g.fillText(t.slice(0,24),10,52);g.fillStyle='#a99fce';g.font='28px Outfit, sans-serif';g.fillText(m.slice(0,32),10,98);return c}
+
+const loader=new THREE.TextureLoader();
+const frames=[],clickables=[];let L=40,floor;
+function fit(f,tex){const a=tex.image.width/tex.image.height;let w=2.3,h=w/a;if(h>2.875){h=2.875;w=h*a}
+ f.art.material.map=tex;f.art.material.needsUpdate=true;f.art.scale.set(w/2.3,h/2.875,1);dirty=true}
+function relabel(f){f.lab.material.map.image=label(f.w.t,f.w.tech);f.lab.material.map.needsUpdate=true;dirty=true}
+
+function build(list){
+ const ph=list.filter(w=>w.wing===PH),dr=list.filter(w=>w.wing===DR);
+ const n=Math.max(ph.length,dr.length,1);L=8+n*STEP;
+ const wallM=new THREE.MeshLambertMaterial({color:0x14101f});
+ floor=new THREE.Mesh(new THREE.PlaneGeometry(W,L+8),new THREE.MeshLambertMaterial({color:0x0b0914}));
+ floor.rotation.x=-Math.PI/2;floor.position.z=-L/2+4;S.add(floor);
+ const grid=new THREE.GridHelper(L+8,Math.round((L+8)/2),CYAN,CYAN);grid.material.opacity=.12;grid.material.transparent=true;grid.position.set(0,.01,-L/2+4);grid.scale.x=W/(L+8);S.add(grid);
+ const ceil=new THREE.Mesh(floor.geometry,wallM);ceil.rotation.x=Math.PI/2;ceil.position.set(0,H,-L/2+4);S.add(ceil);
+ const wall=(w,x,z,ry)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,H),wallM);m.position.set(x,H/2,z);m.rotation.y=ry;S.add(m)};
+ wall(L+8,-W/2,-L/2+4,Math.PI/2);wall(L+8,W/2,-L/2+4,-Math.PI/2);wall(W,0,-L,0);wall(W,0,8,Math.PI);
+ const pinkM=new THREE.MeshBasicMaterial({color:PINK}),cyanM=new THREE.MeshBasicMaterial({color:CYAN});
+ const tube=(m,x,y,z,sx,sy,sz)=>{const t=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);t.position.set(x,y,z);S.add(t)};
+ for(const y of [.06,H-.06]){tube(pinkM,-W/2+.05,y,-L/2+4,.06,.06,L+8);tube(cyanM,W/2-.05,y,-L/2+4,.06,.06,L+8)}
+ tube(pinkM,0,H-.06,-L+.05,W,.06,.06);
+ S.add(new THREE.AmbientLight(0x7a6aa8,.7));
+ const nl=Math.min(4,Math.max(2,Math.ceil(L/14)));
+ for(let k=0;k<nl;k++){const z=-(k+.5)*L/nl+2,l=new THREE.PointLight(k%2?CYAN:PINK,1.1,26);l.position.set(k%2?3:-3,H-.8,z);S.add(l)}
+ const backG=new THREE.BoxGeometry(2.5,3.1,.08),backM=new THREE.MeshLambertMaterial({color:0x050409});
+ const glowG=new THREE.PlaneGeometry(2.9,3.5),artG=new THREE.PlaneGeometry(2.3,2.875),labG=new THREE.PlaneGeometry(1.6,.4);
+ const barsG=[[0,1.57,2.54,.04],[0,-1.57,2.54,.04],[1.27,0,.04,3.18],[-1.27,0,.04,3.18]].map(([x,y,sx,sy])=>[x,y,new THREE.BoxGeometry(sx,sy,.06)]);
+ [...ph,...dr].forEach((w,i)=>{
+  const left=w.wing===PH,k=left?ph.indexOf(w):dr.indexOf(w),z=-5-k*STEP,x=left?-W/2+.08:W/2-.08;
+  const grp=new THREE.Group();grp.position.set(x,2.3,z);grp.rotation.y=left?Math.PI/2:-Math.PI/2;S.add(grp);
+  const cm=left?pinkM:cyanM;
+  grp.add(new THREE.Mesh(glowG,new THREE.MeshBasicMaterial({color:left?PINK:CYAN,transparent:true,opacity:.14})));
+  const back=new THREE.Mesh(backG,backM);back.position.z=.04;grp.add(back);
+  for(const [bx,by,g] of barsG){const b=new THREE.Mesh(g,cm);b.position.set(bx,by,.1);grp.add(b)}
+  const orig=new THREE.CanvasTexture(left?photo(i):drawing(i));
+  const art=new THREE.Mesh(artG,new THREE.MeshBasicMaterial({map:orig}));art.position.z=.09;grp.add(art);
+  const lab=new THREE.Mesh(labG,new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(label(w.t,w.tech)),transparent:true}));lab.position.set(-.35,-1.95,.05);grp.add(lab);
+  art.userData.i=i;clickables.push(art);
+  const f={w,base:w,orig,art,lab,left,view:new THREE.Vector3(x+(left?4.2:-4.2),1.75,z),look:new THREE.Vector3(x,2.2,z)};
+  if(w.src)loader.load(w.src,t=>fit(f,t));
+  frames.push(f)});
+ const [c,g]=cv(1024,256);const t=new THREE.CanvasTexture(c);
+ const title=()=>{g.clearRect(0,0,1024,256);g.textAlign='center';g.font='110px Monoton, sans-serif';g.shadowColor='#ff2d95';g.shadowBlur=24;g.fillStyle='#ffd6ec';g.fillText('GALERIE',512,170);t.needsUpdate=true;dirty=true};
+ title();const m=new THREE.Mesh(new THREE.PlaneGeometry(8,2),new THREE.MeshBasicMaterial({map:t,transparent:true}));m.position.set(0,3.4,-L+.06);S.add(m);
+ document.fonts&&document.fonts.ready.then(()=>{title();frames.forEach(relabel)});
+}
+
+// Caméra lissée : on règle une cible, la caméra la rejoint en douceur
+const cur={p:new THREE.Vector3(0,1.7,4),yaw:Math.PI,pitch:0},want={p:cur.p.clone(),yaw:Math.PI,pitch:0};
+let travel=false;
+function aim(p,look){want.p.copy(p);const d=look.clone().sub(p);want.yaw=Math.atan2(d.x,d.z);want.pitch=Math.asin(Math.max(-1,Math.min(1,d.y/d.length())));
+ while(want.yaw-cur.yaw>Math.PI)want.yaw-=2*Math.PI;while(want.yaw-cur.yaw<-Math.PI)want.yaw+=2*Math.PI;travel=true}
+const clampX=x=>Math.max(-W/2+1,Math.min(W/2-1,x)),clampZ=z=>Math.max(-L+1.5,Math.min(6,z));
+
+let curI=-1,auto=null;
+function upd(){frames.forEach((f,i)=>f.btn.classList.toggle('act',i===curI))}
+function show(i){curI=(i+frames.length)%frames.length;const f=frames[curI];aim(f.view,f.look);
+ $('ct').textContent=f.w.t;const s=document.createElement('span');s.className='wing';s.textContent=f.w.wing;$('cm').replaceChildren(s,f.w.tech?' · '+f.w.tech:'');
+ $('cd').textContent=f.w.desc;$('card').classList.add('on');upd()}
+function hall(){curI=-1;aim(new THREE.Vector3(0,1.7,4),new THREE.Vector3(0,1.9,-20));$('card').classList.remove('on');upd()}
+const stopAuto=()=>{if(auto){clearInterval(auto);auto=null;$('tour').textContent='Visite guidée'}};
+$('next').onclick=()=>{stopAuto();show(curI+1)};$('prev').onclick=()=>{stopAuto();show(curI-1)};$('hall').onclick=()=>{stopAuto();hall()};
+$('tour').onclick=()=>{if(auto){stopAuto();return}$('tour').textContent='Arrêter la visite';show(curI+1);auto=setInterval(()=>show(curI+1),6000)};
+
+// Regard au doigt
+let drag=null;
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+ if(!drag.moved&&Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>8){drag.moved=true;stopAuto();want.p.copy(cur.p);travel=false}
+ if(drag.moved){want.yaw-=dx*.0045;want.pitch=Math.max(-1,Math.min(1,want.pitch-dy*.0035))}});
+canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved)pick(e);drag=null});
+canvas.addEventListener('pointercancel',()=>{drag=null});
+const ray=new THREE.Raycaster(),v2=new THREE.Vector2();
+const ring=new THREE.Mesh(new THREE.RingGeometry(.35,.5,32),new THREE.MeshBasicMaterial({color:CYAN,transparent:true,opacity:0}));ring.rotation.x=-Math.PI/2;ring.position.y=.03;S.add(ring);
+function pick(e){v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);
+ const h=ray.intersectObjects(clickables)[0];if(h){stopAuto();show(h.object.userData.i);return}
+ const g=ray.intersectObject(floor)[0];if(!g)return;stopAuto();curI=-1;$('card').classList.remove('on');upd();
+ const d=new THREE.Vector3(clampX(g.point.x),1.7,clampZ(g.point.z)),dir=d.clone().sub(cur.p);dir.y=0;if(dir.length()<.2)return;
+ ring.position.x=d.x;ring.position.z=d.z;ring.material.opacity=1;aim(d,d.clone().add(dir.normalize().multiplyScalar(10)).setY(1.9))}
+
+// Clavier et manette
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
+let jx=0,jy=0;const joy=$('joy'),knob=$('knob');
+function jm(e){const r=joy.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}jx=x;jy=y;knob.style.transform=`translate(${x*30}px,${y*30}px)`}
+joy.addEventListener('pointerdown',e=>{joy.setPointerCapture(e.pointerId);jm(e)});
+joy.addEventListener('pointermove',e=>{if(joy.hasPointerCapture(e.pointerId))jm(e)});
+const jend=()=>{jx=jy=0;knob.style.transform=''};joy.addEventListener('pointerup',jend);joy.addEventListener('pointercancel',jend);
+function walk(dt){
+ const f=(keys.arrowup||keys.z||keys.w?1:0)-(keys.arrowdown||keys.s?1:0)-(Math.abs(jy)>.15?jy:0);
+ const t=(keys.arrowleft||keys.q||keys.a?1:0)-(keys.arrowright||keys.d?1:0)-(Math.abs(jx)>.15?jx:0);
+ if(!f&&!t)return false;stopAuto();if(travel){want.p.copy(cur.p);travel=false}
+ want.yaw+=t*dt*1.7;
+ if(f){want.p.x=clampX(want.p.x+Math.sin(want.yaw)*f*dt*4);want.p.z=clampZ(want.p.z+Math.cos(want.yaw)*f*dt*4)}
+ return true}
+
+const bar=$('bar'),barRO=new ResizeObserver(()=>{joy.style.bottom=(bar.offsetHeight+12)+'px'});barRO.observe(bar);
+// Plan
+const plan=$('plan'),me=$('me');
+const px=x=>(x+W/2)/W*62,pz=z=>(z+L)/(L+6)*210;
+function drawPlan(){let a=0,b=0;frames.forEach((f,i)=>{const btn=document.createElement('button');btn.className=f.left?'ph':'dr';btn.textContent=f.left?++a:++b;
+ btn.setAttribute('aria-label',f.w.t);btn.style.left=(f.left?12:50)+'px';btn.style.top=pz(f.look.z)+'px';btn.onclick=()=>{stopAuto();show(i)};f.btn=btn;plan.append(btn)})}
+
+// Mes images
+let next=0;
+function setMine(f,blob,name){const url=URL.createObjectURL(blob);loader.load(url,t=>{fit(f,t);f.w={t:name,wing:f.w.wing,tech:'Votre image',desc:'Image gardée sur cet appareil.'};relabel(f);if(curI===frames.indexOf(f))show(curI)})}
+function count(n){$('reset').style.display=n?'inline-flex':'none';$('sub').textContent=n?`${n} image${n>1?'s':''} gardée${n>1?'s':''} sur cet appareil`:baseSub}
+let baseSub='Aile photo à gauche, aile dessin à droite · œuvres d\'exemple';
+let mine=0;
+$('files').addEventListener('change',async e=>{const fl=[...e.target.files];e.target.value='';
+ for(const file of fl){const slot=next%frames.length;next++;const name=file.name.replace(/\.[^.]+$/,'');setMine(frames[slot],file,name);
+  try{await idb('readwrite',s=>s.put({slot,name,blob:file}))}catch(err){}}
+ try{mine=(await idb('readonly',s=>s.count()))||0}catch(err){mine=Math.min(frames.length,mine+fl.length)}count(mine)});
+$('reset').onclick=async()=>{try{await idb('readwrite',s=>s.clear())}catch(err){}
+ frames.forEach(f=>{f.w=f.base;fit(f,f.orig);if(f.base.src)loader.load(f.base.src,t=>fit(f,t));relabel(f)});next=0;mine=0;count(0);if(curI>=0)show(curI)};
+async function restore(){try{const all=await idb('readonly',s=>s.getAll())||[];all.forEach(r=>{if(frames[r.slot])setMine(frames[r.slot],r.blob,r.name)});
+ next=all.reduce((m,r)=>Math.max(m,r.slot+1),0);mine=all.length;count(mine)}catch(e){}}
+
+// Boucle : ne redessine que si quelque chose bouge
+let last=performance.now();
+const ease=(a,b,k)=>a+(b-a)*k;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ const moved=walk(dt);
+ const kp=1-Math.exp(-dt*(travel?3.2:9)),kr=1-Math.exp(-dt*(travel?4:12));
+ const dp=cur.p.distanceTo(want.p),dr=Math.abs(cur.yaw-want.yaw)+Math.abs(cur.pitch-want.pitch);
+ if(dp>.002||dr>.0005||moved){cur.p.lerp(want.p,kp);cur.yaw=ease(cur.yaw,want.yaw,kr);cur.pitch=ease(cur.pitch,want.pitch,kr);dirty=true}else travel=false;
+ if(ring.material.opacity>0){ring.material.opacity=Math.max(0,ring.material.opacity-dt*.8);dirty=true}
+ if(dirty){C.position.copy(cur.p);C.lookAt(cur.p.x+Math.sin(cur.yaw)*Math.cos(cur.pitch),cur.p.y+Math.sin(cur.pitch),cur.p.z+Math.cos(cur.yaw)*Math.cos(cur.pitch));
+  R.render(S,C);me.style.left=px(cur.p.x)+'px';me.style.top=pz(cur.p.z)+'px';dirty=false}
+ requestAnimationFrame(loop)}
+
+manifest().then(list=>{const real=!!list;build(list||SAMPLES);drawPlan();$('load').remove();
+ if(real){baseSub='Aile photo à gauche, aile dessin à droite';$('sub').textContent=baseSub}
+ restore();requestAnimationFrame(loop)});
+}
+</script>
+</body>
+</html>
