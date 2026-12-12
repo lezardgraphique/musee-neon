@@ -8,6 +8,7 @@
 <style>
 :root{color-scheme:dark;--bg:#07060c;--ink:#f4f0ff;--pink:#ff2d95;--cyan:#22e4ff;--panel:rgba(12,10,22,.82)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Outfit",system-ui,sans-serif;overflow:hidden}
 button,label.btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid rgba(255,45,149,.6);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;-webkit-tap-highlight-color:transparent}
@@ -34,6 +35,10 @@ h1{margin:0;font:400 clamp(26px,6vw,44px)/1.05 "Monoton",sans-serif;color:#ffd6e
 #crowd .day{color:#a99fce}
 @keyframes pulse{50%{opacity:.35}}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:#c9c0e8}
+a.btn{font:inherit;color:#07060c;background:var(--pink);border:1px solid var(--pink);border-radius:999px;min-height:44px;padding:0 18px;display:inline-flex;align-items:center;font-weight:600;text-decoration:none;box-shadow:0 0 14px rgba(255,45,149,.55)}
+a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+#artist{position:fixed;left:10px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:12px;color:#6f6790;text-decoration:none;opacity:.55;z-index:5}
+#artist:hover,#artist:focus-visible{opacity:1;color:#c9c0e8}
 #toast{position:fixed;left:50%;top:92px;transform:translate(-50%,-8px);padding:8px 16px;border-radius:999px;background:var(--panel);border:1px solid rgba(34,228,255,.5);font-size:14px;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -45,10 +50,12 @@ h1{margin:0;font:400 clamp(26px,6vw,44px)/1.05 "Monoton",sans-serif;color:#ffd6e
     <p class="sub" id="sub">Aile photo à gauche, aile dessin à droite · œuvres d'exemple</p>
   </div>
   <div class="acts">
+    <a id="depot" class="btn" href="/admin" hidden>＋ Déposer des tableaux</a>
     <div id="crowd" role="status" aria-live="polite"><span class="live"></span><span><b id="nNow">1</b> <span id="nNowL">visiteur</span> dans la salle</span><span class="day" id="nDay"></span></div>
   </div>
 </header>
 <div id="toast" role="status"></div>
+<a id="artist" href="/admin">Espace artiste</a>
 
 <style>
 #bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none;background:linear-gradient(#07060c00,#07060ce6)}
@@ -163,6 +170,9 @@ async function manifest(){const out=[];
 
 
 const canvas=$('scene');
+if(!window.THREE||!(()=>{try{const t=document.createElement('canvas');return !!(t.getContext('webgl2')||t.getContext('webgl'))}catch(e){return false}})()){
+ $('load').innerHTML='<p style="max-width:420px;text-align:center;padding:20px">La salle en 3D ne peut pas s\'afficher sur ce navigateur (WebGL indisponible ou bloqué). Essayez de recharger la page, d\'activer l\'accélération matérielle, ou un autre navigateur.</p>';
+ throw new Error('WebGL indisponible')}
 const dpr=Math.min(1.5,devicePixelRatio||1);
 const R=new THREE.WebGLRenderer({canvas,antialias:dpr<1.5,powerPreference:'high-performance'});
 R.setPixelRatio(dpr);
@@ -498,6 +508,11 @@ manifest().then(list=>{const real=!!list;build(list||SAMPLES);drawPlan();$('load
  if(real)$('sub').textContent='Aile photo à gauche, aile dessin à droite';
  requestAnimationFrame(loop);poll()});
 }
+</script>
+<script type="module">
+// Bouton « Déposer des tableaux » visible uniquement quand l'artiste est connectée
+import { getUser } from 'https://esm.sh/@netlify/identity@2.0.1';
+try{if(await getUser())document.getElementById('depot').hidden=false}catch(e){}
 </script>
 </body>
 </html>
