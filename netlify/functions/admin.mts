@@ -13,6 +13,58 @@ const TYPES: Record<string, string> = {
   "image/avif": "avif",
 };
 const MAX_PLACES = 60;
+const EXT_TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", avif: "image/avif" };
+
+// Les œuvres déposées dans le dépôt GitHub (oeuvres.json + dossier oeuvres/) sont copiées une fois
+// dans la base, pour être gérées depuis l'espace artiste comme les autres. Le magasin « depot » garde
+// la trace de chaque fichier importé : une œuvre décrochée ensuite ne revient pas.
+async function importDepot(origin: string, budgetMs = 7000) {
+  const t0 = Date.now();
+  let list: any[] = [];
+  try {
+    const r = await fetch(origin + "/oeuvres.json", { cache: "no-store" });
+    if (r.ok) list = await r.json();
+  } catch {}
+  if (!Array.isArray(list) || !list.length) return 0;
+  const depot = getStore("depot");
+  const done = new Set((await depot.list()).blobs.map((b) => b.key));
+  let left = 0;
+  for (const o of list) {
+    const fichier = String(o?.fichier || "");
+    const m = fichier.match(/^oeuvres\/([a-z0-9-]+)\.(jpg|png|webp|gif|avif)$/);
+    if (!m || done.has(fichier)) continue;
+    if (Date.now() - t0 > budgetMs) { left++; continue; }
+    if (await depot.get(fichier)) continue;
+    const img = await fetch(origin + "/" + fichier).catch(() => null);
+    if (!img || !img.ok) continue;
+    await depot.set(fichier, "en-cours");
+    const imageKey = `depot-${m[1]}.${m[2]}`;
+    await getStore("oeuvres").set(imageKey, await img.arrayBuffer(), { metadata: { contentType: EXT_TYPES[m[2]] } });
+    const wing = wingOf(o.aile);
+    const [{ max }] = await db
+      .select({ max: sql<number>`coalesce(max(${artworks.position}), -1)::int` })
+      .from(artworks)
+      .where(eq(artworks.wing, wing));
+    const [row] = await db
+      .insert(artworks)
+      .values({
+        title: clip(o.titre, 120) || "Sans titre",
+        wing,
+        technique: clip(o.technique, 120),
+        description: clipText(o.texte, 600),
+        imageKey,
+        aspect: Math.max(0.2, Math.min(5, Number(o.ratio) || 1)),
+        position: max + 1,
+      })
+      .returning();
+    // Les avis et favoris déjà laissés sur cette œuvre la suivent
+    const oldKey = "j:" + fichier.slice(0, 190);
+    await db.update(comments).set({ artKey: "a" + row.id }).where(eq(comments.artKey, oldKey));
+    await db.update(favorites).set({ artKey: "a" + row.id }).where(eq(favorites.artKey, oldKey)).catch(() => {});
+    await depot.set(fichier, String(row.id));
+  }
+  return left;
+}
 
 const listArtworks = () =>
   db.select().from(artworks).orderBy(asc(artworks.wing), asc(artworks.position), asc(artworks.id));
@@ -49,6 +101,7 @@ export default async (req: Request) => {
 
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
+    const depotLeft = await importDepot(url.origin).catch(() => 0);
     const [art, places, pending, published] = await Promise.all([
       listArtworks(),
       getPlaces(),
@@ -57,6 +110,7 @@ export default async (req: Request) => {
     ]);
     return json({
       email: auth.user.email,
+      depotLeft,
       places,
       artworks: art.map((r) => ({ ...r, src: "/api/image/" + encodeURIComponent(r.imageKey) })),
       pending,

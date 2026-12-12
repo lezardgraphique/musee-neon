@@ -4,139 +4,159 @@
     "titre": "Mogador, un soir",
     "aile": "Photographie",
     "technique": "Photographie de nuit",
-    "texte": "Les enseignes rouges du théâtre Mogador et sa marquise allumée, rue de Mogador."
+    "texte": "Les enseignes rouges du théâtre Mogador et sa marquise allumée, rue de Mogador.",
+    "ratio": 0.5625
   },
   {
     "fichier": "oeuvres/haussmann.webp",
     "titre": "Boulevard Haussmann",
     "aile": "Photographie",
     "technique": "Photographie de nuit",
-    "texte": "Le Printemps éclairé en rouge, les arbres dorés et la foule de décembre."
+    "texte": "Le Printemps éclairé en rouge, les arbres dorés et la foule de décembre.",
+    "ratio": 1.7778
   },
   {
     "fichier": "oeuvres/palais-royal.webp",
     "titre": "Perles du Palais-Royal",
     "aile": "Photographie",
     "technique": "Photographie, heure bleue",
-    "texte": "La bouche de métro aux perles de verre, sous la pluie, devant les arcades allumées."
+    "texte": "La bouche de métro aux perles de verre, sous la pluie, devant les arcades allumées.",
+    "ratio": 0.5625
   },
   {
     "fichier": "oeuvres/coupole.webp",
     "titre": "Sous la coupole",
     "aile": "Photographie",
     "technique": "Photographie en contre-plongée",
-    "texte": "Le sapin et ses néons blancs sous la coupole des Galeries Lafayette."
+    "texte": "Le sapin et ses néons blancs sous la coupole des Galeries Lafayette.",
+    "ratio": 0.5625
   },
   {
     "fichier": "oeuvres/metro.webp",
     "titre": "Métro",
     "aile": "Photographie",
     "technique": "Photographie noir et blanc",
-    "texte": "Une enseigne de métro allumée sous les arbres illuminés."
+    "texte": "Une enseigne de métro allumée sous les arbres illuminés.",
+    "ratio": 0.5625
   },
   {
     "fichier": "oeuvres/dame-de-fer.webp",
     "titre": "La Dame de fer",
     "aile": "Photographie",
     "technique": "Photographie noir et blanc",
-    "texte": "La tour scintille au-dessus de la Seine, phare allumé."
+    "texte": "La tour scintille au-dessus de la Seine, phare allumé.",
+    "ratio": 0.5625
   },
   {
     "fichier": "oeuvres/bir-hakeim.webp",
     "titre": "Bir-Hakeim, heure bleue",
     "aile": "Photographie",
     "technique": "Photographie de nuit",
-    "texte": "Un métro passe sur le viaduc devant la tour dorée."
+    "texte": "Un métro passe sur le viaduc devant la tour dorée.",
+    "ratio": 0.5625
   },
   {
     "fichier": "oeuvres/menilmontant.webp",
     "titre": "Ménilmontant, la nuit",
     "aile": "Photographie",
     "technique": "Photographie noir et blanc",
-    "texte": "Un réverbère devant Notre-Dame-de-la-Croix, dans le 20e."
+    "texte": "Un réverbère devant Notre-Dame-de-la-Croix, dans le 20e.",
+    "ratio": 0.5625
   },
   {
     "fichier": "oeuvres/grand-sapin.webp",
     "titre": "Le grand sapin",
     "aile": "Photographie",
     "technique": "Photographie",
-    "texte": "Étoiles lumineuses et boules rouges au crépuscule."
+    "texte": "Étoiles lumineuses et boules rouges au crépuscule.",
+    "ratio": 0.5625
   },
   {
     "fichier": "oeuvres/lutin.webp",
     "titre": "Le lutin lumineux",
     "aile": "Photographie",
     "technique": "Photographie de nuit",
-    "texte": "Un lutin de guirlandes, à regarder à travers son visage vide."
+    "texte": "Un lutin de guirlandes, à regarder à travers son visage vide.",
+    "ratio": 0.5625
   },
   {
     "fichier": "oeuvres/rouge-et-argent.webp",
     "titre": "Rouge et argent",
     "aile": "Photographie",
     "technique": "Photographie de nuit",
-    "texte": "Une décoration de Noël en guirlandes rouges et argentées."
+    "texte": "Une décoration de Noël en guirlandes rouges et argentées.",
+    "ratio": 0.5625
   },
   {
     "fichier": "oeuvres/la-defense.webp",
     "titre": "La Défense en décembre",
     "aile": "Photographie",
     "technique": "Photographie",
-    "texte": "Les tours et le CNIT au-dessus du marché de Noël."
+    "texte": "Les tours et le CNIT au-dessus du marché de Noël.",
+    "ratio": 1.7778
   },
   {
     "fichier": "oeuvres/en-passant.webp",
     "titre": "En passant",
     "aile": "Photographie",
     "technique": "Photographie en mouvement",
-    "texte": "La ville vue d'un train, le premier plan filé par la vitesse."
+    "texte": "La ville vue d'un train, le premier plan filé par la vitesse.",
+    "ratio": 0.5625
   },
   {
     "fichier": "oeuvres/reflets.webp",
     "titre": "Reflets au couchant",
     "aile": "Photographie",
     "technique": "Photographie",
-    "texte": "Les immeubles se reflètent dans les bassins d'un parc."
+    "texte": "Les immeubles se reflètent dans les bassins d'un parc.",
+    "ratio": 1.7778
   },
   {
     "fichier": "oeuvres/portrait-1.webp",
     "titre": "Portrait I",
     "aile": "Dessin",
     "technique": "Crayon graphite sur papier",
-    "texte": "Portrait au crayon, cheveux au vent."
+    "texte": "Portrait au crayon, cheveux au vent.",
+    "ratio": 0.75
   },
   {
     "fichier": "oeuvres/portrait-2.webp",
     "titre": "Portrait II",
     "aile": "Dessin",
     "technique": "Crayon graphite sur papier",
-    "texte": "Portrait au crayon, un sourire en coin."
+    "texte": "Portrait au crayon, un sourire en coin.",
+    "ratio": 0.75
   },
   {
     "fichier": "oeuvres/portrait-3.webp",
     "titre": "Portrait III",
     "aile": "Dessin",
     "technique": "Crayon graphite sur papier, dédicacé",
-    "texte": "Portrait au crayon, dédicacé par son modèle."
+    "texte": "Portrait au crayon, dédicacé par son modèle.",
+    "ratio": 0.75
   },
   {
     "fichier": "oeuvres/portrait-4.webp",
     "titre": "Portrait IV",
     "aile": "Dessin",
     "technique": "Crayon graphite sur papier, dédicacé",
-    "texte": "Portrait au crayon, dédicacé par son modèle."
+    "texte": "Portrait au crayon, dédicacé par son modèle.",
+    "ratio": 0.75
   },
   {
     "fichier": "oeuvres/portrait-5.webp",
     "titre": "Portrait V",
     "aile": "Dessin",
     "technique": "Crayon graphite sur papier, dédicacé",
-    "texte": "Portrait au crayon, dédicacé par son modèle, avec deux études."
+    "texte": "Portrait au crayon, dédicacé par son modèle, avec deux études.",
+    "ratio": 0.75
   },
   {
     "fichier": "oeuvres/portrait-6.webp",
     "titre": "Portrait VI",
     "aile": "Dessin",
     "technique": "Crayon graphite sur papier, dédicacé",
-    "texte": "Portrait au crayon, dédicacé par son modèle."
+    "texte": "Portrait au crayon, dédicacé par son modèle.",
+    "ratio": 0.75
   }
 ]

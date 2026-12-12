@@ -1,4 +1,5 @@
 import type { Config } from "@netlify/functions";
+import { getStore } from "@netlify/blobs";
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { artworks, comments, museum } from "../../db/schema.js";
@@ -6,7 +7,7 @@ import { json } from "../../lib/http.js";
 
 // Contenu public du musée : œuvres, taille de la salle, notes moyennes
 export default async () => {
-  const [rows, settings, ratings] = await Promise.all([
+  const [rows, settings, ratings, imported] = await Promise.all([
     db.select().from(artworks).orderBy(asc(artworks.wing), asc(artworks.position), asc(artworks.id)),
     db.select().from(museum).where(eq(museum.id, 1)),
     db
@@ -14,8 +15,11 @@ export default async () => {
       .from(comments)
       .where(eq(comments.approved, true))
       .groupBy(comments.artKey),
+    getStore("depot").list().then((r) => r.blobs.map((b) => b.key)).catch(() => [] as string[]),
   ]);
   return json({
+    // Fichiers du dépôt déjà copiés dans la base : la page ne les affiche plus depuis oeuvres.json
+    imported,
     places: settings[0]?.places ?? 0,
     artworks: rows.map((r) => ({
       key: "a" + r.id,

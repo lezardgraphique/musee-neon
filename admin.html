@@ -172,6 +172,8 @@ $('out').onclick = async () => { try { await logout(); } catch (e) {} state = nu
 
 async function enter() {
   try { state = await api('state'); } catch (e) { return; }
+  // Œuvres du dépôt GitHub encore en cours de copie : on relance jusqu'à ce qu'elles soient toutes là
+  for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render();
 }
 

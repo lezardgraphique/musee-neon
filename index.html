@@ -166,11 +166,11 @@ SAMPLES.forEach((w,i)=>w.key='s'+i);
 // Liens d'invitation envoyés par e-mail : traités dans l'espace artiste (les autres liens sont traités sur cette page)
 if(/invite_token=/.test(location.hash))location.replace('/admin'+location.hash);
 // Œuvres : celles ajoutées depuis l'espace admin, puis celles de oeuvres.json (dépôt GitHub)
-let ratings={},places=0;
+let ratings={},places=0,imported=new Set();
 async function manifest(){const out=[];
- try{const r=await fetch('/api/museum',{cache:'no-store'});if(r.ok){const d=await r.json();places=d.places||0;ratings=d.ratings||{};
+ try{const r=await fetch('/api/museum',{cache:'no-store'});if(r.ok){const d=await r.json();places=d.places||0;ratings=d.ratings||{};imported=new Set(d.imported||[]);
   (d.artworks||[]).forEach(o=>out.push({key:o.key,t:o.t,wing:o.wing===DR?DR:PH,tech:o.tech||'',desc:o.desc||'',src:o.src,a:o.a||1}))}}catch(e){}
- try{const r=await fetch('oeuvres.json',{cache:'no-cache'});if(r.ok){const a=await r.json();if(Array.isArray(a))a.forEach(o=>out.push({key:'j:'+String(o.fichier||o.titre||'').slice(0,190),t:String(o.titre||'Sans titre'),wing:o.aile===DR?DR:PH,tech:String(o.technique||''),desc:String(o.texte||''),src:String(o.fichier||''),a:o.aile===DR?1/R2:3/2}))}}catch(e){}
+ try{const r=await fetch('oeuvres.json',{cache:'no-cache'});if(r.ok){const a=await r.json();if(Array.isArray(a))a.filter(o=>!imported.has(String(o.fichier||''))).forEach(o=>out.push({key:'j:'+String(o.fichier||o.titre||'').slice(0,190),t:String(o.titre||'Sans titre'),wing:o.aile===DR?DR:PH,tech:String(o.technique||''),desc:String(o.texte||''),src:String(o.fichier||''),a:Number(o.ratio)||(o.aile===DR?1/R2:3/2)}))}}catch(e){}
  return out.length?out:null}
 
 
