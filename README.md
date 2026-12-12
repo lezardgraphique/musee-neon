@@ -12,7 +12,7 @@ Musée virtuel en 3D (Three.js) pour exposer mes photos et mes dessins : parquet
 
 ## Visiteurs en direct
 
-Les personnes présentes dans le musée au même moment apparaissent dans la salle (silhouette colorée) et sur le plan. Le compteur en haut indique combien de visiteurs sont dans la salle et combien de visites ont eu lieu aujourd'hui ; le cartel signale si d'autres regardent la même œuvre. La présence passe par la fonction `netlify/functions/presence.mts` et la base Netlify Database (table `visitors`).
+Les personnes présentes dans le musée au même moment apparaissent dans la salle et sur le plan. Chaque visiteur a un personnage à l'apparence variée (teint, coiffure, couleur de cheveux, lunettes, tenue), tirée au hasard mais stable pendant la visite. Les visiteurs connectés peuvent créer leur portrait (voir « Portrait d'avatar ») : leur personnage le porte alors comme visage. Le compteur en haut indique combien de visiteurs sont dans la salle et combien de visites ont eu lieu aujourd'hui ; le cartel signale si d'autres regardent la même œuvre. La présence passe par la fonction `netlify/functions/presence.mts` et la base Netlify Database (table `visitors`).
 
 ## Formats
 
@@ -23,6 +23,10 @@ Chaque cadre s'adapte au format de l'image (portrait, paysage, carré, panoramiq
 Tout le monde peut créer un compte gratuit depuis le bouton « Se connecter » en haut de l'accueil (Netlify Identity). Un lien de confirmation est envoyé par e-mail : le compte n'est actif qu'après avoir cliqué dessus (regarder aussi dans les indésirables). La session est gardée un an sur l'appareil et le jeton se renouvelle tout seul : on reste connecté jusqu'à « Se déconnecter ».
 
 Un compte visiteur permet de noter les œuvres et de laisser des avis signés de son nom (les avis sont réservés aux comptes), et de garder des œuvres favorites (bouton « ♡ Favori » sur le cartel, liste dans « Mon compte »).
+
+## Portrait d'avatar
+
+Dans « Mon compte », un visiteur connecté envoie un selfie : une IA (Gemini, via Netlify AI Gateway) en tire un portrait illustré façon néon qui lui ressemble, et son avatar le porte comme visage dans la salle (sa pastille sur le plan aussi). La photo d'origine n'est jamais conservée : seul le portrait est gardé dans Netlify Blobs (magasin `portraits`), relié au compte dans la table `profiles`. Cinq portraits par jour et par compte au maximum ; le bouton « Retirer » supprime le portrait. Fonctions : `netlify/functions/avatar.mts` (création, suppression) et `netlify/functions/portrait.mts` (affichage).
 
 ## Espace artiste (/admin)
 
