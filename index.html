@@ -48,7 +48,8 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     <p class="sub" id="sub">Aile photo à gauche, aile dessin à droite · œuvres d'exemple</p>
   </div>
   <div class="acts">
-    <a id="depot" class="btn" href="/admin" hidden>＋ Déposer des tableaux</a>
+    <a id="depot" class="btn" href="/admin" hidden>＋ Accrocher un tableau</a>
+    <button id="acct" type="button" aria-haspopup="dialog"><span aria-hidden="true">◉</span> <span id="acctL">Se connecter</span></button>
     <div id="crowd" role="status" aria-live="polite"><span class="live"></span><span><b id="nNow">1</b> <span id="nNowL">visiteur</span> dans la salle</span><span class="day" id="nDay"></span></div>
   </div>
 </header>
@@ -106,7 +107,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 @media(min-width:900px) and (hover:hover){#joy{display:none}}
 </style>
 <div id="bar">
-  <div id="card" aria-live="polite"><h2 id="ct"></h2><p id="cm"></p><p id="cd"></p><p id="cw"></p><p id="cr"><span id="crs"></span><button id="openAvis" type="button">Avis et commentaires</button></p></div>
+  <div id="card" aria-live="polite"><h2 id="ct"></h2><p id="cm"></p><p id="cd"></p><p id="cw"></p><p id="cr"><span id="crs"></span><button id="openAvis" type="button">Avis et commentaires</button><button id="fav" type="button" aria-pressed="false">♡ Favori</button></p></div>
   <div class="row">
     <button id="prev" aria-label="Œuvre précédente">‹ Précédente</button>
     <button id="tour">Visite guidée</button>
@@ -119,9 +120,10 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   <div class="in">
     <div class="top"><div><h2 id="avT"></h2><p id="avS" style="margin:2px 0 0;color:#a99fce;font-size:14px"></p></div><button class="x" type="button" id="avX" aria-label="Fermer">✕</button></div>
     <ul id="avL"></ul>
+    <div id="avNeed" class="need" hidden><p>Créez un compte gratuit ou connectez-vous pour noter les œuvres et laisser un avis signé de votre nom.</p><button type="button" class="send" id="avLogin">Se connecter ou créer un compte</button></div>
     <form id="avF" novalidate>
       <fieldset class="rate" id="avR"><legend>Votre note</legend></fieldset>
-      <label>Votre prénom ou pseudo (facultatif)<input type="text" name="name" maxlength="60" autocomplete="nickname"></label>
+      <p id="avWho" class="who"></p>
       <label>Votre commentaire (facultatif)<textarea name="body" maxlength="800"></textarea></label>
       <label class="hp" aria-hidden="true">Site web<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
       <p class="msg" id="avM" role="status"></p>
@@ -155,8 +157,8 @@ const SAMPLES=[
 ].map(([t,wing,tech,desc,a])=>({t,wing,tech,desc,a}));
 
 SAMPLES.forEach((w,i)=>w.key='s'+i);
-// Liens d'invitation / de mot de passe envoyés par e-mail : on les traite dans l'espace admin
-if(/(invite|recovery|confirmation|email_change)_token=/.test(location.hash))location.replace('/admin'+location.hash);
+// Liens d'invitation envoyés par e-mail : traités dans l'espace artiste (les autres liens sont traités sur cette page)
+if(/invite_token=/.test(location.hash))location.replace('/admin'+location.hash);
 // Œuvres : celles ajoutées depuis l'espace admin, puis celles de oeuvres.json (dépôt GitHub)
 let ratings={},places=0;
 async function manifest(){const out=[];
@@ -342,7 +344,7 @@ let curI=-1,auto=null;
 function upd(){frames.forEach((f,i)=>f.btn&&f.btn.classList.toggle('act',i===curI))}
 function show(i,keep){curI=(i+frames.length)%frames.length;const f=frames[curI];if(!keep)go(f.view.x,f.view.z,f.look);else if(goal)goal=f.look;
  $('ct').textContent=f.w.t;const s=document.createElement('span');s.className='wing';s.textContent=f.w.wing+' n° '+f.num;$('cm').replaceChildren(s,(f.w.tech?' · '+f.w.tech:'')+' · '+f.dimTxt);
- $('cd').textContent=f.w.desc;showRating(f);$('card').classList.add('on');upd();watchers()}
+ $('cd').textContent=f.w.desc;showRating(f);$('card').classList.add('on');upd();watchers();document.dispatchEvent(new CustomEvent('oeuvre',{detail:{key:f.w.key,title:f.w.t}}))}
 function hide(){curI=-1;$('card').classList.remove('on');upd()}
 function hall(){hide();go(0,3,new THREE.Vector3(0,1.9,-L))}
 const stopAuto=()=>{if(auto){clearInterval(auto);auto=null;$('tour').textContent='Visite guidée'}};
@@ -484,32 +486,208 @@ function paint(h){avR.querySelectorAll('label').forEach((l,i)=>l.classList.toggl
 async function openAvis(){if(curI<0)return;stopAuto();const f=frames[curI];avKey=f.w.key;$('avT').textContent=f.w.t;const r=ratings[avKey];
  $('avS').textContent=r&&r.n?`Note moyenne ${fr(r.avg)}/5 sur ${r.n} avis`:'Soyez le premier à donner votre avis';
  const ul=$('avL');ul.replaceChildren();const ld=document.createElement('li');ld.textContent='Chargement des avis…';ul.append(ld);
- avF.reset();rate=0;paint();$('avM').textContent='';$('avM').className='msg';avF.hidden=false;avis.showModal();
+ avF.reset();rate=0;paint();$('avM').textContent='';$('avM').className='msg';const who=window.compte&&window.compte.user;avF.hidden=!who;$('avNeed').hidden=!!who;$('avWho').textContent=who?'Avis signé : '+who.label:'';avis.showModal();
  try{const res=await fetch('/api/comments?key='+encodeURIComponent(avKey));const d=await res.json();if(avKey!==f.w.key)return;ul.replaceChildren();
   (d.comments||[]).forEach(c=>{const li=document.createElement('li'),h=document.createElement('div'),st=document.createElement('span'),w=document.createElement('span');st.className='stars';st.textContent=starStr(c.rating);st.setAttribute('aria-label',c.rating+' sur 5');
    w.className='who';w.textContent=' · '+(c.name||'Anonyme')+' · '+new Date(c.createdAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});h.append(st,w);li.append(h);
    if(c.body){const p=document.createElement('p');p.textContent=c.body;li.append(p)}ul.append(li)});
   if(!ul.children.length){const li=document.createElement('li');li.textContent='Aucun avis publié pour l\'instant.';ul.append(li)}}
  catch(e){ul.replaceChildren();const li=document.createElement('li');li.textContent='Les avis ne sont pas disponibles pour le moment.';ul.append(li)}}
-$('openAvis').onclick=openAvis;$('avX').onclick=()=>avis.close();
+$('openAvis').onclick=openAvis;$('avLogin').onclick=()=>{avis.close();window.compte&&window.compte.open()};$('avX').onclick=()=>avis.close();
 avis.addEventListener('click',e=>{if(e.target===avis)avis.close()});
 avF.addEventListener('submit',async e=>{e.preventDefault();const m=$('avM'),fd=new FormData(avF);
  if(!rate){m.className='msg err';m.textContent='Choisissez une note de 1 à 5 étoiles.';avR.querySelector('input').focus();return}
  const btn=avF.querySelector('.send');btn.disabled=true;m.className='msg';m.textContent='Envoi…';
- try{const f=frames.find(x=>x.w.key===avKey);const res=await fetch('/api/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:avKey,title:f?f.w.t:'',rating:rate,name:fd.get('name'),body:fd.get('body'),website:fd.get('website')})});
+ try{const f=frames.find(x=>x.w.key===avKey);const res=await fetch('/api/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:avKey,title:f?f.w.t:'',rating:rate,body:fd.get('body'),website:fd.get('website')})});
+  if(res.status===401){avis.close();window.compte&&window.compte.open();throw new Error('Connectez-vous pour laisser un avis.')}
   const d=await res.json().catch(()=>({}));if(!res.ok)throw new Error(d.error||'Envoi impossible');
   m.className='msg ok';m.textContent='Merci ! Votre avis apparaîtra après validation par l\'artiste.';avF.reset();rate=0;paint()}
  catch(err){m.className='msg err';m.textContent=err.message||'Envoi impossible, réessayez.'}finally{btn.disabled=false}});
 
-manifest().then(list=>{const real=!!list;build(list||SAMPLES);drawPlan();$('load').remove();
+// Passerelle pour le module « compte » (favoris)
+window.musee={go(key){const i=frames.findIndex(f=>f.w.key===key);if(i<0)return false;stopAuto();show(i);return true},
+ current(){return curI>=0?{key:frames[curI].w.key,title:frames[curI].w.t}:null},
+ has(key){return frames.some(f=>f.w.key===key)}};
+manifest().then(list=>{const real=!!list;build(list||SAMPLES);drawPlan();$('load').remove();document.dispatchEvent(new Event('musee-pret'));
  if(real)$('sub').textContent='Aile photo à gauche, aile dessin à droite';
  requestAnimationFrame(loop);poll()});
 }
 </script>
+<style>
+#acct{border-color:rgba(34,228,255,.55)}
+#acct.on{background:#17142a;border-color:var(--cyan)}
+#depot{min-height:40px;padding:0 14px;font-size:14px}
+#fav{border-color:rgba(255,45,149,.55)!important}
+#fav[aria-pressed=true]{background:rgba(255,45,149,.18);color:#ffd6ec}
+#avWho{margin:0;font-size:14px;color:#bff6ff}
+#avis .need{border-top:1px solid rgba(255,255,255,.1);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+#avis .need p{margin:0;font-size:14px;color:#c9c0e8}
+#cpt{width:min(460px,calc(100% - 24px));max-height:min(90vh,760px);padding:0;border:1px solid rgba(34,228,255,.5);border-radius:18px;background:#0e0c18;color:var(--ink)}
+#cpt::backdrop{background:rgba(4,3,8,.7)}
+#cpt .in{padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+#cpt .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#cpt h2{margin:0;font:600 26px/1.15 "Cormorant Garamond",Georgia,serif}
+#cpt .lead{margin:2px 0 0;color:#a99fce;font-size:14px}
+#cpt .x{min-height:40px;width:40px;padding:0;justify-content:center;border-color:rgba(255,255,255,.25)}
+#cpt form{display:flex;flex-direction:column;gap:10px}
+#cpt label{font-size:14px;color:#c9c0e8;display:flex;flex-direction:column;gap:4px}
+#cpt input{font:inherit;color:var(--ink);background:#15121f;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px 12px}
+#cpt input:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+#cpt .main{background:var(--pink);color:#07060c;border-color:var(--pink);font-weight:600;justify-content:center}
+#cpt .lnk{background:none;border:0;min-height:36px;padding:0;color:#bff6ff;text-decoration:underline;box-shadow:none;font-size:14px}
+#cpt .tabs{display:flex;gap:6px}
+#cpt .tabs button{flex:1;justify-content:center;min-height:40px;font-size:14px;border-color:rgba(255,255,255,.2)}
+#cpt .tabs button[aria-pressed=true]{background:var(--pink);color:#07060c;border-color:var(--pink);font-weight:600}
+#cpt .msg{margin:0;font-size:14px;min-height:1.4em}#cpt .msg.ok{color:#3dff9a}#cpt .msg.err{color:#ff8fb8}
+#cpt h3{margin:4px 0 0;font-size:16px}
+#cpt ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:30vh;overflow:auto}
+#cpt li button{width:100%;justify-content:space-between;border-color:rgba(255,45,149,.35);font-size:15px;text-align:left}
+#cpt .empty{color:#a99fce;font-size:14px;margin:0}
+#cpt .row{justify-content:flex-start}
+#cpt .admin{border:1px solid rgba(255,45,149,.5);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:14px}
+#cpt .admin a{color:#07060c}
+</style>
+<dialog id="cpt" aria-labelledby="cpT">
+  <div class="in">
+    <div class="top"><div><h2 id="cpT">Mon compte</h2><p class="lead" id="cpS"></p></div><button class="x" type="button" id="cpX" aria-label="Fermer">✕</button></div>
+    <div class="tabs" id="cpTabs"><button type="button" id="tIn" aria-pressed="true">Se connecter</button><button type="button" id="tUp" aria-pressed="false">Créer un compte</button></div>
+    <form id="cpF" novalidate>
+      <label id="cpN">Prénom ou pseudo (affiché sur vos avis)<input name="name" maxlength="60" autocomplete="nickname"></label>
+      <label id="cpE">E-mail<input type="email" name="email" autocomplete="username"></label>
+      <label id="cpP">Mot de passe<input type="password" name="password" minlength="6" autocomplete="current-password"></label>
+      <p class="msg" id="cpM" role="status"></p>
+      <button class="main" type="submit" id="cpB">Se connecter</button>
+      <button class="lnk" type="button" id="cpForgot">Mot de passe oublié ?</button>
+    </form>
+    <div id="cpMe" hidden>
+      <div class="admin" id="cpAdmin" hidden><span>Espace artiste</span><a class="btn" href="/admin">＋ Accrocher un tableau</a></div>
+      <h3>Mes œuvres favorites</h3>
+      <ul id="cpFav"></ul>
+      <form id="cpName" style="margin-top:14px"><label>Nom affiché sur vos avis<input name="name" maxlength="60" autocomplete="nickname"></label><div class="row"><button type="submit">Enregistrer</button></div><p class="msg" id="cpNM" role="status"></p></form>
+      <div class="row" style="margin-top:10px"><button type="button" id="cpOut">Se déconnecter</button></div>
+    </div>
+  </div>
+</dialog>
 <script type="module">
-// Bouton « Déposer des tableaux » visible uniquement quand l'artiste est connectée
-import { getUser } from 'https://esm.sh/@netlify/identity@2.0.1';
-try{if(await getUser())document.getElementById('depot').hidden=false}catch(e){}
+import { login, logout, signup, updateUser, requestPasswordRecovery, handleAuthCallback, onAuthChange, currentUser, isAdmin, authFetch, authMessage } from '/compte.js';
+const $ = id => document.getElementById(id);
+const dlg = $('cpt'), f = $('cpF');
+let user = null, admin = false, favs = [], mode = 'login';
+const compte = window.compte = { user: null, open: () => openDlg() };
+const say = (n, t, c = '') => { n.className = 'msg ' + c; n.textContent = t; };
+const label = u => u.name || String(u.email || '').split('@')[0];
+
+function setUser(u, isAdm) {
+  user = u; admin = !!isAdm; compte.user = u ? { label: label(u) } : null;
+  $('acctL').textContent = u ? label(u) : 'Se connecter';
+  $('acct').classList.toggle('on', !!u);
+  $('depot').hidden = !admin;
+  if (u) loadFavs(); else { favs = []; paintFav(); }
+}
+
+// ---------- Fenêtre ----------
+function setMode(m) {
+  mode = m;
+  const signed = m === 'me';
+  f.hidden = signed; $('cpMe').hidden = !signed; $('cpTabs').hidden = signed || m === 'forgot' || m === 'recovery';
+  $('tIn').setAttribute('aria-pressed', m === 'login'); $('tUp').setAttribute('aria-pressed', m === 'signup');
+  $('cpN').hidden = m !== 'signup'; $('cpE').hidden = m === 'recovery'; $('cpP').hidden = m === 'forgot';
+  f.password.autocomplete = m === 'login' ? 'current-password' : 'new-password';
+  $('cpForgot').hidden = m === 'recovery' || m === 'signup';
+  $('cpForgot').textContent = m === 'forgot' ? 'Retour à la connexion' : 'Mot de passe oublié ?';
+  const t = {
+    login: ['Se connecter', 'Vous resterez connecté sur cet appareil.', 'Se connecter'],
+    signup: ['Créer un compte', 'Gratuit : notez les œuvres, laissez des avis signés et gardez vos favoris.', 'Créer mon compte'],
+    forgot: ['Mot de passe oublié', 'Recevez un lien pour choisir un nouveau mot de passe.', 'Envoyer le lien'],
+    recovery: ['Nouveau mot de passe', 'Choisissez votre nouveau mot de passe.', 'Enregistrer'],
+    me: ['Mon compte', user ? 'Connecté : ' + user.email : '', ''],
+  }[m];
+  $('cpT').textContent = t[0]; $('cpS').textContent = t[1]; $('cpB').textContent = t[2];
+  if (m === 'me') { $('cpAdmin').hidden = !admin; $('cpName').name.value = label(user); say($('cpNM'), ''); renderFavs(); }
+}
+function openDlg(m) { setMode(m || (user ? 'me' : 'login')); say($('cpM'), ''); if (!dlg.open) dlg.showModal(); }
+$('acct').onclick = () => openDlg();
+$('cpX').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+$('tIn').onclick = () => { setMode('login'); say($('cpM'), ''); };
+$('tUp').onclick = () => { setMode('signup'); say($('cpM'), ''); };
+$('cpForgot').onclick = () => { setMode(mode === 'forgot' ? 'login' : 'forgot'); say($('cpM'), ''); };
+
+f.addEventListener('submit', async e => {
+  e.preventDefault(); const m = $('cpM'), email = f.email.value.trim(), pw = f.password.value;
+  if (mode !== 'recovery' && !/^\S+@\S+\.\S+$/.test(email)) { say(m, 'Indiquez une adresse e-mail valide.', 'err'); f.email.focus(); return; }
+  if (mode !== 'forgot' && pw.length < 6) { say(m, 'Le mot de passe doit faire au moins 6 caractères.', 'err'); f.password.focus(); return; }
+  $('cpB').disabled = true; say(m, 'Un instant…');
+  try {
+    if (mode === 'login') { await login(email, pw); await refresh(); f.reset(); setMode('me'); }
+    else if (mode === 'signup') {
+      const u = await signup(email, pw, { full_name: f.name.value.trim() || email.split('@')[0] });
+      if (u && u.emailVerified) { await refresh(); f.reset(); setMode('me'); }
+      else { setMode('login'); f.email.value = email; f.password.value = ''; say(m, 'Presque fini ! Cliquez sur le lien envoyé à ' + email + ' pour activer votre compte (pensez à regarder dans les indésirables).', 'ok'); }
+    }
+    else if (mode === 'forgot') { await requestPasswordRecovery(email); say(m, 'Si un compte existe avec cette adresse, un lien vient d\'être envoyé (regardez aussi dans les indésirables).', 'ok'); }
+    else if (mode === 'recovery') { await updateUser({ password: pw }); f.reset(); await refresh(); setMode('me'); say($('cpNM'), 'Mot de passe enregistré.', 'ok'); }
+  } catch (err) { say(m, authMessage(err), 'err'); }
+  finally { $('cpB').disabled = false; }
+});
+
+$('cpName').addEventListener('submit', async e => {
+  e.preventDefault(); const n = e.target.name.value.trim().slice(0, 60), m = $('cpNM');
+  if (!n) { say(m, 'Indiquez un nom.', 'err'); return; }
+  try { await updateUser({ data: { full_name: n } }); await refresh(); say(m, 'Nom enregistré.', 'ok'); } catch (err) { say(m, authMessage(err), 'err'); }
+});
+$('cpOut').onclick = async () => { try { await logout(); } catch {} setUser(null); dlg.close(); };
+
+// ---------- Favoris ----------
+async function loadFavs() {
+  try { const r = await authFetch('/api/favorites'); if (r.ok) favs = (await r.json()).favorites || []; } catch {}
+  paintFav(); if (dlg.open && mode === 'me') renderFavs();
+}
+function renderFavs() {
+  const ul = $('cpFav'); ul.replaceChildren();
+  const list = favs.filter(x => !window.musee || window.musee.has(x.key));
+  if (!list.length) { const p = document.createElement('li'); p.className = 'empty'; p.textContent = 'Aucun favori pour l\'instant : touchez « ♡ Favori » sur le cartel d\'une œuvre.'; ul.append(p); return; }
+  for (const x of list) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.append(x.title || 'Œuvre'); const go = document.createElement('span'); go.textContent = 'Y aller ›'; go.setAttribute('aria-hidden', 'true'); b.append(go);
+    b.setAttribute('aria-label', 'Aller voir ' + (x.title || 'l\'œuvre'));
+    b.onclick = () => { dlg.close(); window.musee && window.musee.go(x.key); };
+    li.append(b); ul.append(li);
+  }
+}
+function paintFav() {
+  const cur = window.musee && window.musee.current(), on = !!(cur && favs.some(x => x.key === cur.key));
+  $('fav').setAttribute('aria-pressed', on); $('fav').textContent = on ? '♥ Favori' : '♡ Favori';
+}
+$('fav').onclick = async () => {
+  const cur = window.musee && window.musee.current(); if (!cur) return;
+  if (!user) { openDlg('signup'); say($('cpM'), 'Créez un compte (ou connectez-vous) pour garder vos œuvres favorites.', ''); return; }
+  const on = favs.some(x => x.key === cur.key);
+  favs = on ? favs.filter(x => x.key !== cur.key) : [{ key: cur.key, title: cur.title }, ...favs]; paintFav();
+  try {
+    const r = on ? await authFetch('/api/favorites?key=' + encodeURIComponent(cur.key), { method: 'DELETE' })
+      : await authFetch('/api/favorites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: cur.key, title: cur.title }) });
+    if (r.ok) favs = (await r.json()).favorites || favs; else if (r.status === 401) { setUser(null); openDlg('login'); }
+  } catch {}
+  paintFav();
+};
+document.addEventListener('oeuvre', paintFav);
+document.addEventListener('musee-pret', () => { if (dlg.open && mode === 'me') renderFavs(); });
+
+// ---------- Démarrage ----------
+async function refresh() { const u = await currentUser(); setUser(u, u ? await isAdmin(u) : false); return u; }
+onAuthChange((ev, u) => { if (ev === 'logout') setUser(null); });
+(async () => {
+  let cb = null;
+  try { cb = await handleAuthCallback(); }
+  catch (e) { await refresh(); openDlg('login'); say($('cpM'), 'Ce lien n\'est plus valide. Connectez-vous ou demandez un nouveau lien.', 'err'); return; }
+  if (cb) history.replaceState(null, '', location.pathname + location.search);
+  const u = await refresh();
+  if (cb && cb.type === 'recovery') openDlg('recovery');
+  else if (cb && cb.type === 'confirmation' && u) { openDlg('me'); say($('cpNM'), 'Adresse confirmée : bienvenue ! Votre compte est actif.', 'ok'); }
+  else if (cb && cb.type === 'email_change') { openDlg('me'); say($('cpNM'), 'Adresse e-mail mise à jour.', 'ok'); }
+  else if (/[?&]compte=inscription/.test(location.search)) openDlg('signup');
+})();
 </script>
 </body>
 </html>

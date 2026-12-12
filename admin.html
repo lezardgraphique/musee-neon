@@ -70,12 +70,13 @@ textarea{min-height:80px;resize:vertical}
 <div id="login" hidden>
   <section>
     <h2 id="lgT">Connexion</h2>
-    <p class="lead" id="lgL">Réservé à l'artiste. Les visiteurs ne peuvent pas créer de compte.</p>
+    <p class="lead" id="lgL">Réservé à l'artiste. Vous resterez connectée sur cet appareil.</p>
     <form id="lgF">
       <label id="lgE">E-mail<input type="email" name="email" autocomplete="username" required></label>
       <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required minlength="6"></label>
       <button class="main" type="submit" id="lgB">Se connecter</button>
       <button class="ghost" type="button" id="lgForgot">Mot de passe oublié</button>
+      <p class="lead" id="lgNew" style="margin:0">Pas encore de compte ? <a href="/?compte=inscription">Créez-le depuis l'accueil</a> avec votre adresse d'artiste : il deviendra automatiquement le compte admin.</p>
       <p class="msg" id="lgM" role="status"></p>
     </form>
   </section>
@@ -121,7 +122,7 @@ textarea{min-height:80px;resize:vertical}
 </main>
 
 <script type="module">
-import { login, logout, getUser, handleAuthCallback, acceptInvite, recoverPassword, updateUser, requestPasswordRecovery, AuthError, MissingIdentityError } from 'https://esm.sh/@netlify/identity@2.0.1';
+import { login, logout, handleAuthCallback, acceptInvite, updateUser, requestPasswordRecovery, currentUser, isAdmin, authFetch, authMessage } from '/compte.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
@@ -129,8 +130,9 @@ const say = (node, text, cls = '') => { node.className = 'msg ' + cls; node.text
 let state = null, tab = 'pending', mode = 'login', token = null;
 
 async function api(path, opts = {}) {
-  const r = await fetch('/api/admin/' + path, { credentials: 'same-origin', ...opts });
+  const r = await authFetch('/api/admin/' + path, opts);
   if (r.status === 401) { showLogin(); throw new Error('Session expirée, reconnectez-vous.'); }
+  if (r.status === 403 && path === 'state') { showLogin(); say($('lgM'), 'Ce compte est un compte visiteur : seule l\'artiste peut accrocher des tableaux.', 'err'); throw new Error('Réservé à l\'artiste'); }
   if (r.status === 204) return null;
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || 'Erreur ' + r.status);
@@ -147,7 +149,8 @@ function setMode(m) {
   pw.autocomplete = m === 'login' ? 'current-password' : 'new-password';
   $('lgForgot').textContent = m === 'forgot' ? 'Retour à la connexion' : 'Mot de passe oublié';
   $('lgForgot').hidden = m === 'invite' || m === 'recovery';
-  const t = { login: ['Connexion', 'Réservé à l\'artiste. Les visiteurs ne peuvent pas créer de compte.', 'Se connecter'],
+  $('lgNew').hidden = m !== 'login';
+  const t = { login: ['Connexion', 'Réservé à l\'artiste. Vous resterez connectée sur cet appareil.', 'Se connecter'],
     forgot: ['Mot de passe oublié', 'Un lien de réinitialisation sera envoyé à votre adresse.', 'Envoyer le lien'],
     invite: ['Bienvenue', 'Choisissez votre mot de passe pour activer votre compte d\'artiste.', 'Activer mon compte'],
     recovery: ['Nouveau mot de passe', 'Choisissez un nouveau mot de passe.', 'Enregistrer'] }[m];
@@ -159,15 +162,11 @@ $('lgF').addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, m = $('lgM'); $('lgB').disabled = true; say(m, 'Un instant…');
   try {
     if (mode === 'login') await login(f.email.value.trim(), f.password.value);
-    else if (mode === 'forgot') { await requestPasswordRecovery(f.email.value.trim()); say(m, 'Si cette adresse a un compte, un e-mail vient d\'être envoyé.', 'ok'); return; }
+    else if (mode === 'forgot') { await requestPasswordRecovery(f.email.value.trim()); say(m, 'Si cette adresse a un compte, un e-mail vient d\'être envoyé (regardez aussi dans les indésirables).', 'ok'); return; }
     else if (mode === 'invite') await acceptInvite(token, f.password.value);
     else if (mode === 'recovery') await updateUser({ password: f.password.value });
     f.reset(); setMode('login'); await enter();
-  } catch (err) {
-    if (err instanceof MissingIdentityError) say(m, 'La connexion n\'est pas disponible sur ce site.', 'err');
-    else if (err instanceof AuthError) say(m, err.status === 401 || err.status === 400 ? 'E-mail ou mot de passe incorrect.' : err.status === 422 ? 'Mot de passe trop court ou adresse invalide.' : err.status === 429 ? 'Trop de tentatives, réessayez plus tard.' : err.message, 'err');
-    else say(m, err.message || 'Connexion impossible.', 'err');
-  } finally { $('lgB').disabled = false; }
+  } catch (err) { say(m, authMessage(err), 'err'); } finally { $('lgB').disabled = false; }
 });
 $('out').onclick = async () => { try { await logout(); } catch (e) {} state = null; showLogin(); };
 
@@ -284,9 +283,12 @@ function render() { renderSize(); renderArts(); renderComs(); }
     const cb = await handleAuthCallback();
     if (cb && cb.type === 'invite') { token = cb.token; setMode('invite'); showLogin(); return; }
     if (cb && cb.type === 'recovery') { setMode('recovery'); showLogin(); return; }
+    if (cb && cb.type === 'confirmation') history.replaceState(null, '', location.pathname);
   } catch (e) { setMode('login'); showLogin(); say($('lgM'), 'Ce lien n\'est plus valide.', 'err'); return; }
   setMode('login');
-  if (await getUser()) await enter(); else showLogin();
+  const u = await currentUser();
+  if (u && await isAdmin(u)) await enter();
+  else { showLogin(); if (u) say($('lgM'), 'Vous êtes connecté avec un compte visiteur : seule l\'artiste peut accrocher des tableaux.', 'err'); }
 })();
 </script>
 </body>

@@ -1,4 +1,4 @@
-import { pgTable, text, real, integer, serial, boolean, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, text, real, integer, serial, boolean, timestamp, index, primaryKey } from "drizzle-orm/pg-core";
 
 // Une ligne par visite (un onglet ouvert sur le musée)
 export const visitors = pgTable(
@@ -50,7 +50,21 @@ export const comments = pgTable(
     rating: integer().notNull(),
     body: text().notNull().default(""),
     approved: boolean().notNull().default(false),
+    // Compte Netlify Identity de l'auteur (avis signés)
+    userId: text("user_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("comments_art_key_idx").on(t.artKey, t.approved), index("comments_approved_idx").on(t.approved, t.createdAt)],
+);
+
+// Œuvres favorites des visiteurs connectés
+export const favorites = pgTable(
+  "favorites",
+  {
+    userId: text("user_id").notNull(),
+    artKey: text("art_key").notNull(),
+    artTitle: text("art_title").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.artKey] })],
 );

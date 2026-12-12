@@ -1,4 +1,5 @@
 import { getUser } from "@netlify/identity";
+import { isAdminEmail } from "./roles.js";
 
 export const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(data, { status, headers: { "cache-control": "no-store", ...headers } });
@@ -9,14 +10,28 @@ export const clipText = (v: unknown, max: number) => String(v ?? "").replace(/\r
 export const WINGS = ["Photographie", "Dessin"] as const;
 export const wingOf = (v: unknown) => (v === "Dessin" ? "Dessin" : "Photographie");
 
-// Seuls les comptes Netlify Identity (inscription sur invitation uniquement) peuvent administrer.
+const sameOrigin = (req: Request) => {
+  if (req.method === "GET" || req.method === "HEAD") return true;
+  const origin = req.headers.get("origin");
+  return !!origin && origin === new URL(req.url).origin;
+};
+
+export const isAdmin = (user: { email?: string; roles?: string[] } | null) =>
+  !!user && (user.roles?.includes("admin") || isAdminEmail(user.email));
+
+// Visiteur connecté (compte Netlify Identity confirmé).
 // Les requêtes qui modifient quelque chose doivent venir du site lui-même (protection CSRF).
-export async function requireAdmin(req: Request) {
-  if (req.method !== "GET") {
-    const origin = req.headers.get("origin");
-    if (!origin || origin !== new URL(req.url).origin) return { error: json({ error: "Origine refusée" }, 403) };
-  }
+export async function requireUser(req: Request) {
+  if (!sameOrigin(req)) return { error: json({ error: "Origine refusée" }, 403) };
   const user = await getUser();
   if (!user) return { error: json({ error: "Connexion requise" }, 401) };
   return { user };
+}
+
+// Seul le compte de l'artiste (rôle « admin ») peut administrer le musée.
+export async function requireAdmin(req: Request) {
+  const r = await requireUser(req);
+  if (r.error) return r;
+  if (!isAdmin(r.user)) return { error: json({ error: "Réservé à l'artiste" }, 403) };
+  return r;
 }

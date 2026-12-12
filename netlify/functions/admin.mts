@@ -2,7 +2,7 @@ import type { Config } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
-import { artworks, comments, museum } from "../../db/schema.js";
+import { artworks, comments, favorites, museum } from "../../db/schema.js";
 import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
 
 const TYPES: Record<string, string> = {
@@ -150,6 +150,7 @@ export default async (req: Request) => {
       if (!action && m === "DELETE") {
         await db.delete(artworks).where(eq(artworks.id, id));
         await db.delete(comments).where(eq(comments.artKey, "a" + id));
+        await db.delete(favorites).where(eq(favorites.artKey, "a" + id));
         await getStore("oeuvres").delete(cur.imageKey);
         await renumber(cur.wing);
         return new Response(null, { status: 204 });
