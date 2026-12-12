@@ -120,7 +120,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     <button id="next" aria-label="Œuvre suivante">Suivante ›</button>
     <button id="hall">Vue de la salle</button>
   </div>
-  <p id="hint">Touchez le sol pour y marcher · touchez une œuvre pour l'approcher · glissez pour regarder</p>
+  <p id="hint">Touchez le sol pour y marcher · touchez une œuvre pour l'approcher · touchez un banc pour vous asseoir · glissez pour regarder</p>
 </div>
 <dialog id="avis" aria-labelledby="avT">
   <div class="in">
@@ -233,7 +233,7 @@ function sign(text,color,font,w,h){const [c,g]=cv(w,h);const t=new THREE.CanvasT
 
 const loader=new THREE.TextureLoader();
 const maxAniso=Math.min(LOW?2:4,R.capabilities.getMaxAnisotropy());
-const frames=[],clickables=[],obstacles=[],redraws=[];let L=40,floor;
+const frames=[],clickables=[],obstacles=[],benches=[],redraws=[];let L=40,floor;
 const UP=new THREE.PlaneGeometry(1,1),UB=new THREE.BoxGeometry(1,1,1);
 
 // Formats : taille réelle de l'œuvre selon son rapport largeur/hauteur
@@ -289,7 +289,7 @@ function build(list){
  const np=new THREE.PointLight(PINK,.7,9,2);np.position.set(-2,3.4,-L+1);S.add(np);const nc=new THREE.PointLight(CYAN,.7,9,2);nc.position.set(2,3.4,-L+1);S.add(nc);
  // Bancs de musée au centre
  const leatherM=std({color:0x2d1f1a,roughness:.55}),legM=std({color:0x9a958d,roughness:.3,metalness:.8});
- for(let k=1;k<n;k+=2){const z=-4-k*STEP;box(leatherM,0,.42,z,.55,.09,2.2);box(legM,0,.2,z-.9,.5,.38,.05);box(legM,0,.2,z+.9,.5,.38,.05);
+ for(let k=1;k<n;k+=2){const z=-4-k*STEP;const cu=box(leatherM,0,.42,z,.55,.09,2.2);cu.userData.b=obstacles.length;benches.push(cu);box(legM,0,.2,z-.9,.5,.38,.05);box(legM,0,.2,z+.9,.5,.38,.05);
   obstacles.push({x0:-.3,x1:.3,z0:z-1.12,z1:z+1.12})}
  // Signalétique
  const [tt,td]=sign('MUSÉE NÉON','#ff2d95','110px Monoton, sans-serif',1100,240);redraws.push(td);
@@ -330,7 +330,7 @@ function build(list){
 
 // ---------- Déplacement ----------
 // Le visiteur : position au sol, orientation, vitesse
-const me={x:0,z:3,yaw:Math.PI,pitch:-.03,v:0,vx:0,vz:0};let tYaw=me.yaw,tPitch=me.pitch;
+const me={x:0,z:3,yaw:Math.PI,pitch:-.03,v:0,vx:0,vz:0,eye:EYE,sit:null,pend:null};const EYE_SIT=1.22;let tYaw=me.yaw,tPitch=me.pitch;
 let path=null,goal=null,freeLook=false;
 const angD=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const minX=()=>-W/2+RAD+.1,maxX=()=>W/2-RAD-.1,minZ=()=>-L+RAD+.4,maxZ=()=>ZS-RAD-.3;
@@ -348,9 +348,18 @@ function route(s,e){if(clear(s,e))return [e];
  for(let it=0;it<N;it++){let u=-1;for(let k=0;k<N;k++)if(!done[k]&&(u<0||dist[k]<dist[u]))u=k;if(u<0||dist[u]===1/0)break;done[u]=true;if(u===1)break;
   for(let v=0;v<N;v++)if(!done[v]&&clear(nodes[u],nodes[v])){const d=dist[u]+Math.hypot(nodes[u].x-nodes[v].x,nodes[u].z-nodes[v].z);if(d<dist[v]){dist[v]=d;prev[v]=u}}}
  if(prev[1]<0)return [e];const out=[];for(let k=1;k>0;k=prev[k])out.unshift(nodes[k]);return out}
-function go(x,z,face){const t=collide({x,z});if(Math.hypot(t.x-me.x,t.z-me.z)<.08&&!face)return;path=route({x:me.x,z:me.z},t);goal=face||null;freeLook=false;dirty=true}
+function go(x,z,face){me.pend=null;const t=collide({x,z}),s=me.sit;if(!s&&Math.hypot(t.x-me.x,t.z-me.z)<.08&&!face)return;
+ me.sit=null;path=route(s?{x:s.ax,z:s.az}:{x:me.x,z:me.z},t);if(s)path.unshift({x:s.ax,z:s.az});goal=face||null;freeLook=false;dirty=true}
+// S'asseoir sur un banc : on s'approche du côté choisi, puis on prend place face au mur d'œuvres
+const onBench=(x,z)=>obstacles.find(o=>x>o.x0+.05&&x<o.x1-.05&&z>o.z0+.05&&z<o.z1-.05);
+function sitAt(o,p){const side=(Math.abs(p.x)>.03?p.x:me.x)<0?-1:1,cz=(o.z0+o.z1)/2,busy=z=>[...others.values()].some(v=>v.ts&&onBench(v.tx,v.tz)===o&&Math.sign(v.tx)===side&&Math.abs(v.tz-z)<.5);
+ const slots=[-.65,0,.65].map(d=>cz+d).filter(z=>!busy(z)).sort((a,b)=>Math.abs(a-p.z)-Math.abs(b-p.z));
+ if(!slots.length){toast('Ce côté du banc est déjà occupé');return}
+ const z=slots[0],x=side*.17,ax=side*(o.x1+RAD+.04);
+ if(me.sit&&Math.abs(me.sit.x-x)<.01&&Math.abs(me.sit.z-z)<.01)return;
+ go(ax,z,null);me.pend={x,z,ax,az:z,yaw:side*Math.PI/2}}
 const remain=()=>{let d=0,p=me;for(const q of path){d+=Math.hypot(q.x-p.x,q.z-p.z);p=q}return d};
-function faceTo(p){tYaw=me.yaw+angD(Math.atan2(p.x-me.x,p.z-me.z)-me.yaw);tPitch=Math.atan2(p.y-EYE,Math.hypot(p.x-me.x,p.z-me.z))}
+function faceTo(p){tYaw=me.yaw+angD(Math.atan2(p.x-me.x,p.z-me.z)-me.yaw);tPitch=Math.atan2(p.y-me.eye,Math.hypot(p.x-me.x,p.z-me.z))}
 
 let curI=-1,auto=null;
 function upd(){frames.forEach((f,i)=>f.btn&&f.btn.classList.toggle('act',i===curI))}
@@ -369,8 +378,9 @@ const ray=new THREE.Raycaster(),v2=new THREE.Vector2();
 const ring=new THREE.Mesh(new THREE.RingGeometry(.28,.38,40),new THREE.MeshBasicMaterial({color:CYAN,transparent:true,opacity:0,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.012;S.add(ring);
 const pre=new THREE.Mesh(new THREE.RingGeometry(.3,.34,40),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));pre.rotation.x=-Math.PI/2;pre.position.y=.011;S.add(pre);
 function cast(e){v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);
- const h=ray.intersectObjects(clickables)[0],g=ray.intersectObject(floor)[0];
- if(h&&(!g||h.distance<g.distance))return {art:h.object.userData.i};if(g)return {floor:g.point};return null}
+ const h=ray.intersectObjects(clickables)[0],g=ray.intersectObject(floor)[0],bh=ray.intersectObjects(benches)[0];
+ if(h&&(!g||h.distance<g.distance)&&(!bh||h.distance<bh.distance))return {art:h.object.userData.i};
+ if(bh&&(!g||bh.distance<g.distance+.05))return {bench:obstacles[bh.object.userData.b],point:bh.point};if(g)return {floor:g.point};return null}
 canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener('pointermove',e=>{
  if(!drag){if(e.pointerType==='mouse'){hover=e;dirty=true}return}
@@ -381,6 +391,7 @@ canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved)pick(e);drag=null})
 canvas.addEventListener('pointercancel',()=>{drag=null});
 canvas.addEventListener('pointerleave',()=>{hover=null;pre.material.opacity=0;canvas.classList.remove('hand');dirty=true});
 function pick(e){const h=cast(e);if(!h)return;stopAuto();if(h.art!==undefined){show(h.art);return}
+ if(h.bench){hide();sitAt(h.bench,h.point);return}
  hide();const p=collide({x:h.floor.x,z:h.floor.z});ring.position.x=p.x;ring.position.z=p.z;ring.material.opacity=1;go(p.x,p.z,null)}
 canvas.addEventListener('wheel',e=>{e.preventDefault();stopAuto();hide();const d=Math.max(-2,Math.min(2,-e.deltaY*.01));go(me.x+Math.sin(me.yaw)*d,me.z+Math.cos(me.yaw)*d,null);freeLook=true},{passive:false});
 canvas.addEventListener('dblclick',e=>e.preventDefault());
@@ -398,14 +409,16 @@ function step(dt){
  const st=(keys.d?1:0)-(keys.q||keys.a?1:0);
  const tn=(keys.arrowleft?1:0)-(keys.arrowright?1:0)-dz(jx)*.9;
  const manual=fw||st||tn;
- if(manual){stopAuto();if(path){path=null;goal=null}if(curI>=0&&(fw||st))hide();freeLook=true;
+ if(manual){stopAuto();me.pend=null;
+  if(me.sit&&(fw||st)){me.x=me.sit.ax;me.z=me.sit.az;me.sit=null}else if(me.sit&&path){me.x=me.sit.x;me.z=me.sit.z}
+  if(path){path=null;goal=null}if(curI>=0&&(fw||st))hide();freeLook=true;
   me.yaw+=tn*dt*1.9;tYaw=me.yaw;tPitch=Math.max(-.2,Math.min(.2,tPitch))}
  // Marche manuelle avec accélération douce et collisions
  const run=keys.shift?1.6:1,sp=2.2*run,sy=Math.sin(me.yaw),cy=Math.cos(me.yaw);
  const wx=(sy*fw-cy*st)*sp,wz=(cy*fw+sy*st)*sp,k=1-Math.exp(-dt*(fw||st?7:10));
  me.vx+=(wx-me.vx)*k;me.vz+=(wz-me.vz)*k;
  let moving=false;
- if(!path&&Math.hypot(me.vx,me.vz)>.01){const p=collide({x:me.x+me.vx*dt,z:me.z+me.vz*dt});me.x=p.x;me.z=p.z;moving=true}
+ if(me.sit){me.vx=me.vz=0}else if(!path&&Math.hypot(me.vx,me.vz)>.01){const p=collide({x:me.x+me.vx*dt,z:me.z+me.vz*dt});me.x=p.x;me.z=p.z;moving=true}
  // Trajet automatique : vitesse qui accélère puis freine à l'arrivée
  if(path){const tg=path[0],dx=tg.x-me.x,dzz=tg.z-me.z,d=Math.hypot(dx,dzz),rem=remain(),A=3,VM=2.8;
   me.v=Math.min(VM,me.v+A*dt,Math.sqrt(2*A*rem)+.15);let s=me.v*dt;
@@ -413,6 +426,9 @@ function step(dt){
   if(!freeLook){if(goal&&rem<2.4)faceTo(goal);else if(d>.05){tYaw=me.yaw+angD(Math.atan2(dx,dzz)-me.yaw);tPitch=-.04}}
   moving=true}
  else if(goal&&!freeLook)faceTo(goal);
+ // Arrivé à côté du banc : on glisse jusqu'à la place et on se tourne vers les œuvres
+ if(!path&&me.pend){const s=me.pend;me.pend=null;me.sit=s;path=[{x:s.x,z:s.z}];goal=null;freeLook=true;tYaw=me.yaw+angD(s.yaw-me.yaw);tPitch=-.04;moving=true}
+ const te=me.sit?EYE_SIT:EYE;if(Math.abs(te-me.eye)>.002){me.eye+=(te-me.eye)*(1-Math.exp(-dt*3.5));moving=true}else me.eye=te;
  // Orientation lissée
  const kr=1-Math.exp(-dt*(path?4.5:6));const ry=angD(tYaw-me.yaw),rp=tPitch-me.pitch;
  if(Math.abs(ry)>.0005||Math.abs(rp)>.0005){me.yaw+=ry*kr;me.pitch+=rp*kr;moving=true}
@@ -439,7 +455,7 @@ const myId=(()=>{try{let v=sessionStorage.getItem('mn-id');if(!v){v=[...crypto.g
 const others=new Map();let whoV=1,whoSent=0;document.addEventListener('compte-change',()=>{whoV++});let online=false,pollT=null,firstPoll=true;
 // Personnages : chaque visiteur a une apparence variée (teint, cheveux, tenue) tirée de son identifiant ;
 // les comptes connectés qui ont créé leur portrait IA le portent comme visage.
-const legsG=new THREE.CylinderGeometry(.15,.12,.6,14),torsoG=new THREE.CylinderGeometry(.2,.16,.52,16),shoulderG=new THREE.SphereGeometry(.2,18,10,0,Math.PI*2,0,Math.PI/2),
+const thighG=new THREE.CylinderGeometry(.085,.075,.22,12),kneeG=new THREE.SphereGeometry(.075,12,8),shinG=new THREE.CylinderGeometry(.072,.058,.4,12),footG=new THREE.BoxGeometry(.1,.06,.2),torsoG=new THREE.CylinderGeometry(.2,.16,.52,16),shoulderG=new THREE.SphereGeometry(.2,18,10,0,Math.PI*2,0,Math.PI/2),
  neckG=new THREE.CylinderGeometry(.055,.06,.12,10),headG=new THREE.SphereGeometry(.14,20,14),eyeG=new THREE.SphereGeometry(.017,8,6),
  capG=new THREE.SphereGeometry(.15,20,10,0,Math.PI*2,0,Math.PI*.46),bigCapG=new THREE.SphereGeometry(.18,20,12,0,Math.PI*2,0,Math.PI*.58),
  bunG=new THREE.SphereGeometry(.065,12,8),longG=new THREE.SphereGeometry(.15,16,12),lensG=new THREE.TorusGeometry(.035,.008,6,16),bridgeG=new THREE.BoxGeometry(.035,.008,.008),
@@ -456,9 +472,13 @@ function portrait(key){if(!portraits.has(key))portraits.set(key,new Promise((ok,
  return portraits.get(key)}
 function avatar(id,face){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/360,.62+r()*.2,.5+r()*.12),g=new THREE.Group(),
   top=std({color:col,roughness:.6}),pants=std({color:pickR(r,PANTS),roughness:.8}),skin=std({color:pickR(r,SKIN),roughness:.6}),hairC=r()<.12?pickR(r,HAIR.slice(9)):pickR(r,HAIR.slice(0,9)),hair=std({color:hairC,roughness:.75});
- const add=(geo,mat,x,y,z,parent=g)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);parent.add(o);return o};
- add(legsG,pants,0,.3,0);add(torsoG,top,0,.86,0);add(shoulderG,top,0,1.1,0).scale.y=.5;add(neckG,skin,0,1.2,0);
- const head=add(headG,skin,0,1.4,0),looks=new THREE.Group();g.add(looks);
+ const body=new THREE.Group();g.add(body);
+ const add=(geo,mat,x,y,z,parent=body)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);parent.add(o);return o};
+ // Jambes articulées (hanche, genou) pour pouvoir s'asseoir
+ const hips=[],knees=[],shoeM=darkM;
+ for(const sx of [-.078,.078]){const hp=new THREE.Group();hp.position.set(sx,.62,0);body.add(hp);add(thighG,pants,0,-.1,0,hp);
+  const kn=new THREE.Group();kn.position.y=-.18;hp.add(kn);add(kneeG,pants,0,0,0,kn);add(shinG,pants,0,-.19,0,kn);add(footG,shoeM,0,-.41,.04,kn);hips.push(hp);knees.push(kn)}add(torsoG,top,0,.86,0);add(shoulderG,top,0,1.1,0).scale.y=.5;add(neckG,skin,0,1.2,0);
+ const head=add(headG,skin,0,1.4,0),looks=new THREE.Group();body.add(looks);
  add(eyeG,darkM,-.047,1.42,.128,looks);add(eyeG,darkM,.047,1.42,.128,looks);
  const style=Math.floor(r()*5);
  if(style===0)add(capG,hair,0,1.405,-.008,looks).rotation.x=-.28;
@@ -471,7 +491,7 @@ function avatar(id,face){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/36
  const rg=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,depthWrite:false}));rg.rotation.x=-Math.PI/2;rg.position.y=.01;g.add(rg);
  g.scale.setScalar(.001);S.add(g);
  const dot=document.createElement('div');dot.className='vis';dot.style.background='#'+col.getHexString();dot.style.boxShadow='0 0 6px #'+col.getHexString();plan.append(dot);
- const v={g,dot,head,looks,skin,col,face:null,faceMesh:null,x:0,z:0,yaw:0,tx:0,tz:0,tyaw:0,art:-1,s:0,ts:1,phase:Math.random()*6};setFace(v,face);return v}
+ const v={g,body,hips,knees,dot,head,looks,skin,col,face:null,faceMesh:null,x:0,z:0,yaw:0,tx:0,tz:0,tyaw:0,art:-1,s:0,ts:1,sit:0,phase:Math.random()*6};setFace(v,face);return v}
 // Pose (ou retire) le portrait IA comme visage de l'avatar
 function setFace(v,key){key=key||null;if(v.face===key)return;v.face=key;
  if(v.faceMesh){v.head.remove(v.faceMesh);v.faceMesh.material.dispose();v.faceMesh=null}
@@ -502,8 +522,11 @@ function leave(){try{navigator.sendBeacon('/api/presence',JSON.stringify({id:myI
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(pollT);leave()}else poll()});
 addEventListener('pagehide',leave);
 function animOthers(dt,t){let any=false;const k=1-Math.exp(-dt*2.6),ks=1-Math.exp(-dt*6);
- others.forEach((v,id)=>{const dx=v.tx-v.x,dzz=v.tz-v.z,walking=Math.hypot(dx,dzz)>.05;
-  v.x+=dx*k;v.z+=dzz*k;v.yaw+=angD((walking?Math.atan2(dx,dzz):v.tyaw)-v.yaw)*k;v.s+=(v.ts-v.s)*ks;
+ others.forEach((v,id)=>{const dx=v.tx-v.x,dzz=v.tz-v.z,seat=onBench(v.tx,v.tz),walking=!seat&&Math.hypot(dx,dzz)>.05;
+  v.x+=dx*k;v.z+=dzz*k;v.yaw+=angD((seat?Math.sign(v.tx||1)*Math.PI/2:walking?Math.atan2(dx,dzz):v.tyaw)-v.yaw)*k;v.s+=(v.ts-v.s)*ks;
+  // Assis : la place est atteinte, on plie hanches et genoux et on descend sur l'assise
+  const st=seat&&Math.hypot(dx,dzz)<.25?1:0;if(Math.abs(st-v.sit)>.002){v.sit+=(st-v.sit)*(1-Math.exp(-dt*5));any=true}else v.sit=st;
+  v.body.position.y=-.15*v.sit;v.hips.forEach(h=>h.rotation.x=-Math.PI/2*v.sit);v.knees.forEach(n=>n.rotation.x=Math.PI/2*v.sit);
   if(!v.ts&&v.s<.02){S.remove(v.g);v.g.traverse(o=>{if(o.material&&o.material!==discM&&o.material!==darkM)o.material.dispose()});v.dot.remove();others.delete(id);any=true;return}
   v.g.position.set(v.x,walking?Math.abs(Math.sin(t*7+v.phase))*.035:0,v.z);v.g.rotation.y=v.yaw;v.g.scale.setScalar(Math.max(.001,v.s));
   v.dot.style.left=px(v.x)+'px';v.dot.style.top=pz(v.z)+'px';v.dot.style.opacity=v.s;
@@ -523,7 +546,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(dirty&&hover&&!drag){const h=cast(hover);canvas.classList.toggle('hand',!!h);
   if(h&&h.floor){const p=collide({x:h.floor.x,z:h.floor.z});pre.position.x=p.x;pre.position.z=p.z;pre.material.opacity=.45}else pre.material.opacity=0}
  if(dirty){const sp=path?me.v:Math.hypot(me.vx,me.vz);bob+=dt*sp*3.4;const by=sp>.3?Math.sin(bob)*.018:0;
-  C.position.set(me.x,EYE+by,me.z);C.lookAt(me.x+Math.sin(me.yaw)*Math.cos(me.pitch),EYE+by+Math.sin(me.pitch),me.z+Math.cos(me.yaw)*Math.cos(me.pitch));
+  C.position.set(me.x,me.eye+by,me.z);C.lookAt(me.x+Math.sin(me.yaw)*Math.cos(me.pitch),me.eye+by+Math.sin(me.pitch),me.z+Math.cos(me.yaw)*Math.cos(me.pitch));
   R.render(S,C);tune(dt);meDot.style.left=px(me.x)+'px';meDot.style.top=pz(me.z)+'px';meDot.style.transform=`rotate(${Math.atan2(Math.sin(me.yaw),-Math.cos(me.yaw))}rad)`;dirty=false}
  requestAnimationFrame(loop)}
 
