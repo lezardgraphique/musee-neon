@@ -1,0 +1,56 @@
+import { pgTable, text, real, integer, serial, boolean, timestamp, index } from "drizzle-orm/pg-core";
+
+// Une ligne par visite (un onglet ouvert sur le musée)
+export const visitors = pgTable(
+  "visitors",
+  {
+    id: text().primaryKey(),
+    x: real().notNull().default(0),
+    z: real().notNull().default(0),
+    yaw: real().notNull().default(0),
+    art: integer().notNull().default(-1),
+    firstSeen: timestamp("first_seen", { withTimezone: true }).notNull().defaultNow(),
+    lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("visitors_last_seen_idx").on(t.lastSeen), index("visitors_first_seen_idx").on(t.firstSeen)],
+);
+
+// Œuvres ajoutées depuis l'espace admin (image stockée dans Netlify Blobs)
+export const artworks = pgTable(
+  "artworks",
+  {
+    id: serial().primaryKey(),
+    title: text().notNull(),
+    wing: text().notNull().default("Photographie"),
+    technique: text().notNull().default(""),
+    description: text().notNull().default(""),
+    imageKey: text("image_key").notNull(),
+    aspect: real().notNull().default(1),
+    position: integer().notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("artworks_wing_position_idx").on(t.wing, t.position)],
+);
+
+// Réglages du musée (une seule ligne, id = 1)
+export const museum = pgTable("museum", {
+  id: integer().primaryKey(),
+  places: integer().notNull().default(5),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Avis des visiteurs : invisibles tant qu'ils ne sont pas approuvés
+export const comments = pgTable(
+  "comments",
+  {
+    id: serial().primaryKey(),
+    artKey: text("art_key").notNull(),
+    artTitle: text("art_title").notNull().default(""),
+    name: text().notNull().default(""),
+    rating: integer().notNull(),
+    body: text().notNull().default(""),
+    approved: boolean().notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("comments_art_key_idx").on(t.artKey, t.approved), index("comments_approved_idx").on(t.approved, t.createdAt)],
+);

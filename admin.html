@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Espace artiste · Musée néon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07060c;--ink:#f4f0ff;--mute:#a99fce;--pink:#ff2d95;--cyan:#22e4ff;--panel:#100e1b;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Outfit",system-ui,sans-serif}
+a{color:var(--cyan)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line)}
+h1{margin:0;font:400 clamp(24px,5vw,34px)/1.1 "Monoton",sans-serif;color:#ffd6ec;text-shadow:0 0 6px var(--pink),0 0 16px var(--pink)}
+h1 small{display:block;font:600 14px "Outfit",sans-serif;color:var(--mute);text-shadow:none;letter-spacing:.06em;text-transform:uppercase;margin-top:6px}
+main{max-width:980px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:22px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+h2{margin:0 0 4px;font-size:20px}
+.lead{margin:0 0 14px;color:var(--mute);font-size:14px}
+button,.btn{font:inherit;color:var(--ink);background:#17142a;border:1px solid rgba(255,45,149,.6);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button:hover{border-color:var(--pink);box-shadow:0 0 12px rgba(255,45,149,.45)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default;box-shadow:none}
+button.main{background:var(--pink);color:#07060c;border-color:var(--pink);font-weight:600}
+button.ghost{border-color:var(--line)}
+button.danger{border-color:rgba(255,110,110,.6);color:#ffb3b3}
+button.sm{min-height:36px;padding:0 12px;font-size:14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#c9c0e8}
+input,select,textarea{font:inherit;color:var(--ink);background:#15121f;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:80px;resize:vertical}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.full{grid-column:1/-1}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.msg{margin:8px 0 0;font-size:14px;min-height:1.4em}.ok{color:#3dff9a}.err{color:#ff8fb8}
+#login{max-width:420px;margin:40px auto}
+#login form{display:flex;flex-direction:column;gap:12px}
+.drop{border:2px dashed rgba(34,228,255,.4);border-radius:14px;padding:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;cursor:pointer}
+.drop.over{border-color:var(--cyan);background:rgba(34,228,255,.06)}
+.drop img{max-width:160px;max-height:120px;border-radius:6px;display:none}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.size{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+.size label{width:180px}
+.meter{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.meter b{color:var(--ink)}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button[aria-pressed=true]{background:var(--pink);color:#07060c;border-color:var(--pink)}
+.list{display:flex;flex-direction:column;gap:12px;list-style:none;margin:0;padding:0}
+.art{display:grid;grid-template-columns:110px 1fr;gap:14px;border:1px solid var(--line);border-radius:12px;padding:12px}
+.art img{width:110px;height:110px;object-fit:contain;background:#000;border-radius:6px}
+.art .f{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid}
+.badge.ph{color:var(--pink);border-color:var(--pink)}.badge.dr{color:var(--cyan);border-color:var(--cyan)}
+.com{border:1px solid var(--line);border-radius:12px;padding:12px}
+.com .meta{font-size:13px;color:var(--mute)}
+.com .stars{color:#ffd166}
+.com p{margin:6px 0 10px;white-space:pre-wrap}
+.empty{color:var(--mute);font-size:14px;margin:0}
+@media(max-width:560px){.art{grid-template-columns:1fr}.art img{width:100%;height:180px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Musée néon<small>Espace artiste</small></h1>
+  <div class="row"><a class="btn ghost" href="/">Voir le musée</a><button id="out" class="ghost" hidden>Se déconnecter</button></div>
+</header>
+
+<div id="login" hidden>
+  <section>
+    <h2 id="lgT">Connexion</h2>
+    <p class="lead" id="lgL">Réservé à l'artiste. Les visiteurs ne peuvent pas créer de compte.</p>
+    <form id="lgF">
+      <label id="lgE">E-mail<input type="email" name="email" autocomplete="username" required></label>
+      <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required minlength="6"></label>
+      <button class="main" type="submit" id="lgB">Se connecter</button>
+      <button class="ghost" type="button" id="lgForgot">Mot de passe oublié</button>
+      <p class="msg" id="lgM" role="status"></p>
+    </form>
+  </section>
+</div>
+
+<main id="app" hidden>
+  <section aria-labelledby="hSize">
+    <h2 id="hSize">Agrandir le musée</h2>
+    <p class="lead">Nombre d'emplacements par aile. La salle s'allonge pour les accueillir ; elle s'agrandit aussi d'elle-même quand une aile a plus d'œuvres que d'emplacements.</p>
+    <div class="size">
+      <label>Emplacements par aile<input type="number" id="places" min="0" max="60" step="1" inputmode="numeric"></label>
+      <button class="main" id="savePlaces">Enregistrer</button>
+      <div class="meter" id="meter"></div>
+    </div>
+    <p class="msg" id="sizeM" role="status"></p>
+  </section>
+
+  <section aria-labelledby="hAdd">
+    <h2 id="hAdd">Ajouter une œuvre</h2>
+    <p class="lead">L'image est redimensionnée si besoin (2400 px maximum) et le cadre s'adapte à son format.</p>
+    <form id="addF" class="grid">
+      <label class="drop full" id="drop"><input type="file" name="image" id="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" required><img id="prev" alt=""><span id="dropT">Choisir ou déposer une image</span></label>
+      <label>Titre<input name="title" maxlength="120" required></label>
+      <label>Aile<select name="wing"><option>Photographie</option><option>Dessin</option></select></label>
+      <label class="full">Technique et année<input name="technique" maxlength="120" placeholder="Photo argentique, 2024"></label>
+      <label class="full">Texte du cartel<textarea name="description" maxlength="600"></textarea></label>
+      <div class="full row"><button class="main" type="submit" id="addB">Accrocher l'œuvre</button><p class="msg" id="addM" role="status"></p></div>
+    </form>
+  </section>
+
+  <section aria-labelledby="hArt">
+    <h2 id="hArt">Œuvres accrochées</h2>
+    <p class="lead">Modifiez les cartels, changez l'ordre d'accrochage ou décrochez une œuvre.</p>
+    <ul class="list" id="arts"></ul>
+  </section>
+
+  <section aria-labelledby="hCom">
+    <h2 id="hCom">Avis des visiteurs</h2>
+    <p class="lead">Les avis n'apparaissent dans le musée qu'une fois approuvés.</p>
+    <div class="tabs"><button class="sm" id="tPend" aria-pressed="true">En attente</button><button class="sm" id="tPub" aria-pressed="false">Publiés</button></div>
+    <div class="list" id="coms"></div>
+  </section>
+</main>
+
+<script type="module">
+import { login, logout, getUser, handleAuthCallback, acceptInvite, recoverPassword, updateUser, requestPasswordRecovery, AuthError, MissingIdentityError } from 'https://esm.sh/@netlify/identity@2.0.1';
+
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+const say = (node, text, cls = '') => { node.className = 'msg ' + cls; node.textContent = text; };
+let state = null, tab = 'pending', mode = 'login', token = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch('/api/admin/' + path, { credentials: 'same-origin', ...opts });
+  if (r.status === 401) { showLogin(); throw new Error('Session expirée, reconnectez-vous.'); }
+  if (r.status === 204) return null;
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Erreur ' + r.status);
+  return d;
+}
+const send = (path, method, body) => api(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+
+// ---------- Connexion ----------
+function setMode(m) {
+  mode = m; const pw = $('lgF').password;
+  $('lgE').hidden = m !== 'login' && m !== 'forgot';
+  pw.closest('label').hidden = m === 'forgot';
+  pw.required = m !== 'forgot'; $('lgF').email.required = m === 'login' || m === 'forgot';
+  pw.autocomplete = m === 'login' ? 'current-password' : 'new-password';
+  $('lgForgot').textContent = m === 'forgot' ? 'Retour à la connexion' : 'Mot de passe oublié';
+  $('lgForgot').hidden = m === 'invite' || m === 'recovery';
+  const t = { login: ['Connexion', 'Réservé à l\'artiste. Les visiteurs ne peuvent pas créer de compte.', 'Se connecter'],
+    forgot: ['Mot de passe oublié', 'Un lien de réinitialisation sera envoyé à votre adresse.', 'Envoyer le lien'],
+    invite: ['Bienvenue', 'Choisissez votre mot de passe pour activer votre compte d\'artiste.', 'Activer mon compte'],
+    recovery: ['Nouveau mot de passe', 'Choisissez un nouveau mot de passe.', 'Enregistrer'] }[m];
+  $('lgT').textContent = t[0]; $('lgL').textContent = t[1]; $('lgB').textContent = t[2]; say($('lgM'), '');
+}
+function showLogin() { $('app').hidden = true; $('out').hidden = true; $('login').hidden = false; }
+$('lgForgot').onclick = () => setMode(mode === 'forgot' ? 'login' : 'forgot');
+$('lgF').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, m = $('lgM'); $('lgB').disabled = true; say(m, 'Un instant…');
+  try {
+    if (mode === 'login') await login(f.email.value.trim(), f.password.value);
+    else if (mode === 'forgot') { await requestPasswordRecovery(f.email.value.trim()); say(m, 'Si cette adresse a un compte, un e-mail vient d\'être envoyé.', 'ok'); return; }
+    else if (mode === 'invite') await acceptInvite(token, f.password.value);
+    else if (mode === 'recovery') await updateUser({ password: f.password.value });
+    f.reset(); setMode('login'); await enter();
+  } catch (err) {
+    if (err instanceof MissingIdentityError) say(m, 'La connexion n\'est pas disponible sur ce site.', 'err');
+    else if (err instanceof AuthError) say(m, err.status === 401 || err.status === 400 ? 'E-mail ou mot de passe incorrect.' : err.status === 422 ? 'Mot de passe trop court ou adresse invalide.' : err.status === 429 ? 'Trop de tentatives, réessayez plus tard.' : err.message, 'err');
+    else say(m, err.message || 'Connexion impossible.', 'err');
+  } finally { $('lgB').disabled = false; }
+});
+$('out').onclick = async () => { try { await logout(); } catch (e) {} state = null; showLogin(); };
+
+async function enter() {
+  try { state = await api('state'); } catch (e) { return; }
+  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render();
+}
+
+// ---------- Taille du musée ----------
+function renderSize() {
+  const ph = state.artworks.filter(a => a.wing === 'Photographie').length, dr = state.artworks.length - ph;
+  $('places').value = state.places;
+  const eff = Math.max(state.places, ph, dr, 1);
+  $('meter').replaceChildren(
+    el('span', {}, 'Photographie : ', el('b', { textContent: ph }), ' / ' + eff),
+    el('span', {}, 'Dessin : ', el('b', { textContent: dr }), ' / ' + eff),
+    el('span', {}, 'Longueur de la salle : ', el('b', { textContent: '≈ ' + ((eff - 1) * 6 + 14) + ' m' })));
+}
+$('savePlaces').onclick = async () => {
+  const m = $('sizeM'); try { const d = await send('museum', 'PUT', { places: Number($('places').value) }); state.places = d.places; renderSize(); say(m, 'Le musée a été redimensionné.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+};
+
+// ---------- Ajout d'œuvre ----------
+let prepared = null;
+async function prepare(file) {
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Image illisible')); i.src = url; });
+  const w = img.naturalWidth, h = img.naturalHeight, aspect = w / h, MAX = 2400;
+  let blob = file;
+  if (Math.max(w, h) > MAX || file.size > 4.5 * 1024 * 1024 || !/^image\/(jpeg|png|webp|gif|avif)$/.test(file.type)) {
+    const k = Math.min(1, MAX / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    blob = await new Promise(res => c.toBlob(res, 'image/jpeg', .9));
+  }
+  return { blob, aspect, url, name: file.name.replace(/\.[^.]+$/, '') };
+}
+async function choose(file) {
+  const m = $('addM'); say(m, '');
+  try { prepared = await prepare(file); $('prev').src = prepared.url; $('prev').style.display = 'block'; $('dropT').textContent = file.name;
+    const t = $('addF').title; if (!t.value) t.value = prepared.name.replace(/[-_]+/g, ' ');
+  } catch (e) { prepared = null; say(m, e.message, 'err'); }
+}
+$('file').addEventListener('change', e => e.target.files[0] && choose(e.target.files[0]));
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) choose(f); });
+$('addF').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, m = $('addM');
+  if (!prepared) { say(m, 'Choisissez une image.', 'err'); return; }
+  if (!f.title.value.trim()) { say(m, 'Donnez un titre à l\'œuvre.', 'err'); f.title.focus(); return; }
+  const fd = new FormData(); const ext = prepared.blob.type.split('/')[1] || 'jpg';
+  fd.append('image', prepared.blob, 'oeuvre.' + ext);
+  for (const k of ['title', 'wing', 'technique', 'description']) fd.append(k, f[k].value);
+  fd.append('aspect', String(prepared.aspect));
+  $('addB').disabled = true; say(m, 'Envoi en cours…');
+  try { await api('artworks', { method: 'POST', body: fd }); f.reset(); prepared = null; $('prev').style.display = 'none'; $('dropT').textContent = 'Choisir ou déposer une image';
+    say(m, 'Œuvre accrochée.', 'ok'); state = await api('state'); render();
+  } catch (err) { say(m, err.message, 'err'); } finally { $('addB').disabled = false; }
+});
+
+// ---------- Liste des œuvres ----------
+function renderArts() {
+  const ul = $('arts'); ul.replaceChildren();
+  if (!state.artworks.length) { ul.append(el('li', { className: 'empty', textContent: 'Aucune œuvre ajoutée depuis cet espace. Tant qu\'il n\'y en a aucune (ni dans oeuvres.json), le musée montre des œuvres d\'exemple.' })); return; }
+  const count = { Photographie: 0, Dessin: 0 };
+  for (const a of state.artworks) {
+    const n = ++count[a.wing], ph = a.wing === 'Photographie';
+    const title = el('input', { value: a.title, maxLength: 120 }), tech = el('input', { value: a.technique, maxLength: 120, placeholder: 'Technique, année' });
+    const wing = el('select', {}, el('option', { textContent: 'Photographie', selected: ph }), el('option', { textContent: 'Dessin', selected: !ph }));
+    const desc = el('textarea', { value: a.description, maxLength: 600 });
+    const msg = el('p', { className: 'msg' });
+    const save = el('button', { className: 'sm main', textContent: 'Enregistrer' });
+    save.onclick = async () => { try { await send('artworks/' + a.id, 'PATCH', { title: title.value, technique: tech.value, wing: wing.value, description: desc.value }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
+    const mv = dir => async () => { try { await send(`artworks/${a.id}/move`, 'POST', { dir }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
+    const del = el('button', { className: 'sm danger', textContent: 'Décrocher' });
+    del.onclick = async () => { if (!confirm(`Décrocher « ${a.title} » ? L'image et ses avis seront supprimés.`)) return; try { await api('artworks/' + a.id, { method: 'DELETE' }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
+    const up = el('button', { className: 'sm ghost', textContent: '↑', title: 'Avancer vers l\'entrée' }); up.setAttribute('aria-label', 'Monter ' + a.title); up.onclick = mv(-1);
+    const dn = el('button', { className: 'sm ghost', textContent: '↓', title: 'Reculer vers le fond' }); dn.setAttribute('aria-label', 'Descendre ' + a.title); dn.onclick = mv(1);
+    ul.append(el('li', { className: 'art' },
+      el('img', { src: a.src, alt: a.title, loading: 'lazy' }),
+      el('div', {},
+        el('p', { style: 'margin:0 0 8px' }, el('span', { className: 'badge ' + (ph ? 'ph' : 'dr'), textContent: a.wing + ' n° ' + n })),
+        el('div', { className: 'f' }, el('label', {}, 'Titre', title), el('label', {}, 'Aile', wing), el('label', { className: 'full', style: 'grid-column:1/-1' }, 'Technique', tech), el('label', { style: 'grid-column:1/-1' }, 'Texte du cartel', desc)),
+        el('div', { className: 'row', style: 'margin-top:10px' }, save, up, dn, del), msg)));
+  }
+}
+
+// ---------- Avis ----------
+function renderComs() {
+  $('tPend').textContent = `En attente (${state.pending.length})`; $('tPub').textContent = `Publiés (${state.published.length})`;
+  $('tPend').setAttribute('aria-pressed', tab === 'pending'); $('tPub').setAttribute('aria-pressed', tab === 'published');
+  const box = $('coms'), list = state[tab]; box.replaceChildren();
+  if (!list.length) { box.append(el('p', { className: 'empty', textContent: tab === 'pending' ? 'Aucun avis en attente.' : 'Aucun avis publié.' })); return; }
+  for (const c of list) {
+    const act = async (path, method) => { try { await api(path, { method }); state = await api('state'); render(); } catch (e) { alert(e.message); } };
+    const row = el('div', { className: 'row' });
+    if (tab === 'pending') row.append(Object.assign(el('button', { className: 'sm main', textContent: 'Approuver' }), { onclick: () => act(`comments/${c.id}/approve`, 'POST') }));
+    else row.append(Object.assign(el('button', { className: 'sm ghost', textContent: 'Retirer du musée' }), { onclick: () => act(`comments/${c.id}/unpublish`, 'POST') }));
+    row.append(Object.assign(el('button', { className: 'sm danger', textContent: 'Supprimer' }), { onclick: () => { if (confirm('Supprimer cet avis ?')) act('comments/' + c.id, 'DELETE'); } }));
+    box.append(el('div', { className: 'com' },
+      el('div', { className: 'meta' }, el('span', { className: 'stars', textContent: '★'.repeat(c.rating) + '☆'.repeat(5 - c.rating) }), ` · ${c.name || 'Anonyme'} · sur « ${c.artTitle || c.artKey} » · ${new Date(c.createdAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}`),
+      c.body ? el('p', { textContent: c.body }) : el('p', { className: 'empty', textContent: 'Note sans commentaire.' }), row));
+  }
+}
+$('tPend').onclick = () => { tab = 'pending'; renderComs(); };
+$('tPub').onclick = () => { tab = 'published'; renderComs(); };
+
+function render() { renderSize(); renderArts(); renderComs(); }
+
+// ---------- Démarrage ----------
+(async () => {
+  try {
+    const cb = await handleAuthCallback();
+    if (cb && cb.type === 'invite') { token = cb.token; setMode('invite'); showLogin(); return; }
+    if (cb && cb.type === 'recovery') { setMode('recovery'); showLogin(); return; }
+  } catch (e) { setMode('login'); showLogin(); say($('lgM'), 'Ce lien n\'est plus valide.', 'err'); return; }
+  setMode('login');
+  if (await getUser()) await enter(); else showLogin();
+})();
+</script>
+</body>
+</html>

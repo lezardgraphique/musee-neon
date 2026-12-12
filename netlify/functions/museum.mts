@@ -1,0 +1,34 @@
+import type { Config } from "@netlify/functions";
+import { asc, eq, sql } from "drizzle-orm";
+import { db } from "../../db/index.js";
+import { artworks, comments, museum } from "../../db/schema.js";
+import { json } from "../../lib/http.js";
+
+// Contenu public du musée : œuvres, taille de la salle, notes moyennes
+export default async () => {
+  const [rows, settings, ratings] = await Promise.all([
+    db.select().from(artworks).orderBy(asc(artworks.wing), asc(artworks.position), asc(artworks.id)),
+    db.select().from(museum).where(eq(museum.id, 1)),
+    db
+      .select({ key: comments.artKey, avg: sql<number>`avg(${comments.rating})::float`, n: sql<number>`count(*)::int` })
+      .from(comments)
+      .where(eq(comments.approved, true))
+      .groupBy(comments.artKey),
+  ]);
+  return json({
+    places: settings[0]?.places ?? 0,
+    artworks: rows.map((r) => ({
+      key: "a" + r.id,
+      id: r.id,
+      t: r.title,
+      wing: r.wing,
+      tech: r.technique,
+      desc: r.description,
+      a: r.aspect,
+      src: "/api/image/" + encodeURIComponent(r.imageKey),
+    })),
+    ratings: Object.fromEntries(ratings.map((r) => [r.key, { avg: Math.round(r.avg * 10) / 10, n: r.n }])),
+  });
+};
+
+export const config: Config = { path: "/api/museum", method: "GET" };
