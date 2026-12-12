@@ -1,0 +1,179 @@
+import type { Config } from "@netlify/functions";
+import { getStore } from "@netlify/blobs";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { db } from "../../db/index.js";
+import { artworks, comments, museum } from "../../db/schema.js";
+import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
+
+const TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif",
+};
+const MAX_PLACES = 60;
+
+const listArtworks = () =>
+  db.select().from(artworks).orderBy(asc(artworks.wing), asc(artworks.position), asc(artworks.id));
+
+async function getPlaces() {
+  const [row] = await db.select().from(museum).where(eq(museum.id, 1));
+  return row?.places ?? 0;
+}
+
+// Renumérote les œuvres d'une aile dans l'ordre donné
+async function renumber(wing: string, ids?: number[]) {
+  const rows = await db
+    .select({ id: artworks.id })
+    .from(artworks)
+    .where(eq(artworks.wing, wing))
+    .orderBy(asc(artworks.position), asc(artworks.id));
+  let order = rows.map((r) => r.id);
+  if (ids) order = [...ids.filter((id) => order.includes(id)), ...order.filter((id) => !ids.includes(id))];
+  await Promise.all(order.map((id, i) => db.update(artworks).set({ position: i }).where(eq(artworks.id, id))));
+}
+
+export default async (req: Request) => {
+  const auth = await requireAdmin(req);
+  if (auth.error) return auth.error;
+
+  const url = new URL(req.url);
+  const parts = url.pathname.replace(/^\/api\/admin\/?/, "").split("/").filter(Boolean);
+  const [res, idStr, action] = parts;
+  const id = Number(idStr);
+  const m = req.method;
+
+  // Qui suis-je
+  if (res === "me" && m === "GET") return json({ email: auth.user.email });
+
+  // Vue d'ensemble pour l'espace admin
+  if (res === "state" && m === "GET") {
+    const [art, places, pending, published] = await Promise.all([
+      listArtworks(),
+      getPlaces(),
+      db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
+      db.select().from(comments).where(eq(comments.approved, true)).orderBy(desc(comments.createdAt)).limit(200),
+    ]);
+    return json({
+      email: auth.user.email,
+      places,
+      artworks: art.map((r) => ({ ...r, src: "/api/image/" + encodeURIComponent(r.imageKey) })),
+      pending,
+      published,
+    });
+  }
+
+  // Taille du musée : nombre d'emplacements par aile
+  if (res === "museum" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    const places = Math.max(0, Math.min(MAX_PLACES, Math.trunc(Number(b.places) || 0)));
+    await db
+      .insert(museum)
+      .values({ id: 1, places })
+      .onConflictDoUpdate({ target: museum.id, set: { places, updatedAt: sql`now()` } });
+    return json({ places });
+  }
+
+  // Œuvres
+  if (res === "artworks") {
+    if (!idStr && m === "POST") {
+      const form = await req.formData().catch(() => null);
+      const file = form?.get("image");
+      if (!form || !(file instanceof File)) return json({ error: "Image manquante" }, 400);
+      const ext = TYPES[file.type];
+      if (!ext) return json({ error: "Format accepté : JPEG, PNG, WebP, GIF ou AVIF" }, 400);
+      if (file.size > 5.5 * 1024 * 1024) return json({ error: "Image trop lourde (5 Mo maximum)" }, 400);
+      const aspect = Math.max(0.2, Math.min(5, Number(form.get("aspect")) || 1));
+      const wing = wingOf(form.get("wing"));
+      const imageKey = `${crypto.randomUUID()}.${ext}`;
+      await getStore("oeuvres").set(imageKey, await file.arrayBuffer(), { metadata: { contentType: file.type } });
+      const [{ max }] = await db
+        .select({ max: sql<number>`coalesce(max(${artworks.position}), -1)::int` })
+        .from(artworks)
+        .where(eq(artworks.wing, wing));
+      const [row] = await db
+        .insert(artworks)
+        .values({
+          title: clip(form.get("title"), 120) || "Sans titre",
+          wing,
+          technique: clip(form.get("technique"), 120),
+          description: clipText(form.get("description"), 600),
+          imageKey,
+          aspect,
+          position: max + 1,
+        })
+        .returning();
+      return json(row, 201);
+    }
+
+    if (Number.isInteger(id) && id > 0) {
+      const [cur] = await db.select().from(artworks).where(eq(artworks.id, id));
+      if (!cur) return json({ error: "Œuvre introuvable" }, 404);
+
+      if (action === "move" && m === "POST") {
+        const b = await req.json().catch(() => ({}));
+        const rows = await db
+          .select({ id: artworks.id })
+          .from(artworks)
+          .where(eq(artworks.wing, cur.wing))
+          .orderBy(asc(artworks.position), asc(artworks.id));
+        const ids = rows.map((r) => r.id);
+        const i = ids.indexOf(id),
+          j = Math.max(0, Math.min(ids.length - 1, i + (Number(b.dir) < 0 ? -1 : 1)));
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+        await renumber(cur.wing, ids);
+        return json({ ok: true });
+      }
+
+      if (!action && m === "PATCH") {
+        const b = await req.json().catch(() => ({}));
+        const wing = b.wing === undefined ? cur.wing : wingOf(b.wing);
+        const set: Partial<typeof artworks.$inferInsert> = {
+          title: b.title === undefined ? cur.title : clip(b.title, 120) || "Sans titre",
+          technique: b.technique === undefined ? cur.technique : clip(b.technique, 120),
+          description: b.description === undefined ? cur.description : clipText(b.description, 600),
+          wing,
+        };
+        if (wing !== cur.wing) {
+          const [{ max }] = await db
+            .select({ max: sql<number>`coalesce(max(${artworks.position}), -1)::int` })
+            .from(artworks)
+            .where(eq(artworks.wing, wing));
+          set.position = max + 1;
+        }
+        const [row] = await db.update(artworks).set(set).where(eq(artworks.id, id)).returning();
+        if (wing !== cur.wing) await renumber(cur.wing);
+        return json(row);
+      }
+
+      if (!action && m === "DELETE") {
+        await db.delete(artworks).where(eq(artworks.id, id));
+        await db.delete(comments).where(eq(comments.artKey, "a" + id));
+        await getStore("oeuvres").delete(cur.imageKey);
+        await renumber(cur.wing);
+        return new Response(null, { status: 204 });
+      }
+    }
+  }
+
+  // Modération des avis
+  if (res === "comments" && Number.isInteger(id) && id > 0) {
+    if (action === "approve" && m === "POST") {
+      await db.update(comments).set({ approved: true }).where(eq(comments.id, id));
+      return json({ ok: true });
+    }
+    if (action === "unpublish" && m === "POST") {
+      await db.update(comments).set({ approved: false }).where(and(eq(comments.id, id), eq(comments.approved, true)));
+      return json({ ok: true });
+    }
+    if (!action && m === "DELETE") {
+      await db.delete(comments).where(eq(comments.id, id));
+      return new Response(null, { status: 204 });
+    }
+  }
+
+  return json({ error: "Introuvable" }, 404);
+};
+
+export const config: Config = { path: ["/api/admin", "/api/admin/*"] };
