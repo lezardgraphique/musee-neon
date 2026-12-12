@@ -58,6 +58,14 @@ textarea{min-height:80px;resize:vertical}
 .com .stars{color:#ffd166}
 .com p{margin:6px 0 10px;white-space:pre-wrap}
 .empty{color:var(--mute);font-size:14px;margin:0}
+.vhead{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
+.vhead label{width:180px}
+.visit{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.visit .pic{width:44px;height:44px;border-radius:50%;background:#241f3a center/cover;display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--mute)}
+.visit .pic.acc{border:2px solid var(--cyan)}
+.visit .n{font-weight:600}.visit .d{font-size:13px;color:var(--mute)}
+.visit .t{font-size:14px;text-align:right;color:#c9c0e8;white-space:nowrap}
+.live{color:#3dff9a;font-size:12px;font-weight:600}
 @media(max-width:560px){.art{grid-template-columns:1fr}.art img{width:100%;height:180px}}
 </style>
 </head>
@@ -83,6 +91,17 @@ textarea{min-height:80px;resize:vertical}
 </div>
 
 <main id="app" hidden>
+  <section aria-labelledby="hVis">
+    <h2 id="hVis">Visiteurs du jour</h2>
+    <p class="lead">Visible par vous seule : chaque visite du musée, avec le compte du visiteur s'il était connecté. Le journal garde les 30 derniers jours.</p>
+    <div class="vhead">
+      <label>Journée<input type="date" id="vDay"></label>
+      <div class="meter" id="vMeter"></div>
+      <button class="sm ghost" id="vRefresh">Actualiser</button>
+    </div>
+    <div class="list" id="visits"></div>
+  </section>
+
   <section aria-labelledby="hSize">
     <h2 id="hSize">Agrandir le musée</h2>
     <p class="lead">Nombre d'emplacements par aile. La salle s'allonge pour les accueillir ; elle s'agrandit aussi d'elle-même quand une aile a plus d'œuvres que d'emplacements.</p>
@@ -175,6 +194,8 @@ async function enter() {
   // Œuvres du dépôt GitHub encore en cours de copie : on relance jusqu'à ce qu'elles soient toutes là
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render();
+  const today = parisDay(); $('vDay').max = today; if (!$('vDay').value) $('vDay').value = today;
+  $('vDay').min = parisDay(new Date(Date.now() - 30 * 864e5)); loadVisits();
 }
 
 // ---------- Taille du musée ----------
@@ -256,6 +277,35 @@ function renderArts() {
         el('div', { className: 'row', style: 'margin-top:10px' }, save, up, dn, del), msg)));
   }
 }
+
+// ---------- Visiteurs du jour ----------
+const parisDay = (d = new Date()) => d.toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+const hm = d => new Date(d).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+const dur = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'moins d\'1 min' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+async function loadVisits() {
+  const box = $('visits'), day = $('vDay').value || parisDay();
+  let d; try { d = await api('visits?day=' + encodeURIComponent(day)); } catch (e) { box.replaceChildren(el('p', { className: 'empty', textContent: e.message })); return; }
+  const list = d.visits, accounts = new Set(list.filter(v => v.accountId).map(v => v.accountId));
+  const anon = list.filter(v => !v.accountId).length;
+  $('vMeter').replaceChildren(el('span', {}, el('b', { textContent: list.length }), ` visite${list.length > 1 ? 's' : ''}`),
+    el('span', {}, el('b', { textContent: accounts.size }), ` compte${accounts.size > 1 ? 's' : ''}`),
+    el('span', {}, el('b', { textContent: anon }), ` anonyme${anon > 1 ? 's' : ''}`));
+  box.replaceChildren();
+  if (!list.length) { box.append(el('p', { className: 'empty', textContent: 'Aucune visite ce jour-là.' })); return; }
+  for (const v of list) {
+    const label = v.accountId ? (v.name || (v.email ? v.email.split('@')[0] : 'Compte visiteur')) : 'Visiteur anonyme';
+    const pic = el('div', { className: 'pic' + (v.accountId ? ' acc' : ''), textContent: v.avatar ? '' : label.trim().charAt(0).toUpperCase() || '?' });
+    if (v.avatar) pic.style.backgroundImage = `url("/.netlify/images?url=${encodeURIComponent(v.avatar)}&w=96&fm=webp")`;
+    const where = [v.city, v.country].filter(Boolean).join(', '), first = v.accountId && v.firstVisit && parisDay(new Date(v.firstVisit)) === d.day;
+    const details = [v.accountId && v.email, where, v.device, first ? 'première visite' : null].filter(Boolean).join(' · ');
+    box.append(el('div', { className: 'visit' }, pic,
+      el('div', {}, el('div', { className: 'n' }, label, v.me ? ' (vous)' : ''), details ? el('div', { className: 'd', textContent: details }) : null),
+      el('div', { className: 't' }, `${hm(v.firstSeen)} → ${v.online ? 'maintenant' : hm(v.lastSeen)}`, el('br'),
+        v.online ? el('span', { className: 'live', textContent: '● dans la salle' }) : el('span', { className: 'd', textContent: dur(new Date(v.lastSeen) - new Date(v.firstSeen)) }))));
+  }
+}
+$('vDay').onchange = loadVisits;
+$('vRefresh').onclick = loadVisits;
 
 // ---------- Avis ----------
 function renderComs() {

@@ -2,7 +2,7 @@ import type { Config } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
-import { artworks, comments, favorites, museum } from "../../db/schema.js";
+import { artworks, comments, favorites, museum, profiles, visitors } from "../../db/schema.js";
 import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
 
 const TYPES: Record<string, string> = {
@@ -115,6 +115,42 @@ export default async (req: Request) => {
       artworks: art.map((r) => ({ ...r, src: "/api/image/" + encodeURIComponent(r.imageKey) })),
       pending,
       published,
+    });
+  }
+
+  // Journal des visites d'une journée (heure de Paris), réservé à l'artiste
+  if (res === "visits" && m === "GET") {
+    const q = url.searchParams.get("day") || "";
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+    const start = sql`(${day}::date)::timestamp at time zone 'Europe/Paris'`;
+    const end = sql`((${day}::date) + 1)::timestamp at time zone 'Europe/Paris'`;
+    const rows = await db
+      .select({
+        id: visitors.id,
+        firstSeen: visitors.firstSeen,
+        lastSeen: visitors.lastSeen,
+        city: visitors.city,
+        country: visitors.country,
+        device: visitors.device,
+        accountId: visitors.accountId,
+        name: profiles.name,
+        email: profiles.email,
+        avatar: profiles.avatarKey,
+        firstVisit: profiles.firstVisit,
+      })
+      .from(visitors)
+      .leftJoin(profiles, eq(profiles.userId, visitors.accountId))
+      .where(and(sql`${visitors.lastSeen} >= ${start}`, sql`${visitors.firstSeen} < ${end}`))
+      .orderBy(desc(visitors.firstSeen))
+      .limit(1000);
+    return json({
+      day,
+      visits: rows.map((r) => ({
+        ...r,
+        avatar: r.avatar ? "/api/portrait/" + r.avatar : null,
+        me: r.accountId === auth.user.id,
+        online: Date.now() - new Date(r.lastSeen).getTime() < 12_000,
+      })),
     });
   }
 
