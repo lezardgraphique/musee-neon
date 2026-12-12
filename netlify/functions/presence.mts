@@ -1,7 +1,8 @@
 import type { Config } from "@netlify/functions";
 import { and, eq, gt, gte, lt, ne, sql } from "drizzle-orm";
+import { getUser } from "@netlify/identity";
 import { db } from "../../db/index.js";
-import { visitors } from "../../db/schema.js";
+import { profiles, visitors } from "../../db/schema.js";
 
 const ID = /^[a-z0-9]{12,32}$/;
 const num = (v: unknown, min: number, max: number) => {
@@ -34,16 +35,24 @@ export default async (req: Request) => {
   const z = num(body.z, -5000, 50);
   const yaw = num(body.yaw, -1e4, 1e4) % (Math.PI * 2);
   const art = Math.trunc(num(body.art, -1, 9999));
+  // Compte connecté : vérifié seulement quand le navigateur le demande (arrivée, connexion,
+  // déconnexion, nouveau portrait) pour ne pas interroger Identity toutes les 2 s.
+  const who = !!body.who;
+  const userId = who ? ((await getUser().catch(() => null))?.id ?? null) : null;
 
   await db
     .insert(visitors)
-    .values({ id, x, z, yaw, art })
-    .onConflictDoUpdate({ target: visitors.id, set: { x, z, yaw, art, lastSeen: sql`now()` } });
+    .values({ id, x, z, yaw, art, userId })
+    .onConflictDoUpdate({
+      target: visitors.id,
+      set: { x, z, yaw, art, lastSeen: sql`now()`, ...(who ? { userId } : {}) },
+    });
 
   const [others, counts] = await Promise.all([
     db
-      .select({ id: visitors.id, x: visitors.x, z: visitors.z, yaw: visitors.yaw, art: visitors.art })
+      .select({ id: visitors.id, x: visitors.x, z: visitors.z, yaw: visitors.yaw, art: visitors.art, avatar: profiles.avatarKey })
       .from(visitors)
+      .leftJoin(profiles, eq(profiles.userId, visitors.userId))
       .where(and(gt(visitors.lastSeen, sql`now() - interval '12 seconds'`), ne(visitors.id, id)))
       .limit(60),
     db

@@ -9,6 +9,8 @@ export const visitors = pgTable(
     z: real().notNull().default(0),
     yaw: real().notNull().default(0),
     art: integer().notNull().default(-1),
+    // Compte Netlify Identity du visiteur, s'il est connecté (pour afficher son portrait)
+    userId: text("user_id"),
     firstSeen: timestamp("first_seen", { withTimezone: true }).notNull().defaultNow(),
     lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -68,3 +70,12 @@ export const favorites = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.artKey] })],
 );
+
+// Profil public des visiteurs connectés : portrait stylisé généré par IA (image dans Netlify Blobs)
+export const profiles = pgTable("profiles", {
+  userId: text("user_id").primaryKey(),
+  avatarKey: text("avatar_key"),
+  genDay: text("gen_day").notNull().default(""),
+  genCount: integer("gen_count").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

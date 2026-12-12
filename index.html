@@ -106,6 +106,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 #plan button[data-n]::after{content:attr(data-n);position:absolute;top:-9px;right:-9px;min-width:12px;height:12px;padding:0 2px;border-radius:6px;background:#3dff9a;color:#07060c;font-size:8px;font-weight:600;line-height:12px}
 #plan .bench{position:absolute;background:rgba(255,255,255,.18);border-radius:2px;pointer-events:none}
 #plan .vis{position:absolute;width:8px;height:8px;margin:-4px;border-radius:50%;pointer-events:none;transition:left .4s linear,top .4s linear}
+#plan .vis.pf{width:16px;height:16px;margin:-8px;background-size:cover;background-position:center;border:1.5px solid #fff}
 #me{position:absolute;width:0;height:0;pointer-events:none;z-index:3}
 #me::before{content:"";position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 10px #fff}
 #me::after{content:"";position:absolute;left:-5px;top:-15px;border:5px solid transparent;border-bottom:9px solid rgba(255,255,255,.75);border-top:0}
@@ -435,25 +436,58 @@ plan.addEventListener('click',e=>{if(e.target!==plan)return;const r=plan.getBoun
 
 // ---------- Visiteurs en direct ----------
 const myId=(()=>{try{let v=sessionStorage.getItem('mn-id');if(!v){v=[...crypto.getRandomValues(new Uint8Array(10))].map(b=>b.toString(16).padStart(2,'0')).join('');sessionStorage.setItem('mn-id',v)}return v}catch(e){return Math.random().toString(36).slice(2,14).padEnd(14,'0')}})();
-const others=new Map();let online=false,pollT=null,firstPoll=true;
-const bodyG=new THREE.CylinderGeometry(.19,.25,1.0,18),shoulderG=new THREE.SphereGeometry(.19,18,10,0,Math.PI*2,0,Math.PI/2),headG=new THREE.SphereGeometry(.14,20,14),visorG=new THREE.BoxGeometry(.2,.06,.06);
-const ringG=new THREE.RingGeometry(.3,.36,36),discM=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(discTex()),transparent:true,depthWrite:false});
-const hue=id=>parseInt(id.slice(0,6),16)%360;
-function avatar(id){const col=new THREE.Color().setHSL(hue(id)/360,.75,.6),g=new THREE.Group(),m=std({color:col,roughness:.55}),skin=std({color:0xe9ddd2,roughness:.6});
- const body=new THREE.Mesh(bodyG,m);body.position.y=.55;g.add(body);const sh=new THREE.Mesh(shoulderG,m);sh.position.y=1.05;g.add(sh);
- const head=new THREE.Mesh(headG,skin);head.position.y=1.42;g.add(head);const vis=new THREE.Mesh(visorG,new THREE.MeshBasicMaterial({color:col}));vis.position.set(0,1.44,.12);g.add(vis);
- const disc=new THREE.Mesh(UP,discM);disc.scale.set(1,1,1);disc.rotation.x=-Math.PI/2;disc.position.y=.008;g.add(disc);
+const others=new Map();let whoV=1,whoSent=0;document.addEventListener('compte-change',()=>{whoV++});let online=false,pollT=null,firstPoll=true;
+// Personnages : chaque visiteur a une apparence variée (teint, cheveux, tenue) tirée de son identifiant ;
+// les comptes connectés qui ont créé leur portrait IA le portent comme visage.
+const legsG=new THREE.CylinderGeometry(.15,.12,.6,14),torsoG=new THREE.CylinderGeometry(.2,.16,.52,16),shoulderG=new THREE.SphereGeometry(.2,18,10,0,Math.PI*2,0,Math.PI/2),
+ neckG=new THREE.CylinderGeometry(.055,.06,.12,10),headG=new THREE.SphereGeometry(.14,20,14),eyeG=new THREE.SphereGeometry(.017,8,6),
+ capG=new THREE.SphereGeometry(.15,20,10,0,Math.PI*2,0,Math.PI*.46),bigCapG=new THREE.SphereGeometry(.18,20,12,0,Math.PI*2,0,Math.PI*.58),
+ bunG=new THREE.SphereGeometry(.065,12,8),longG=new THREE.SphereGeometry(.15,16,12),lensG=new THREE.TorusGeometry(.035,.008,6,16),bridgeG=new THREE.BoxGeometry(.035,.008,.008),
+ faceG=new THREE.SphereGeometry(.145,28,18,Math.PI*-.05,Math.PI*1.1,Math.PI*.02,Math.PI*.8);
+const ringG=new THREE.RingGeometry(.3,.36,36),discM=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(discTex()),transparent:true,depthWrite:false}),darkM=new THREE.MeshBasicMaterial({color:0x14121a});
+const hue=id=>parseInt(id.slice(0,6),16)%360||[...id].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,7);
+const SKIN=['#f6d9c6','#efc4a4','#dca57f','#c08259','#93603f','#65402a','#4a2e1e'],HAIR=['#16110e','#2f1d12','#5a3820','#8a5a32','#c99a5b','#e2c58c','#9c3d22','#8d8a86','#e9e5dd','#ff2d95','#22e4ff'],PANTS=['#211f2a','#2c3850','#3a2e28','#474753','#1e3a39','#5a4a3a'];
+function rng(id){let h=2166136261;for(const c of id)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+const pickR=(r,a)=>a[Math.floor(r()*a.length)];
+const portraits=new Map();
+function portrait(key){if(!portraits.has(key))portraits.set(key,new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{
+  const [c,g]=cv(8,8);g.drawImage(im,0,0,8,8);const d=g.getImageData(2,0,4,1).data;let r=0,gg=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];b+=d[i+2]}
+  const t=new THREE.Texture(im);t.needsUpdate=true;ok({t,back:new THREE.Color(r/4/255,gg/4/255,b/4/255),url:im.src})};const raw='/api/portrait/'+key;im.onerror=()=>{if(im.src.endsWith(raw))ko();else im.src=raw};im.src='/.netlify/images?url='+encodeURIComponent(raw)+'&w=256&fm=webp'}));
+ return portraits.get(key)}
+function avatar(id,face){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/360,.62+r()*.2,.5+r()*.12),g=new THREE.Group(),
+  top=std({color:col,roughness:.6}),pants=std({color:pickR(r,PANTS),roughness:.8}),skin=std({color:pickR(r,SKIN),roughness:.6}),hairC=r()<.12?pickR(r,HAIR.slice(9)):pickR(r,HAIR.slice(0,9)),hair=std({color:hairC,roughness:.75});
+ const add=(geo,mat,x,y,z,parent=g)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);parent.add(o);return o};
+ add(legsG,pants,0,.3,0);add(torsoG,top,0,.86,0);add(shoulderG,top,0,1.1,0).scale.y=.5;add(neckG,skin,0,1.2,0);
+ const head=add(headG,skin,0,1.4,0),looks=new THREE.Group();g.add(looks);
+ add(eyeG,darkM,-.047,1.42,.128,looks);add(eyeG,darkM,.047,1.42,.128,looks);
+ const style=Math.floor(r()*5);
+ if(style===0)add(capG,hair,0,1.405,-.008,looks).rotation.x=-.28;
+ else if(style===1){add(capG,hair,0,1.405,-.008,looks).rotation.x=-.28;const l=add(longG,hair,0,1.3,-.06,looks);l.scale.set(1.05,1.45,.75)}
+ else if(style===2){add(capG,hair,0,1.405,-.008,looks).rotation.x=-.28;add(bunG,hair,0,1.56,-.08,looks)}
+ else if(style===3){const c=add(bigCapG,hair,0,1.42,-.04,looks);c.rotation.x=-.42;c.scale.set(1,.95,.95)}
+ else add(capG,hair,0,1.41,-.02,looks).rotation.x=-.5;
+ if(r()<.3){const fm=new THREE.MeshBasicMaterial({color:r()<.5?0x14121a:0xc9a24a});add(lensG,fm,-.047,1.42,.14,looks);add(lensG,fm,.047,1.42,.14,looks);add(bridgeG,fm,0,1.425,.142,looks)}
+ const disc=new THREE.Mesh(UP,discM);disc.rotation.x=-Math.PI/2;disc.position.y=.008;g.add(disc);
  const rg=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,depthWrite:false}));rg.rotation.x=-Math.PI/2;rg.position.y=.01;g.add(rg);
  g.scale.setScalar(.001);S.add(g);
- const dot=document.createElement('div');dot.className='vis';dot.style.background=dot.style.boxShadow='#'+col.getHexString();dot.style.boxShadow='0 0 6px #'+col.getHexString();plan.append(dot);
- return {g,dot,x:0,z:0,yaw:0,tx:0,tz:0,tyaw:0,art:-1,s:0,ts:1,phase:Math.random()*6}}
+ const dot=document.createElement('div');dot.className='vis';dot.style.background='#'+col.getHexString();dot.style.boxShadow='0 0 6px #'+col.getHexString();plan.append(dot);
+ const v={g,dot,head,looks,skin,col,face:null,faceMesh:null,x:0,z:0,yaw:0,tx:0,tz:0,tyaw:0,art:-1,s:0,ts:1,phase:Math.random()*6};setFace(v,face);return v}
+// Pose (ou retire) le portrait IA comme visage de l'avatar
+function setFace(v,key){key=key||null;if(v.face===key)return;v.face=key;
+ if(v.faceMesh){v.head.remove(v.faceMesh);v.faceMesh.material.dispose();v.faceMesh=null}
+ const plain=()=>{v.looks.visible=true;v.head.material.color.copy(v.skin.color);v.dot.classList.remove('pf');v.dot.style.backgroundImage='';dirty=true};
+ if(!key){plain();return}
+ portrait(key).then(p=>{if(v.face!==key||!v.g.parent)return;
+  const m=new THREE.Mesh(faceG,new THREE.MeshBasicMaterial({map:p.t}));v.head.add(m);v.faceMesh=m;
+  v.head.material=v.head.material===v.skin?std({color:p.back,roughness:.7}):v.head.material;v.head.material.color.copy(p.back);v.looks.visible=false;
+  v.dot.classList.add('pf');v.dot.style.backgroundImage=`url("${p.url}")`;dirty=true}).catch(()=>{portraits.delete(key);if(v.face===key)plain()})}
 let toastT=null;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),3200)}
 function nearArt(){if(curI<0||path)return -1;const f=frames[curI];return Math.hypot(me.x-f.view.x,me.z-f.view.z)<1.6?curI:-1}
 function watchers(){const el=$('cw');if(curI<0||!online){el.classList.remove('on');return}let n=0;others.forEach(o=>{if(o.art===curI)n++});
  el.textContent=n?`${n} autre${n>1?'s':''} visiteur${n>1?'s':''} devant cette œuvre`:'';el.classList.toggle('on',n>0)}
 function applyPresence(data){online=true;const seen=new Set();let arrived=0;
- for(const o of data.others||[]){seen.add(o.id);let v=others.get(o.id);if(!v){v=avatar(o.id);v.x=v.tx=o.x;v.z=v.tz=o.z;v.yaw=v.tyaw=o.yaw;others.set(o.id,v);if(!firstPoll)arrived++}
-  v.tx=o.x;v.tz=o.z;v.tyaw=v.yaw+angD(o.yaw-v.yaw);v.art=o.art;v.ts=1}
+ for(const o of data.others||[]){seen.add(o.id);let v=others.get(o.id);if(!v){v=avatar(o.id,o.avatar);v.x=v.tx=o.x;v.z=v.tz=o.z;v.yaw=v.tyaw=o.yaw;others.set(o.id,v);if(!firstPoll)arrived++}
+  v.tx=o.x;v.tz=o.z;v.tyaw=v.yaw+angD(o.yaw-v.yaw);v.art=o.art;v.ts=1;setFace(v,o.avatar)}
  let left=0;others.forEach((v,id)=>{if(!seen.has(id)&&v.ts){v.ts=0;left++}});
  const n=(data.others||[]).length+1;$('nNow').textContent=n;$('nNowL').textContent=n>1?'visiteurs':'visiteur';
  $('nDay').textContent=data.today?`· ${data.today} visite${data.today>1?'s':''} aujourd'hui`:'';$('crowd').classList.add('on');
@@ -461,8 +495,8 @@ function applyPresence(data){online=true;const seen=new Set();let arrived=0;
  const counts={};others.forEach(v=>{if(v.ts&&v.art>=0)counts[v.art]=(counts[v.art]||0)+1});frames.forEach((f,i)=>{if(!f.btn)return;if(counts[i])f.btn.dataset.n=counts[i];else delete f.btn.dataset.n});
  watchers();firstPoll=false;dirty=true}
 async function poll(){clearTimeout(pollT);if(document.hidden)return;let wait=2000;
- try{const r=await fetch('/api/presence',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:myId,x:+me.x.toFixed(2),z:+me.z.toFixed(2),yaw:+me.yaw.toFixed(3),art:nearArt()})});
-  if(!r.ok)throw 0;applyPresence(await r.json())}catch(e){wait=online?4000:15000}
+ const sentV=whoV;try{const r=await fetch('/api/presence',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:myId,x:+me.x.toFixed(2),z:+me.z.toFixed(2),yaw:+me.yaw.toFixed(3),art:nearArt(),...(whoSent!==whoV?{who:1}:{})})});
+  if(!r.ok)throw 0;whoSent=sentV;applyPresence(await r.json())}catch(e){wait=online?4000:15000}
  pollT=setTimeout(poll,wait)}
 function leave(){try{navigator.sendBeacon('/api/presence',JSON.stringify({id:myId,leave:true}))}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(pollT);leave()}else poll()});
@@ -470,7 +504,7 @@ addEventListener('pagehide',leave);
 function animOthers(dt,t){let any=false;const k=1-Math.exp(-dt*2.6),ks=1-Math.exp(-dt*6);
  others.forEach((v,id)=>{const dx=v.tx-v.x,dzz=v.tz-v.z,walking=Math.hypot(dx,dzz)>.05;
   v.x+=dx*k;v.z+=dzz*k;v.yaw+=angD((walking?Math.atan2(dx,dzz):v.tyaw)-v.yaw)*k;v.s+=(v.ts-v.s)*ks;
-  if(!v.ts&&v.s<.02){S.remove(v.g);v.g.traverse(o=>{if(o.material&&o.material!==discM)o.material.dispose()});v.dot.remove();others.delete(id);any=true;return}
+  if(!v.ts&&v.s<.02){S.remove(v.g);v.g.traverse(o=>{if(o.material&&o.material!==discM&&o.material!==darkM)o.material.dispose()});v.dot.remove();others.delete(id);any=true;return}
   v.g.position.set(v.x,walking?Math.abs(Math.sin(t*7+v.phase))*.035:0,v.z);v.g.rotation.y=v.yaw;v.g.scale.setScalar(Math.max(.001,v.s));
   v.dot.style.left=px(v.x)+'px';v.dot.style.top=pz(v.z)+'px';v.dot.style.opacity=v.s;
   if(walking||Math.abs(v.ts-v.s)>.01)any=true});
@@ -566,6 +600,15 @@ manifest().then(list=>{const real=!!list;build(list||SAMPLES);drawPlan();$('load
 #cpt .row{justify-content:flex-start}
 #cpt .admin{border:1px solid rgba(255,45,149,.5);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:14px}
 #cpt .admin a{color:#07060c}
+#cpt .pt{display:flex;gap:14px;align-items:center}
+#cpt .pic{flex:none;width:96px;height:96px;border-radius:50%;border:2px solid var(--cyan);box-shadow:0 0 14px rgba(34,228,255,.45);background:#15121f center/cover no-repeat;display:grid;place-items:center;font-size:40px;color:#5d5580;overflow:hidden}
+#cpt .pic.busy{animation:pfPulse 1.4s ease-in-out infinite}
+@keyframes pfPulse{50%{box-shadow:0 0 26px rgba(255,45,149,.8);border-color:var(--pink)}}
+#cpt .pt p{margin:0 0 8px;font-size:13px;color:#a99fce}
+#cpt .pt .row{display:flex;flex-wrap:wrap;gap:8px}
+#cpt label.btn{display:inline-flex;flex-direction:row;cursor:pointer;color:#07060c;background:var(--cyan);border:1px solid var(--cyan);border-radius:999px;padding:0 14px;min-height:40px;align-items:center;font-weight:600;font-size:14px}
+#cpt label.btn:focus-within{outline:2px solid #fff;outline-offset:2px}
+#cpt label.btn[aria-disabled=true]{opacity:.5;pointer-events:none}
 </style>
 <dialog id="cpt" aria-labelledby="cpT">
   <div class="in">
@@ -581,6 +624,16 @@ manifest().then(list=>{const real=!!list;build(list||SAMPLES);drawPlan();$('load
     </form>
     <div id="cpMe" hidden>
       <div class="admin" id="cpAdmin" hidden><span>Espace artiste</span><a class="btn" href="/admin">＋ Accrocher un tableau</a></div>
+      <h3>Mon avatar dans le musée</h3>
+      <div class="pt">
+        <div class="pic" id="cpPic" role="img" aria-label="Pas encore de portrait">◍</div>
+        <div>
+          <p id="cpPT">Envoyez un selfie : une IA en tire un portrait illustré façon néon, que votre avatar porte comme visage. Les autres visiteurs vous reconnaissent dans la salle.</p>
+          <div class="row"><label class="btn" id="cpPL">📷 <span id="cpPLt">Créer mon portrait</span><input type="file" id="cpPF" accept="image/*" capture="user" hidden></label><button type="button" id="cpPD" hidden>Retirer</button></div>
+        </div>
+      </div>
+      <p class="msg" id="cpPM" role="status"></p>
+      <p class="empty" style="font-size:12px">Votre photo sert seulement à créer le portrait et n'est pas conservée. Seul le portrait est gardé, visible des visiteurs présents dans la salle.</p>
       <h3>Mes œuvres favorites</h3>
       <ul id="cpFav"></ul>
       <form id="cpName" style="margin-top:14px"><label>Nom affiché sur vos avis<input name="name" maxlength="60" autocomplete="nickname"></label><div class="row"><button type="submit">Enregistrer</button></div><p class="msg" id="cpNM" role="status"></p></form>
@@ -602,7 +655,8 @@ function setUser(u, isAdm) {
   $('acctL').textContent = u ? label(u) : 'Se connecter';
   $('acct').classList.toggle('on', !!u);
   $('depot').hidden = !admin;
-  if (u) loadFavs(); else { favs = []; paintFav(); }
+  if (u) { loadFavs(); loadPic(); } else { favs = []; paintFav(); pic = null; }
+  document.dispatchEvent(new Event('compte-change'));
 }
 
 // ---------- Fenêtre ----------
@@ -617,13 +671,13 @@ function setMode(m) {
   $('cpForgot').textContent = m === 'forgot' ? 'Retour à la connexion' : 'Mot de passe oublié ?';
   const t = {
     login: ['Se connecter', 'Vous resterez connecté sur cet appareil.', 'Se connecter'],
-    signup: ['Créer un compte', 'Gratuit : notez les œuvres, laissez des avis signés et gardez vos favoris.', 'Créer mon compte'],
+    signup: ['Créer un compte', 'Gratuit : notez les œuvres, laissez des avis signés, gardez vos favoris et créez le portrait de votre avatar.', 'Créer mon compte'],
     forgot: ['Mot de passe oublié', 'Recevez un lien pour choisir un nouveau mot de passe.', 'Envoyer le lien'],
     recovery: ['Nouveau mot de passe', 'Choisissez votre nouveau mot de passe.', 'Enregistrer'],
     me: ['Mon compte', user ? 'Connecté : ' + user.email : '', ''],
   }[m];
   $('cpT').textContent = t[0]; $('cpS').textContent = t[1]; $('cpB').textContent = t[2];
-  if (m === 'me') { $('cpAdmin').hidden = !admin; $('cpName').name.value = label(user); say($('cpNM'), ''); renderFavs(); }
+  if (m === 'me') { paintPic(); if (!picBusy) say($('cpPM'), ''); $('cpAdmin').hidden = !admin; $('cpName').name.value = label(user); say($('cpNM'), ''); renderFavs(); }
 }
 function openDlg(m) { setMode(m || (user ? 'me' : 'login')); say($('cpM'), ''); if (!dlg.open) dlg.showModal(); }
 $('acct').onclick = () => openDlg();
@@ -657,6 +711,50 @@ $('cpName').addEventListener('submit', async e => {
   try { await updateUser({ data: { full_name: n } }); await refresh(); say(m, 'Nom enregistré.', 'ok'); } catch (err) { say(m, authMessage(err), 'err'); }
 });
 $('cpOut').onclick = async () => { try { await logout(); } catch {} setUser(null); dlg.close(); };
+
+// ---------- Portrait IA ----------
+let pic = null, picLeft = 5, picBusy = false;
+async function loadPic() {
+  try { const r = await authFetch('/api/avatar'); if (r.ok) { const d = await r.json(); pic = d.avatar; picLeft = d.left; } } catch {}
+  paintPic();
+}
+function paintPic() {
+  const el = $('cpPic');
+  el.style.backgroundImage = pic ? `url("${pic}")` : ''; el.textContent = pic || picBusy ? '' : '◍';
+  el.setAttribute('aria-label', pic ? 'Votre portrait' : 'Pas encore de portrait'); el.classList.toggle('busy', picBusy);
+  $('cpPLt').textContent = pic ? 'Nouveau portrait' : 'Créer mon portrait';
+  $('cpPD').hidden = !pic || picBusy; $('cpPL').setAttribute('aria-disabled', picBusy);
+}
+// Réduit la photo (1024 px max, JPEG) avant l'envoi
+function shrink(file) {
+  return new Promise((ok, ko) => {
+    const im = new Image(), u = URL.createObjectURL(file);
+    im.onload = () => { const k = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .88)); };
+    im.onerror = () => { URL.revokeObjectURL(u); ko(new Error('Cette image ne peut pas être lue. Essayez une photo JPEG ou PNG.')); };
+    im.src = u;
+  });
+}
+$('cpPF').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file || picBusy) return;
+  const m = $('cpPM'); picBusy = true; paintPic(); say(m, 'Création de votre portrait… (environ 20 secondes)');
+  try {
+    const image = await shrink(file);
+    const r = await authFetch('/api/avatar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image }) });
+    const d = await r.json().catch(() => ({}));
+    if (typeof d.left === 'number') picLeft = d.left;
+    if (!r.ok) throw new Error(r.status === 401 ? 'Reconnectez-vous pour créer votre portrait.' : d.error || 'Le portrait n\'a pas pu être créé.');
+    pic = d.avatar; document.dispatchEvent(new Event('compte-change'));
+    say(m, 'Voici votre portrait ! Votre avatar le porte désormais dans la salle.' + (picLeft < 5 ? ` (encore ${picLeft} essai${picLeft > 1 ? 's' : ''} aujourd'hui)` : ''), 'ok');
+  } catch (err) { say(m, err.message || 'Le portrait n\'a pas pu être créé.', 'err'); }
+  finally { picBusy = false; paintPic(); }
+});
+$('cpPD').onclick = async () => {
+  const m = $('cpPM');
+  try { const r = await authFetch('/api/avatar', { method: 'DELETE' }); if (!r.ok) throw 0; pic = null; paintPic(); say(m, 'Portrait retiré : votre avatar reprend une apparence au hasard.', 'ok'); document.dispatchEvent(new Event('compte-change')); }
+  catch { say(m, 'Le portrait n\'a pas pu être retiré.', 'err'); }
+};
 
 // ---------- Favoris ----------
 async function loadFavs() {

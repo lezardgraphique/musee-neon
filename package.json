@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@google/genai": "^3.9.0",
     "@netlify/blobs": "^11.1.13",
     "@netlify/database": "^2.0.4",
     "@netlify/identity": "^2.0.1",
