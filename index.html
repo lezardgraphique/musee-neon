@@ -93,12 +93,17 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 #avis .send{align-self:flex-start;background:var(--pink);color:#07060c;border-color:var(--pink);font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 #hint{font-size:13px;color:#a99fce;text-align:center;margin:0}
-#joy{position:fixed;left:16px;bottom:calc(150px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;border:1px solid rgba(255,45,149,.6);background:rgba(12,10,22,.6);touch-action:none}
-#knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:radial-gradient(#ffd6ec,#ff2d95);box-shadow:0 0 12px #ff2d95;pointer-events:none}
-#plan{position:fixed;right:16px;top:50%;transform:translateY(-50%);width:72px;border:1px solid rgba(34,228,255,.5);border-radius:10px;background:rgba(12,10,22,.72);cursor:crosshair;touch-action:none}
-#plan button{position:absolute;width:22px;height:22px;min-height:0;padding:0;margin:-11px;border-radius:4px;font-size:11px;justify-content:center;z-index:2}
-#plan .ph{border-color:var(--pink)}#plan .dr{border-color:var(--cyan)}#plan .act{background:#ff2d95;color:#07060c}
-#plan button[data-n]::after{content:attr(data-n);position:absolute;top:-7px;right:-7px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:#3dff9a;color:#07060c;font-size:9px;font-weight:600;line-height:14px}
+#joy{position:fixed;left:14px;bottom:calc(150px + env(safe-area-inset-bottom));width:80px;height:80px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(12,10,22,.18);touch-action:none;opacity:.5;transition:opacity .2s}
+#joy.on{opacity:1;background:rgba(12,10,22,.4)}
+#knob{position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:50%;background:radial-gradient(#ffd6ec,#ff2d95);box-shadow:0 0 8px #ff2d95;pointer-events:none}
+#planBtn{position:fixed;right:14px;bottom:calc(150px + env(safe-area-inset-bottom));min-height:40px;padding:0 14px;font-size:14px;border-color:rgba(34,228,255,.5);opacity:.85}
+#planBtn[aria-expanded=true]{background:#22e4ff;color:#07060c;opacity:1}
+#plan{position:fixed;right:14px;bottom:calc(200px + env(safe-area-inset-bottom));width:56px;border:1px solid rgba(34,228,255,.45);border-radius:10px;background:rgba(12,10,22,.6);cursor:crosshair;touch-action:none}
+#plan[hidden]{display:none}
+#plan button{position:absolute;width:9px;height:9px;min-height:0;padding:0;margin:-4.5px;border-radius:50%;border:0;z-index:2;box-shadow:none}
+#plan button::before{content:"";position:absolute;inset:-6px}
+#plan .ph{background:var(--pink)}#plan .dr{background:var(--cyan)}#plan .act{background:#fff;box-shadow:0 0 8px #fff;transform:scale(1.5)}
+#plan button[data-n]::after{content:attr(data-n);position:absolute;top:-9px;right:-9px;min-width:12px;height:12px;padding:0 2px;border-radius:6px;background:#3dff9a;color:#07060c;font-size:8px;font-weight:600;line-height:12px}
 #plan .bench{position:absolute;background:rgba(255,255,255,.18);border-radius:2px;pointer-events:none}
 #plan .vis{position:absolute;width:8px;height:8px;margin:-4px;border-radius:50%;pointer-events:none;transition:left .4s linear,top .4s linear}
 #me{position:absolute;width:0;height:0;pointer-events:none;z-index:3}
@@ -132,7 +137,8 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   </div>
 </dialog>
 <div id="joy" aria-label="Manette de déplacement"><div id="knob"></div></div>
-<nav id="plan" aria-label="Plan du musée : touchez pour vous y rendre"><div id="me"></div></nav>
+<button id="planBtn" aria-expanded="false" aria-controls="plan">Plan</button>
+<nav id="plan" hidden aria-label="Plan du musée : touchez pour vous y rendre"><div id="me"></div></nav>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -377,9 +383,9 @@ canvas.addEventListener('dblclick',e=>e.preventDefault());
 const keys={};addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||(e.target.closest&&e.target.closest('input,textarea')))return;keys[e.key.toLowerCase()]=1});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 let jx=0,jy=0;const joy=$('joy'),knob=$('knob');
 function jm(e){const r=joy.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}jx=x;jy=y;knob.style.transform=`translate(${x*30}px,${y*30}px)`}
-joy.addEventListener('pointerdown',e=>{joy.setPointerCapture(e.pointerId);jm(e)});
+joy.addEventListener('pointerdown',e=>{joy.setPointerCapture(e.pointerId);joy.classList.add('on');jm(e)});
 joy.addEventListener('pointermove',e=>{if(joy.hasPointerCapture(e.pointerId))jm(e)});
-const jend=()=>{jx=jy=0;knob.style.transform=''};joy.addEventListener('pointerup',jend);joy.addEventListener('pointercancel',jend);
+const jend=()=>{jx=jy=0;knob.style.transform='';joy.classList.remove('on')};joy.addEventListener('pointerup',jend);joy.addEventListener('pointercancel',jend);
 const dz=v=>Math.abs(v)<.15?0:(v-Math.sign(v)*.15)/.85;
 function step(dt){
  const fw=(keys.arrowup||keys.z||keys.w?1:0)-(keys.arrowdown||keys.s?1:0)-dz(jy);
@@ -406,17 +412,21 @@ function step(dt){
  if(Math.abs(ry)>.0005||Math.abs(rp)>.0005){me.yaw+=ry*kr;me.pitch+=rp*kr;moving=true}
  return moving||manual}
 
-const bar=$('bar'),barRO=new ResizeObserver(()=>{joy.style.bottom=(bar.offsetHeight+12)+'px'});barRO.observe(bar);
+const bar=$('bar'),barRO=new ResizeObserver(()=>{const b=bar.offsetHeight+12;joy.style.bottom=b+'px';$('planBtn').style.bottom=(b+20)+'px';$('plan').style.bottom=(b+70)+'px'});barRO.observe(bar);
 
 // Plan
-const plan=$('plan'),meDot=$('me'),PW=72;let PHt=220;
+const plan=$('plan'),meDot=$('me'),PW=56;let PHt=220;
+const planBtn=$('planBtn');function planOpen(o){plan.hidden=!o;planBtn.setAttribute('aria-expanded',String(o))}
+planBtn.onclick=()=>planOpen(plan.hidden);
+if(matchMedia('(min-width:900px) and (hover:hover)').matches)planOpen(true);
+const narrow=()=>!matchMedia('(min-width:900px) and (hover:hover)').matches;
 const px=x=>(x+W/2)/W*PW,pz=z=>(z+L)/(L+ZS)*PHt;
-function drawPlan(){PHt=Math.max(150,Math.min(260,(L+ZS)*4.2));plan.style.height=PHt+'px';
+function drawPlan(){PHt=Math.max(140,Math.min(220,(L+ZS)*3.4));plan.style.height=PHt+'px';
  obstacles.forEach(o=>{const d=document.createElement('div');d.className='bench';d.style.left=px(o.x0)+'px';d.style.width=(px(o.x1)-px(o.x0))+'px';d.style.top=pz(o.z0)+'px';d.style.height=(pz(o.z1)-pz(o.z0))+'px';plan.append(d)});
- frames.forEach((f,i)=>{const btn=document.createElement('button');btn.className=f.left?'ph':'dr';btn.textContent=f.num;
-  btn.setAttribute('aria-label',f.w.t);btn.style.left=(f.left?12:PW-12)+'px';btn.style.top=pz(f.z)+'px';btn.onclick=e=>{e.stopPropagation();stopAuto();show(i)};f.btn=btn;plan.append(btn)})}
+ frames.forEach((f,i)=>{const btn=document.createElement('button');btn.className=f.left?'ph':'dr';btn.title=f.num+'. '+f.w.t;
+  btn.setAttribute('aria-label',f.w.t);btn.style.left=(f.left?10:PW-10)+'px';btn.style.top=pz(f.z)+'px';btn.onclick=e=>{e.stopPropagation();stopAuto();show(i);if(narrow())planOpen(false)};f.btn=btn;plan.append(btn)})}
 plan.addEventListener('click',e=>{if(e.target!==plan)return;const r=plan.getBoundingClientRect(),x=(e.clientX-r.left-1)/PW*W-W/2,z=(e.clientY-r.top-1)/PHt*(L+ZS)-L;
- stopAuto();hide();const p=collide({x,z});ring.position.x=p.x;ring.position.z=p.z;ring.material.opacity=1;go(p.x,p.z,null)});
+ stopAuto();hide();const p=collide({x,z});ring.position.x=p.x;ring.position.z=p.z;ring.material.opacity=1;go(p.x,p.z,null);if(narrow())planOpen(false)});
 
 // ---------- Visiteurs en direct ----------
 const myId=(()=>{try{let v=sessionStorage.getItem('mn-id');if(!v){v=[...crypto.getRandomValues(new Uint8Array(10))].map(b=>b.toString(16).padStart(2,'0')).join('');sessionStorage.setItem('mn-id',v)}return v}catch(e){return Math.random().toString(36).slice(2,14).padEnd(14,'0')}})();
