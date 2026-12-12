@@ -11,6 +11,7 @@ const num = (v: unknown, min: number, max: number) => {
 };
 const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "cache-control": "no-store" } });
+const visitorKey = sql<string>`coalesce('account:' || ${visitors.userId}, 'session:' || ${visitors.id})`;
 
 // Présence en direct : chaque visiteur signale sa position toutes les 2 s
 // et reçoit en retour les autres visiteurs présents dans la salle.
@@ -40,23 +41,26 @@ export default async (req: Request) => {
   const who = !!body.who;
   const userId = who ? ((await getUser().catch(() => null))?.id ?? null) : null;
 
-  await db
+  const [current] = await db
     .insert(visitors)
     .values({ id, x, z, yaw, art, userId })
     .onConflictDoUpdate({
       target: visitors.id,
       set: { x, z, yaw, art, lastSeen: sql`now()`, ...(who ? { userId } : {}) },
-    });
+    })
+    .returning({ userId: visitors.userId });
+  const currentKey = current.userId ? `account:${current.userId}` : `session:${id}`;
 
   const [others, counts] = await Promise.all([
     db
-      .select({ id: visitors.id, x: visitors.x, z: visitors.z, yaw: visitors.yaw, art: visitors.art, avatar: profiles.avatarKey })
+      .selectDistinctOn([visitorKey], { id: visitors.id, x: visitors.x, z: visitors.z, yaw: visitors.yaw, art: visitors.art, avatar: profiles.avatarKey })
       .from(visitors)
       .leftJoin(profiles, eq(profiles.userId, visitors.userId))
-      .where(and(gt(visitors.lastSeen, sql`now() - interval '12 seconds'`), ne(visitors.id, id)))
+      .where(and(gt(visitors.lastSeen, sql`now() - interval '12 seconds'`), ne(visitorKey, currentKey)))
+      .orderBy(visitorKey, visitors.id)
       .limit(60),
     db
-      .select({ today: sql<number>`count(*)::int` })
+      .select({ today: sql<number>`count(distinct ${visitorKey})::int` })
       .from(visitors)
       .where(gte(visitors.firstSeen, sql`date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris'`)),
   ]);
