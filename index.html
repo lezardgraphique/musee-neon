@@ -486,7 +486,7 @@ function nearArt(){if(curI<0||path)return -1;const f=frames[curI];return Math.hy
 function watchers(){const el=$('cw');if(curI<0||!online){el.classList.remove('on');return}let n=0;others.forEach(o=>{if(o.art===curI)n++});
  el.textContent=n?`${n} autre${n>1?'s':''} visiteur${n>1?'s':''} devant cette œuvre`:'';el.classList.toggle('on',n>0)}
 function applyPresence(data){online=true;const seen=new Set();let arrived=0;
- for(const o of data.others||[]){seen.add(o.id);let v=others.get(o.id);if(!v){v=avatar(o.id,o.avatar);v.x=v.tx=o.x;v.z=v.tz=o.z;v.yaw=v.tyaw=o.yaw;others.set(o.id,v);if(!firstPoll)arrived++}
+ for(const o of data.others||[]){seen.add(o.id);let v=others.get(o.id);if(!v){v=avatar(o.look||o.id,o.avatar);v.x=v.tx=o.x;v.z=v.tz=o.z;v.yaw=v.tyaw=o.yaw;others.set(o.id,v);if(!firstPoll)arrived++}
   v.tx=o.x;v.tz=o.z;v.tyaw=v.yaw+angD(o.yaw-v.yaw);v.art=o.art;v.ts=1;setFace(v,o.avatar)}
  let left=0;others.forEach((v,id)=>{if(!seen.has(id)&&v.ts){v.ts=0;left++}});
  const n=(data.others||[]).length+1;$('nNow').textContent=n;$('nNowL').textContent=n>1?'visiteurs':'visiteur';

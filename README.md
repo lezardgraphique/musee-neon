@@ -12,7 +12,11 @@ Musée virtuel en 3D (Three.js) pour exposer mes photos et mes dessins : parquet
 
 ## Visiteurs en direct
 
-Les personnes présentes dans le musée au même moment apparaissent dans la salle et sur le plan. Chaque visiteur a un personnage à l'apparence variée (teint, coiffure, couleur de cheveux, lunettes, tenue), tirée au hasard mais stable pendant la visite. Les visiteurs connectés peuvent créer leur portrait (voir « Portrait d'avatar ») : leur personnage le porte alors comme visage. Le compteur en haut indique combien de visiteurs sont dans la salle et combien de visites ont eu lieu aujourd'hui ; le cartel signale si d'autres regardent la même œuvre. La présence passe par la fonction `netlify/functions/presence.mts` et la base Netlify Database (table `visitors`).
+Les personnes présentes dans le musée au même moment apparaissent dans la salle et sur le plan. Chaque visiteur a un personnage à l'apparence variée (teint, coiffure, couleur de cheveux, lunettes, tenue), tirée au hasard mais stable pendant la visite. Pour les comptes, cette apparence est tirée une seule fois et enregistrée dans leur profil (table `profiles`) : on retrouve le même personnage à chaque visite. Les visiteurs connectés peuvent créer leur portrait (voir « Portrait d'avatar ») : leur personnage le porte alors comme visage. Le compteur en haut indique combien de visiteurs sont dans la salle et combien de visites ont eu lieu aujourd'hui ; le cartel signale si d'autres regardent la même œuvre. La présence passe par la fonction `netlify/functions/presence.mts` et la base Netlify Database (table `visitors`).
+
+## Visiteurs du jour (espace artiste)
+
+En haut de l'espace artiste, la section « Visiteurs du jour », visible par l'artiste seule, liste chaque visite de la journée (heure de Paris) : nom, adresse et portrait du compte s'il était connecté (sinon « Visiteur anonyme »), heure d'arrivée et de départ, durée, ville et pays approximatifs, type d'appareil, et un repère pour les premières visites et les personnes encore dans la salle. Un sélecteur permet de revoir les 30 derniers jours ; les visites plus anciennes sont effacées automatiquement.
 
 ## Formats
 

@@ -11,6 +11,11 @@ export const visitors = pgTable(
     art: integer().notNull().default(-1),
     // Compte Netlify Identity du visiteur, s'il est connecté (pour afficher son portrait)
     userId: text("user_id"),
+    // Compte reconnu pendant cette visite (gardé même après déconnexion, pour le journal de l'artiste)
+    accountId: text("account_id"),
+    city: text().notNull().default(""),
+    country: text().notNull().default(""),
+    device: text().notNull().default(""),
     firstSeen: timestamp("first_seen", { withTimezone: true }).notNull().defaultNow(),
     lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -77,5 +82,11 @@ export const profiles = pgTable("profiles", {
   avatarKey: text("avatar_key"),
   genDay: text("gen_day").notNull().default(""),
   genCount: integer("gen_count").notNull().default(0),
+  // Apparence du personnage, tirée une fois pour toutes à la première visite du compte
+  lookSeed: text("look_seed"),
+  name: text().notNull().default(""),
+  email: text().notNull().default(""),
+  firstVisit: timestamp("first_visit", { withTimezone: true }),
+  lastVisit: timestamp("last_visit", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
