@@ -18,11 +18,17 @@ Les personnes présentes dans le musée au même moment apparaissent dans la sal
 
 Chaque cadre s'adapte au format de l'image (portrait, paysage, carré, panoramique) : photos en grand tirage sous cadre noir fin, dessins plus petits avec large passe-partout et cadre en chêne. Les dimensions affichées sur le cartel en découlent.
 
+## Comptes
+
+Tout le monde peut créer un compte gratuit depuis le bouton « Se connecter » en haut de l'accueil (Netlify Identity). Un lien de confirmation est envoyé par e-mail : le compte n'est actif qu'après avoir cliqué dessus (regarder aussi dans les indésirables). La session est gardée un an sur l'appareil et le jeton se renouvelle tout seul : on reste connecté jusqu'à « Se déconnecter ».
+
+Un compte visiteur permet de noter les œuvres et de laisser des avis signés de son nom (les avis sont réservés aux comptes), et de garder des œuvres favorites (bouton « ♡ Favori » sur le cartel, liste dans « Mon compte »).
+
 ## Espace artiste (/admin)
 
-Seule l'artiste peut ajouter des images : l'espace `/admin` demande une connexion Netlify Identity, et les inscriptions sont fermées (sur invitation uniquement). Le serveur refuse tout envoi d'image sans connexion. Les visiteurs ne voient aucun lien vers l'espace artiste : il faut taper l'adresse `/admin` directement. Une fois connectée, l'artiste voit un bouton « Déposer des tableaux » en haut de l'accueil.
+Seule l'artiste peut accrocher des tableaux. À l'inscription ou à la connexion, la fonction `netlify/functions/identity.mts` donne le rôle `admin` au compte de l'adresse de l'artiste (reconnue par son empreinte dans `lib/roles.ts`, l'adresse n'apparaît pas en clair dans le dépôt ; la variable d'environnement `ADMIN_EMAIL` permet d'en ajouter une autre) et le rôle `visiteur` à tous les autres. Le serveur refuse toute action d'administration sans le rôle admin. Comme la confirmation par e-mail est obligatoire, personne d'autre ne peut prendre l'adresse de l'artiste.
 
-Pour obtenir son compte : dans Netlify, **Project configuration › Identity › Invite users**, s'inviter avec son adresse, puis suivre le lien reçu par e-mail pour choisir un mot de passe.
+Une fois connectée, l'artiste voit le bouton « ＋ Accrocher un tableau » en haut de l'accueil et dans « Mon compte ».
 
 Depuis l'espace artiste :
 
@@ -33,7 +39,7 @@ Depuis l'espace artiste :
 
 ## Avis des visiteurs
 
-Sur chaque cartel, le bouton « Avis et commentaires » permet de laisser une note de 1 à 5 étoiles et un commentaire facultatif. Les avis restent invisibles tant qu'ils n'ont pas été approuvés dans l'espace artiste ; la note moyenne ne compte que les avis approuvés.
+Sur chaque cartel, le bouton « Avis et commentaires » permet aux visiteurs connectés de laisser une note de 1 à 5 étoiles et un commentaire facultatif, signés du nom de leur compte. Les avis restent invisibles tant qu'ils n'ont pas été approuvés dans l'espace artiste ; la note moyenne ne compte que les avis approuvés.
 
 ## Œuvres via le dépôt (optionnel)
 
