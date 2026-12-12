@@ -20,7 +20,7 @@ Chaque cadre s'adapte au format de l'image (portrait, paysage, carré, panoramiq
 
 ## Espace artiste (/admin)
 
-Seule l'artiste peut ajouter des images : l'espace `/admin` demande une connexion Netlify Identity, et les inscriptions sont fermées (sur invitation uniquement). Le serveur refuse tout envoi d'image sans connexion. Les visiteurs n'ont pas de bouton d'ajout : sur l'accueil, seul un petit lien discret « Espace artiste » (en bas à gauche) mène à `/admin`, et une fois connectée, l'artiste voit en plus un bouton « Déposer des tableaux » en haut de l'accueil.
+Seule l'artiste peut ajouter des images : l'espace `/admin` demande une connexion Netlify Identity, et les inscriptions sont fermées (sur invitation uniquement). Le serveur refuse tout envoi d'image sans connexion. Les visiteurs ne voient aucun lien vers l'espace artiste : il faut taper l'adresse `/admin` directement. Une fois connectée, l'artiste voit un bouton « Déposer des tableaux » en haut de l'accueil.
 
 Pour obtenir son compte : dans Netlify, **Project configuration › Identity › Invite users**, s'inviter avec son adresse, puis suivre le lien reçu par e-mail pour choisir un mot de passe.
 
