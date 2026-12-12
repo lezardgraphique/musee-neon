@@ -178,9 +178,14 @@ const canvas=$('scene');
 if(!window.THREE||!(()=>{try{const t=document.createElement('canvas');return !!(t.getContext('webgl2')||t.getContext('webgl'))}catch(e){return false}})()){
  $('load').innerHTML='<p style="max-width:420px;text-align:center;padding:20px">La salle en 3D ne peut pas s\'afficher sur ce navigateur (WebGL indisponible ou bloqué). Essayez de recharger la page, d\'activer l\'accélération matérielle, ou un autre navigateur.</p>';
  throw new Error('WebGL indisponible')}
-const dpr=Math.min(1.5,devicePixelRatio||1);
-const R=new THREE.WebGLRenderer({canvas,antialias:dpr<1.5,powerPreference:'high-performance'});
-R.setPixelRatio(dpr);
+// Qualité adaptée à l'appareil : éclairage simplifié sur mobile, résolution qui s'ajuste à la vitesse réelle
+const LOW=matchMedia('(pointer:coarse)').matches||(navigator.hardwareConcurrency||8)<=4;
+const dpr=Math.min(LOW?1.25:1.5,devicePixelRatio||1);let pr=dpr;
+const R=new THREE.WebGLRenderer({canvas,antialias:!LOW&&dpr<1.5,powerPreference:'high-performance',stencil:false});
+R.setPixelRatio(pr);R.sortObjects=true;
+// Sur mobile, éclairage calculé par sommet (MeshLambert) au lieu du rendu physique par pixel
+const std=o=>{if(!LOW)return new THREE.MeshStandardMaterial(o);const {roughness,metalness,...r}=o;return new THREE.MeshLambertMaterial(r)};
+const SEG=v=>LOW?Math.max(1,Math.ceil(v)):1;
 const S=new THREE.Scene();S.background=new THREE.Color(0x0c0a09);S.fog=new THREE.Fog(0x0c0a09,22,64);
 const C=new THREE.PerspectiveCamera(62,1,.05,120);
 let dirty=true;
@@ -226,7 +231,7 @@ function sign(text,color,font,w,h){const [c,g]=cv(w,h);const t=new THREE.CanvasT
  draw();return [t,draw]}
 
 const loader=new THREE.TextureLoader();
-const maxAniso=R.capabilities.getMaxAnisotropy();
+const maxAniso=Math.min(LOW?2:4,R.capabilities.getMaxAnisotropy());
 const frames=[],clickables=[],obstacles=[],redraws=[];let L=40,floor;
 const UP=new THREE.PlaneGeometry(1,1),UB=new THREE.BoxGeometry(1,1,1);
 
@@ -253,24 +258,24 @@ function build(list){
  const n=Math.max(ph.length,dr.length,places,1);L=(n-1)*STEP+8;const LEN=L+ZS,MZ=(ZS-L)/2;
  // Sol : parquet ciré
  const pt=new THREE.CanvasTexture(parquet());pt.wrapS=pt.wrapT=THREE.RepeatWrapping;pt.repeat.set(W/3.2,LEN/3.2);pt.anisotropy=maxAniso;
- floor=new THREE.Mesh(new THREE.PlaneGeometry(W,LEN),new THREE.MeshStandardMaterial({map:pt,roughness:.42,metalness:.05}));
+ floor=new THREE.Mesh(new THREE.PlaneGeometry(W,LEN,SEG(W/1.2),SEG(LEN/1.2)),std({map:pt,roughness:.42,metalness:.05}));
  floor.rotation.x=-Math.PI/2;floor.position.z=MZ;S.add(floor);
  // Murs blanc cassé, plinthes, plafond
- const wallM=new THREE.MeshStandardMaterial({color:0xd9d3c9,roughness:.95});
- const wall=(w,x,z,ry)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,H),wallM);m.position.set(x,H/2,z);m.rotation.y=ry;S.add(m)};
+ const wallM=std({color:0xd9d3c9,roughness:.95});
+ const wall=(w,x,z,ry)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,H,SEG(w/1.2),SEG(H/1.2)),wallM);m.position.set(x,H/2,z);m.rotation.y=ry;S.add(m)};
  wall(LEN,-W/2,MZ,Math.PI/2);wall(LEN,W/2,MZ,-Math.PI/2);wall(W,0,-L,0);wall(W,0,ZS,Math.PI);
  const box=(m,x,y,z,sx,sy,sz)=>{const t=new THREE.Mesh(UB,m);t.scale.set(sx,sy,sz);t.position.set(x,y,z);S.add(t);return t};
- const baseM=new THREE.MeshStandardMaterial({color:0x2b2622,roughness:.6});
+ const baseM=std({color:0x2b2622,roughness:.6});
  box(baseM,-W/2+.01,.06,MZ,.03,.12,LEN);box(baseM,W/2-.01,.06,MZ,.03,.12,LEN);box(baseM,0,.06,-L+.01,W,.12,.03);box(baseM,0,.06,ZS-.01,W,.12,.03);
- const ceilM=new THREE.MeshStandardMaterial({color:0xebe6de,roughness:1});
- const ceil=new THREE.Mesh(new THREE.PlaneGeometry(W,LEN),ceilM);ceil.rotation.x=Math.PI/2;ceil.position.set(0,H,MZ);S.add(ceil);
+ const ceilM=std({color:0xebe6de,roughness:1});
+ const ceil=new THREE.Mesh(new THREE.PlaneGeometry(W,LEN,SEG(W/2),SEG(LEN/2)),ceilM);ceil.rotation.x=Math.PI/2;ceil.position.set(0,H,MZ);S.add(ceil);
  // Verrière centrale et poutres
- const skyM=new THREE.MeshBasicMaterial({color:0xfff8ec}),beamM=new THREE.MeshStandardMaterial({color:0x3a3530,roughness:.7});
+ const skyM=new THREE.MeshBasicMaterial({color:0xfff8ec}),beamM=std({color:0x3a3530,roughness:.7});
  const sky=new THREE.Mesh(UP,skyM);sky.rotation.x=Math.PI/2;sky.scale.set(3.4,LEN-2,1);sky.position.set(0,H-.005,MZ);S.add(sky);
  for(let z=ZS-1;z>-L+.5;z-=2)box(beamM,0,H-.05,z,3.6,.1,.12);
  box(beamM,-1.75,H-.05,MZ,.12,.1,LEN-2);box(beamM,1.75,H-.05,MZ,.12,.1,LEN-2);
  // Rails d'éclairage
- const railM=new THREE.MeshStandardMaterial({color:0x1a1816,roughness:.5,metalness:.4});
+ const railM=std({color:0x1a1816,roughness:.5,metalness:.4});
  box(railM,-W/2+1.6,H-.15,MZ,.05,.05,LEN-1);box(railM,W/2-1.6,H-.15,MZ,.05,.05,LEN-1);
  // Touches néon : gorges lumineuses le long du plafond
  const pinkM=new THREE.MeshBasicMaterial({color:PINK}),cyanM=new THREE.MeshBasicMaterial({color:CYAN});
@@ -282,7 +287,7 @@ function build(list){
  for(let k=0;k<nl;k++){const l=new THREE.PointLight(0xffe6c8,.55,20,1.4);l.position.set(0,H-.5,ZS-(k+.5)*LEN/nl);S.add(l)}
  const np=new THREE.PointLight(PINK,.7,9,2);np.position.set(-2,3.4,-L+1);S.add(np);const nc=new THREE.PointLight(CYAN,.7,9,2);nc.position.set(2,3.4,-L+1);S.add(nc);
  // Bancs de musée au centre
- const leatherM=new THREE.MeshStandardMaterial({color:0x2d1f1a,roughness:.55}),legM=new THREE.MeshStandardMaterial({color:0x9a958d,roughness:.3,metalness:.8});
+ const leatherM=std({color:0x2d1f1a,roughness:.55}),legM=std({color:0x9a958d,roughness:.3,metalness:.8});
  for(let k=1;k<n;k+=2){const z=-4-k*STEP;box(leatherM,0,.42,z,.55,.09,2.2);box(legM,0,.2,z-.9,.5,.38,.05);box(legM,0,.2,z+.9,.5,.38,.05);
   obstacles.push({x0:-.3,x1:.3,z0:z-1.12,z1:z+1.12})}
  // Signalétique
@@ -294,11 +299,11 @@ function build(list){
  // Œuvres
  const poolM=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.55});
  const shadowM=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.22,depthWrite:false});
- const matPh=new THREE.MeshStandardMaterial({color:0xf4f1ea,roughness:.9}),matDr=new THREE.MeshStandardMaterial({color:0xece4d4,roughness:.95});
+ const matPh=std({color:0xf4f1ea,roughness:.9}),matDr=std({color:0xece4d4,roughness:.95});
  const lipM=new THREE.MeshBasicMaterial({color:0x9c968a});
- const framePh=new THREE.MeshStandardMaterial({color:0x151515,roughness:.35,metalness:.5}),frameDr=new THREE.MeshStandardMaterial({color:0x8a6237,roughness:.55});
- const spotG=new THREE.CylinderGeometry(.05,.07,.2,12),spotM=new THREE.MeshStandardMaterial({color:0x111111,roughness:.4,metalness:.6}),lensM=new THREE.MeshBasicMaterial({color:0xfff2dc});
- const beamG=new THREE.CylinderGeometry(.04,.75,1,20,1,true),beamMat=new THREE.MeshBasicMaterial({color:0xffe9c8,transparent:true,opacity:.045,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+ const framePh=std({color:0x151515,roughness:.35,metalness:.5}),frameDr=std({color:0x8a6237,roughness:.55});
+ const spotG=new THREE.CylinderGeometry(.05,.07,.2,12),spotM=std({color:0x111111,roughness:.4,metalness:.6}),lensM=new THREE.MeshBasicMaterial({color:0xfff2dc});
+ const beamG=new THREE.CylinderGeometry(.04,.75,1,LOW?10:20,1,true),beamMat=new THREE.MeshBasicMaterial({color:0xffe9c8,transparent:true,opacity:.045,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
  let a=0,b=0;
  [...ph,...dr].forEach((w,i)=>{
   const left=w.wing===PH,k=left?ph.indexOf(w):dr.indexOf(w),z=-4-k*STEP,x=left?-W/2+.012:W/2-.012;
@@ -434,7 +439,7 @@ const others=new Map();let online=false,pollT=null,firstPoll=true;
 const bodyG=new THREE.CylinderGeometry(.19,.25,1.0,18),shoulderG=new THREE.SphereGeometry(.19,18,10,0,Math.PI*2,0,Math.PI/2),headG=new THREE.SphereGeometry(.14,20,14),visorG=new THREE.BoxGeometry(.2,.06,.06);
 const ringG=new THREE.RingGeometry(.3,.36,36),discM=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(discTex()),transparent:true,depthWrite:false});
 const hue=id=>parseInt(id.slice(0,6),16)%360;
-function avatar(id){const col=new THREE.Color().setHSL(hue(id)/360,.75,.6),g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:col,roughness:.55}),skin=new THREE.MeshStandardMaterial({color:0xe9ddd2,roughness:.6});
+function avatar(id){const col=new THREE.Color().setHSL(hue(id)/360,.75,.6),g=new THREE.Group(),m=std({color:col,roughness:.55}),skin=std({color:0xe9ddd2,roughness:.6});
  const body=new THREE.Mesh(bodyG,m);body.position.y=.55;g.add(body);const sh=new THREE.Mesh(shoulderG,m);sh.position.y=1.05;g.add(sh);
  const head=new THREE.Mesh(headG,skin);head.position.y=1.42;g.add(head);const vis=new THREE.Mesh(visorG,new THREE.MeshBasicMaterial({color:col}));vis.position.set(0,1.44,.12);g.add(vis);
  const disc=new THREE.Mesh(UP,discM);disc.scale.set(1,1,1);disc.rotation.x=-Math.PI/2;disc.position.y=.008;g.add(disc);
@@ -471,6 +476,11 @@ function animOthers(dt,t){let any=false;const k=1-Math.exp(-dt*2.6),ks=1-Math.ex
   if(walking||Math.abs(v.ts-v.s)>.01)any=true});
  return any}
 
+// ---------- Résolution dynamique : baisse si les images tardent, remonte si tout est fluide ----------
+let ema=16,nf=0;
+function tune(dt){if(dt<=0||dt>=.05)return;ema=ema*.9+dt*1000*.1;if(++nf<40)return;nf=0;
+ const minPr=Math.min(dpr,.75);let np=pr;if(ema>24&&pr>minPr)np=Math.max(minPr,pr-.15);else if(ema<14&&pr<dpr)np=Math.min(dpr,pr+.1);
+ if(np!==pr){pr=np;R.setPixelRatio(pr);size()}}
 // ---------- Boucle : ne redessine que si quelque chose bouge ----------
 let last=performance.now(),bob=0;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
@@ -480,7 +490,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   if(h&&h.floor){const p=collide({x:h.floor.x,z:h.floor.z});pre.position.x=p.x;pre.position.z=p.z;pre.material.opacity=.45}else pre.material.opacity=0}
  if(dirty){const sp=path?me.v:Math.hypot(me.vx,me.vz);bob+=dt*sp*3.4;const by=sp>.3?Math.sin(bob)*.018:0;
   C.position.set(me.x,EYE+by,me.z);C.lookAt(me.x+Math.sin(me.yaw)*Math.cos(me.pitch),EYE+by+Math.sin(me.pitch),me.z+Math.cos(me.yaw)*Math.cos(me.pitch));
-  R.render(S,C);meDot.style.left=px(me.x)+'px';meDot.style.top=pz(me.z)+'px';meDot.style.transform=`rotate(${Math.atan2(Math.sin(me.yaw),-Math.cos(me.yaw))}rad)`;dirty=false}
+  R.render(S,C);tune(dt);meDot.style.left=px(me.x)+'px';meDot.style.top=pz(me.z)+'px';meDot.style.transform=`rotate(${Math.atan2(Math.sin(me.yaw),-Math.cos(me.yaw))}rad)`;dirty=false}
  requestAnimationFrame(loop)}
 
 // ---------- Avis et notes ----------
