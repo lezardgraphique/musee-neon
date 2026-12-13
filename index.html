@@ -227,7 +227,7 @@ function parquet(){const [c,g]=cv(1024,1024),r=rnd(11);
  return c}
 // ---------- Décor personnalisable (réglé par l'artiste dans son espace) ----------
 const NEONS={'rose-cyan':['#ff2d95','#22e4ff'],'violet-vert':['#b44dff','#3dff9a'],'orange-bleu':['#ff8a1f','#2d7bff'],'rouge-or':['#ff3b3b','#ffc94d'],'blanc':['#f4f0ff','#f4f0ff']};
-const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0};
+const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0,plafZone:'verriere'};
 const IMG_OK=v=>typeof v==='string'&&/^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
 function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(/^#[0-9a-f]{6}$/i.test(d.mur||''))o.mur=d.mur;
@@ -239,18 +239,21 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(NEONS[d.neon])o.neon=d.neon;if(IMG_OK(d.murImage))o.murImage=d.murImage;if(IMG_OK(d.plafondImage))o.plafondImage=d.plafondImage;if(isFinite(d.voile))o.voile=n(d.voile,0,.9);
  const MODES=['repeter','miroir','etirer'];if(MODES.includes(d.murMode))o.murMode=d.murMode;if(MODES.includes(d.plafMode))o.plafMode=d.plafMode;
  if(isFinite(d.murTaille))o.murTaille=n(d.murTaille,.25,3);if(isFinite(d.plafTaille))o.plafTaille=n(d.plafTaille,.25,3);
- if(isFinite(d.murDecX))o.murDecX=n(d.murDecX,0,1);if(isFinite(d.murDecY))o.murDecY=n(d.murDecY,0,1);if(isFinite(d.plafDec))o.plafDec=n(d.plafDec,0,1);return o}
+ if(isFinite(d.murDecX))o.murDecX=n(d.murDecX,0,1);if(isFinite(d.murDecY))o.murDecY=n(d.murDecY,0,1);if(isFinite(d.plafDec))o.plafDec=n(d.plafDec,0,1);if(['verriere','autour','tout'].includes(d.plafZone))o.plafZone=d.plafZone;return o}
 // Placement d'une image d'habillage : répétée, répétée en miroir ou étirée sur toute la surface ; taille et décalage
-function placeTex(t,a,sw,sh,mode,taille,dx,dy,across){if(!t)return;
+function placeTex(t,a,sw,sh,mode,taille,dx,dy,across,base){if(!t)return;
  if(mode==='etirer'){t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.repeat.set(1,1);t.offset.set(0,0)}
  else{t.wrapS=t.wrapT=mode==='miroir'?THREE.MirroredRepeatWrapping:THREE.RepeatWrapping;
   // across : la taille se règle sur la largeur (plafond) plutôt que sur la hauteur (murs)
-  let tw,th;if(across){tw=sw*taille;th=tw/a}else{th=sh*taille;tw=th*a}
+  let tw,th;if(across){tw=(base||sw)*taille;th=tw/a}else{th=sh*taille;tw=th*a}
   t.repeat.set(sw/tw,sh/th);t.offset.set(dx,dy)}
  t.needsUpdate=true}
 function placeAll(d){if(!room)return;
  if(d.murImage&&room.wallA){placeTex(room.wallM.map,room.wallA,room.LEN,H,d.murMode,d.murTaille,d.murDecX,d.murDecY);placeTex(room.endM.map,room.wallA,W,H,d.murMode,d.murTaille,d.murDecX,d.murDecY)}
- if(d.plafondImage&&room.skyA)placeTex(room.skyM.map,room.skyA,3.4,room.LEN-2,d.plafMode,d.plafTaille,0,d.plafDec,true);
+ if(d.plafondImage&&room.skyA){
+  if(d.plafZone!=='autour')placeTex(room.skyM.map,room.skyA,3.4,room.LEN-2,d.plafMode,d.plafTaille,0,d.plafDec,true);
+  // Autour de la verrière : même taille de motif que sur la verrière, pour un raccord continu
+  if(d.plafZone!=='verriere')placeTex(room.ceilM.map,room.skyA,W,room.LEN,d.plafMode,d.plafTaille,0,d.plafDec,true,3.4)}
  dirty=true}
 const mix=(hex,t)=>{const c=new THREE.Color(hex);return t>=0?c.lerp(new THREE.Color(0xffffff),t):c.lerp(new THREE.Color(0x000000),-t)};
 const css=c=>'#'+c.getHexString();
@@ -301,14 +304,20 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
    m.needsUpdate=true}}
  if(o.sol!==d.sol){const t=new THREE.CanvasTexture(solTex(d.sol));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(W/3.2,room.LEN/3.2);t.anisotropy=maxAniso;
   const fm=floor.material;if(fm.map)fm.map.dispose();fm.map=t;if('roughness' in fm){fm.roughness=d.sol==='marbre'?.2:d.sol==='beton'?.7:d.sol==='damier'?.3:.42}fm.needsUpdate=true}
- const skyKey=d.plafondImage?'i'+d.plafondImage+d.voile:'p'+d.plafond;
- if(d.plafondImage&&room.skyKey!==skyKey){room.skyKey=skyKey;
+ // Plafond : l'habillage couvre la verrière, le plafond autour, ou les deux
+ const zone=d.plafondImage?d.plafZone:'',inSky=!!d.plafondImage&&zone!=='autour',inCeil=!!d.plafondImage&&zone!=='verriere';
+ const plafCol=d.plafond==='verriere'?'#ebe6de':'#2c2733';
+ const skyKey=inSky?'i'+d.plafondImage+d.voile:'p'+d.plafond,ceilKey=inCeil?'i'+d.plafondImage+d.voile+plafCol:'c'+plafCol;
+ if(inSky&&room.skyKey!==skyKey){room.skyKey=skyKey;
   loadImg(d.plafondImage).then(img=>{if(room.skyKey!==skyKey)return;room.skyA=img.width/img.height;const sm=room.skyM;
    const t=veilTex(img,d.voile*.6,'#0c0a12');if(sm.map)sm.map.dispose();sm.map=t;sm.color.set(0xffffff);sm.needsUpdate=true;placeAll(room.d||d)}).catch(()=>{})}
- if(o.plafond!==d.plafond)room.ceilM.color.set(d.plafond==='verriere'?0xebe6de:0x2c2733);
- if(!d.plafondImage&&room.skyKey!==skyKey){room.skyKey=skyKey;const sm=room.skyM;if(sm.map){sm.map.dispose();sm.map=null}
+ if(!inSky&&room.skyKey!==skyKey){room.skyKey=skyKey;const sm=room.skyM;if(sm.map){sm.map.dispose();sm.map=null}
   if(d.plafond==='etoiles'){const t=new THREE.CanvasTexture(starTex());t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,room.LEN/8);sm.map=t;sm.color.set(0xffffff)}else sm.color.set(d.plafond==='sombre'?0x24202c:0xfff8ec);
-  sm.needsUpdate=true;room.ceilM.color.set(d.plafond==='verriere'?0xebe6de:0x2c2733)}
+  sm.needsUpdate=true}
+ if(room.ceilKey!==ceilKey){room.ceilKey=ceilKey;const cm=room.ceilM;
+  if(inCeil)loadImg(d.plafondImage).then(img=>{if(room.ceilKey!==ceilKey)return;room.skyA=img.width/img.height;
+   const t=veilTex(img,d.voile,plafCol);if(cm.map)cm.map.dispose();cm.map=t;cm.color.set(0xffffff);cm.needsUpdate=true;placeAll(room.d||d)}).catch(()=>{});
+  else{if(cm.map){cm.map.dispose();cm.map=null}cm.color.set(plafCol);cm.needsUpdate=true}}
  const L=d.lumiere,day=d.plafond==='verriere'?1:.62;
  room.hemi.intensity=.72*L*day;room.amb.intensity=.16*L;room.spots.forEach(l=>l.intensity=.55*L*day);
  room.poolM.opacity=.55*Math.min(1.5,L);room.beamMat.opacity=.045*L;
