@@ -37,6 +37,8 @@ export default async (req: Request) => {
   const z = num(body.z, -5000, 50);
   const yaw = num(body.yaw, -1e4, 1e4) % (Math.PI * 2);
   const art = Math.trunc(num(body.art, -1, 9999));
+  // Espace visité : "" = hall d'accueil, sinon identifiant de salle
+  const room = /^[a-z0-9-]{1,40}$/.test(String(body.room ?? "")) ? String(body.room) : "";
   // Compte connecté : vérifié seulement quand le navigateur le demande (arrivée, connexion,
   // déconnexion, nouveau portrait) pour ne pas interroger Identity toutes les 2 s.
   const who = !!body.who;
@@ -84,26 +86,32 @@ export default async (req: Request) => {
 
   const [current] = await db
     .insert(visitors)
-    .values({ id, x, z, yaw, art, userId })
+    .values({ id, x, z, yaw, art, room, userId })
     .onConflictDoUpdate({
       target: visitors.id,
-      set: { x, z, yaw, art, lastSeen: sql`now()`, ...(who ? { userId } : {}) },
+      set: { x, z, yaw, art, room, lastSeen: sql`now()`, ...(who ? { userId } : {}) },
     })
     .returning({ userId: visitors.userId });
   const currentKey = current.userId ? `account:${current.userId}` : `session:${id}`;
 
-  const [others, counts] = await Promise.all([
+  const [others, counts, rooms] = await Promise.all([
     db
       .selectDistinctOn([visitorKey], { id: visitors.id, x: visitors.x, z: visitors.z, yaw: visitors.yaw, art: visitors.art, avatar: profiles.avatarKey })
       .from(visitors)
       .leftJoin(profiles, eq(profiles.userId, visitors.userId))
-      .where(and(gt(visitors.lastSeen, sql`now() - interval '12 seconds'`), ne(visitorKey, currentKey)))
+      .where(and(gt(visitors.lastSeen, sql`now() - interval '12 seconds'`), ne(visitorKey, currentKey), eq(visitors.room, room)))
       .orderBy(visitorKey, visitors.id)
       .limit(60),
     db
       .select({ today: sql<number>`count(distinct ${visitorKey})::int` })
       .from(visitors)
       .where(gte(visitors.firstSeen, sql`date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris'`)),
+    // Visiteurs présents dans chaque espace (affichés sur les portes du hall)
+    db
+      .select({ room: visitors.room, n: sql<number>`count(distinct ${visitorKey})::int` })
+      .from(visitors)
+      .where(gt(visitors.lastSeen, sql`now() - interval '12 seconds'`))
+      .groupBy(visitors.room),
   ]);
 
   // Ménage occasionnel des visites anciennes
@@ -112,7 +120,7 @@ export default async (req: Request) => {
     await db.delete(visitLog).where(lt(visitLog.startedAt, sql`now() - interval '13 months'`));
   }
 
-  return json({ others, today: counts[0]?.today ?? 0 });
+  return json({ others, today: counts[0]?.today ?? 0, rooms: Object.fromEntries(rooms.map((x) => [x.room, x.n])) });
 };
 
 export const config: Config = { path: "/api/presence" };

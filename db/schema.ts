@@ -9,6 +9,8 @@ export const visitors = pgTable(
     z: real().notNull().default(0),
     yaw: real().notNull().default(0),
     art: integer().notNull().default(-1),
+    // Espace où se trouve le visiteur : "" pour le hall d'accueil, sinon l'identifiant de la salle
+    room: text().notNull().default(""),
     // Compte Netlify Identity du visiteur, s'il est connecté (pour afficher son portrait)
     userId: text("user_id"),
     firstSeen: timestamp("first_seen", { withTimezone: true }).notNull().defaultNow(),
@@ -29,6 +31,8 @@ export const artworks = pgTable(
     imageKey: text("image_key").notNull(),
     aspect: real().notNull().default(1),
     position: integer().notNull().default(0),
+    // Salle du musée où l'œuvre est accrochée (identifiant de salle ; vide = première salle)
+    salle: text().notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("artworks_wing_position_idx").on(t.wing, t.position)],

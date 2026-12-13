@@ -157,10 +157,22 @@ input[type=range]{padding:0;accent-color:var(--pink)}
     <p class="lead">Les mots que les visiteurs vous ont laissés depuis le musée. Ils ne sont visibles que par vous.</p>
     <div class="list" id="gb"></div>
   </section>
+  <section aria-labelledby="hSal">
+    <h2 id="hSal">Salles du musée</h2>
+    <p class="lead">Le hall d'accueil a une porte néon par salle, dans cet ordre. Rangez ensuite chaque œuvre dans sa salle (liste « Œuvres accrochées ») et donnez à chaque salle son décor. Une salle supprimée renvoie ses œuvres dans la première salle.</p>
+    <ul class="links" id="salL"></ul>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="salAdd" type="button">+ Nouvelle salle</button>
+      <button class="main" id="salSave" type="button">Enregistrer les salles</button>
+    </div>
+    <p class="msg" id="salM" role="status"></p>
+  </section>
+
   <section aria-labelledby="hDeco">
-    <h2 id="hDeco">Décor de la salle</h2>
+    <h2 id="hDeco">Décor des espaces</h2>
+    <label style="max-width:360px">Espace à décorer<select id="dSpace"></select></label>
     <p class="lead">Changez les murs, le sol, le plafond, la lumière et les néons, ou habillez les murs et le plafond avec une de vos œuvres ou une image importée. L'aperçu se met à jour tout de suite ; les visiteurs voient le nouveau décor une fois enregistré.</p>
-    <iframe id="apercu" title="Aperçu de la salle" src="/?apercu=1" loading="lazy"></iframe>
+    <iframe id="apercu" title="Aperçu de l'espace" src="/?apercu=1#hall" loading="lazy"></iframe>
     <div class="deco">
       <div class="full"><label id="lMur">Couleur des murs</label>
         <div class="sw" id="murs" role="group" aria-labelledby="lMur"></div></div>
@@ -218,7 +230,7 @@ input[type=range]{padding:0;accent-color:var(--pink)}
     <p class="msg" id="scM" role="status"></p>
   </section>
 
-  <section aria-labelledby="hSize">
+  <section aria-labelledby="hSize" hidden>
     <h2 id="hSize">Agrandir le musée</h2>
     <p class="lead">Nombre d'emplacements par aile. La salle s'allonge pour les accueillir ; elle s'agrandit aussi d'elle-même quand une aile a plus d'œuvres que d'emplacements.</p>
     <div class="size">
@@ -235,7 +247,8 @@ input[type=range]{padding:0;accent-color:var(--pink)}
     <form id="addF" class="grid">
       <label class="drop full" id="drop"><input type="file" name="image" id="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" required><img id="prev" alt=""><span id="dropT">Choisir ou déposer une image</span></label>
       <label>Titre<input name="title" maxlength="120" required></label>
-      <label>Aile<select name="wing"><option>Photographie</option><option>Dessin</option></select></label>
+      <label>Type<select name="wing"><option>Photographie</option><option>Dessin</option></select></label>
+      <label>Salle<select name="salle" id="addSalle"></select></label>
       <label class="full">Technique et année<input name="technique" maxlength="120" placeholder="Photo argentique, 2024"></label>
       <label class="full">Texte du cartel<textarea name="description" maxlength="600"></textarea></label>
       <div class="full row"><button class="main" type="submit" id="addB">Accrocher l'œuvre</button><p class="msg" id="addM" role="status"></p></div>
@@ -245,6 +258,7 @@ input[type=range]{padding:0;accent-color:var(--pink)}
   <section aria-labelledby="hArt">
     <h2 id="hArt">Œuvres accrochées</h2>
     <p class="lead">Modifiez les cartels, changez l'ordre d'accrochage ou décrochez une œuvre.</p>
+    <label style="max-width:360px">Afficher<select id="artF"></select></label>
     <ul class="list" id="arts"></ul>
   </section>
 
@@ -311,7 +325,8 @@ async function enter() {
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests(); loadJournal();
   liens = ((state.ecran && state.ecran.liens) || []).map(l => ({ ...l })); $('scT').value = (state.ecran && state.ecran.titre) || ''; renderLinks();
-  saved = { ...DECOR0, ...(state.decor || {}) }; deco = { ...saved }; renderDeco(); pushDeco();
+  sals = salList().map(x => ({ id: x.id, nom: x.nom })); renderSalles();
+  saved = { ...DECOR0, ...spaceDecor($('dSpace').value) }; deco = { ...saved }; renderDeco(); pushDeco();
 }
 
 // ---------- Décor de la salle ----------
@@ -381,7 +396,8 @@ $('dNeonF').oninput = e => { deco.neonForce = e.target.value / 100; $('vNeon').t
 addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'apercu-pret') pushDeco(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pushDeco(); });
 $('saveDeco').onclick = async () => {
-  const m = $('decoM'); try { const d = await send('decor', 'PUT', deco); saved = { ...d.decor }; deco = { ...d.decor }; renderDeco(); say(m, 'Décor enregistré : les visiteurs le voient dès leur prochaine visite.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+  const m = $('decoM'), sp = $('dSpace').value; try { const d = await send(sp ? 'salles/' + sp + '/decor' : 'decor', 'PUT', deco); saved = { ...d.decor }; deco = { ...d.decor };
+    if (sp) { const x = (state.salles || []).find(y => y.id === sp); if (x) x.decor = { ...d.decor }; } else state.decor = { ...d.decor }; renderDeco(); say(m, 'Décor enregistré : les visiteurs le voient dès leur prochaine visite.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
 };
 $('undoDeco').onclick = () => { deco = { ...saved }; renderDeco(); pushDeco(); say($('decoM'), 'Retour au décor enregistré.'); };
 $('resetDeco').onclick = () => { deco = { ...DECOR0 }; renderDeco(); pushDeco(); say($('decoM'), 'Décor d\'origine affiché : enregistrez pour le garder.'); };
@@ -431,7 +447,7 @@ $('addF').addEventListener('submit', async e => {
   if (!f.title.value.trim()) { say(m, 'Donnez un titre à l\'œuvre.', 'err'); f.title.focus(); return; }
   const fd = new FormData(); const ext = prepared.blob.type.split('/')[1] || 'jpg';
   fd.append('image', prepared.blob, 'oeuvre.' + ext);
-  for (const k of ['title', 'wing', 'technique', 'description']) fd.append(k, f[k].value);
+  for (const k of ['title', 'wing', 'technique', 'description', 'salle']) fd.append(k, f[k].value);
   fd.append('aspect', String(prepared.aspect));
   $('addB').disabled = true; say(m, 'Envoi en cours…');
   try { await api('artworks', { method: 'POST', body: fd }); f.reset(); prepared = null; $('prev').style.display = 'none'; $('dropT').textContent = 'Choisir ou déposer une image';
@@ -443,15 +459,17 @@ $('addF').addEventListener('submit', async e => {
 function renderArts() {
   const ul = $('arts'); ul.replaceChildren();
   if (!state.artworks.length) { ul.append(el('li', { className: 'empty', textContent: 'Aucune œuvre ajoutée depuis cet espace. Tant qu\'il n\'y en a aucune (ni dans oeuvres.json), le musée montre des œuvres d\'exemple.' })); return; }
-  const count = { Photographie: 0, Dessin: 0 };
+  const count = {}, sal = salList(), salOf = a => sal.some(x => x.id === a.salle) ? a.salle : sal[0].id, only = $('artF').value;
   for (const a of state.artworks) {
-    const n = ++count[a.wing], ph = a.wing === 'Photographie';
+    const sid = salOf(a); const n = count[sid] = (count[sid] || 0) + 1, ph = a.wing === 'Photographie';
+    if (only && only !== sid) continue;
+    const salle = el('select', {}, ...sal.map(x => el('option', { value: x.id, textContent: x.nom, selected: x.id === sid })));
     const title = el('input', { value: a.title, maxLength: 120 }), tech = el('input', { value: a.technique, maxLength: 120, placeholder: 'Technique, année' });
     const wing = el('select', {}, el('option', { textContent: 'Photographie', selected: ph }), el('option', { textContent: 'Dessin', selected: !ph }));
     const desc = el('textarea', { value: a.description, maxLength: 600 });
     const msg = el('p', { className: 'msg' });
     const save = el('button', { className: 'sm main', textContent: 'Enregistrer' });
-    save.onclick = async () => { try { await send('artworks/' + a.id, 'PATCH', { title: title.value, technique: tech.value, wing: wing.value, description: desc.value }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
+    save.onclick = async () => { try { await send('artworks/' + a.id, 'PATCH', { title: title.value, technique: tech.value, wing: wing.value, description: desc.value, salle: salle.value }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
     const mv = dir => async () => { try { await send(`artworks/${a.id}/move`, 'POST', { dir }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
     const del = el('button', { className: 'sm danger', textContent: 'Décrocher' });
     del.onclick = async () => { if (!confirm(`Décrocher « ${a.title} » ? L'image et ses avis seront supprimés.`)) return; try { await api('artworks/' + a.id, { method: 'DELETE' }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
@@ -460,8 +478,8 @@ function renderArts() {
     ul.append(el('li', { className: 'art' },
       el('img', { src: a.src, alt: a.title, loading: 'lazy' }),
       el('div', {},
-        el('p', { style: 'margin:0 0 8px' }, el('span', { className: 'badge ' + (ph ? 'ph' : 'dr'), textContent: a.wing + ' n° ' + n })),
-        el('div', { className: 'f' }, el('label', {}, 'Titre', title), el('label', {}, 'Aile', wing), el('label', { className: 'full', style: 'grid-column:1/-1' }, 'Technique', tech), el('label', { style: 'grid-column:1/-1' }, 'Texte du cartel', desc)),
+        el('p', { style: 'margin:0 0 8px' }, el('span', { className: 'badge ' + (ph ? 'ph' : 'dr'), textContent: (sal.find(x => x.id === sid) || {}).nom + ' · n° ' + n + ' · ' + a.wing })),
+        el('div', { className: 'f' }, el('label', {}, 'Titre', title), el('label', {}, 'Type', wing), el('label', {}, 'Salle', salle), el('label', { className: 'full', style: 'grid-column:1/-1' }, 'Technique', tech), el('label', { style: 'grid-column:1/-1' }, 'Texte du cartel', desc)),
         el('div', { className: 'row', style: 'margin-top:10px' }, save, up, dn, del), msg)));
   }
 }
@@ -487,6 +505,42 @@ $('tPend').onclick = () => { tab = 'pending'; renderComs(); };
 $('tPub').onclick = () => { tab = 'published'; renderComs(); };
 
 // ---------- Visiteurs venus et livre d'or ----------
+// ---------- Salles ----------
+let sals = [];
+const salList = () => (state.salles && state.salles.length ? state.salles : [{ id: 'galerie', nom: 'Galerie' }]);
+function salCount(id) { const sal = salList(); return state.artworks.filter(a => (sal.some(x => x.id === a.salle) ? a.salle : sal[0].id) === id).length; }
+function renderSalles() {
+  $('salL').replaceChildren(...sals.map((x, i) => {
+    const nom = el('input', { type: 'text', value: x.nom, maxLength: 40, placeholder: 'Nom de la salle', ariaLabel: 'Nom de la salle' }); nom.oninput = () => { x.nom = nom.value; };
+    const b = (t, lab, fn, dis) => { const k = el('button', { type: 'button', className: 'sm' + (t === '✕' ? ' danger' : ''), textContent: t, ariaLabel: lab, title: lab, disabled: !!dis }); k.onclick = fn; return k; };
+    const n = x.id ? salCount(x.id) : 0;
+    return el('li', {}, nom, el('span', { className: 'lead', style: 'margin:0;align-self:center', textContent: x.id ? n + ' œuvre' + (n > 1 ? 's' : '') + (i === 0 ? ' · reçoit les œuvres sans salle' : '') : 'nouvelle salle' }),
+      el('div', { className: 'acts' },
+        ...(x.id ? [el('a', { className: 'btn sm ghost', href: '/#salle-' + x.id, target: '_blank', textContent: 'Visiter' })] : []),
+        b('↑', 'Monter', () => { [sals[i - 1], sals[i]] = [sals[i], sals[i - 1]]; renderSalles(); }, i === 0),
+        b('↓', 'Descendre', () => { [sals[i + 1], sals[i]] = [sals[i], sals[i + 1]]; renderSalles(); }, i === sals.length - 1),
+        b('✕', 'Supprimer', () => { if (sals.length < 2) { say($('salM'), 'Gardez au moins une salle.', 'err'); return; } if (x.id && n && !confirm(`Supprimer la salle « ${x.nom} » ? Ses ${n} œuvres iront dans la première salle.`)) return; sals.splice(i, 1); renderSalles(); })));
+  }));
+  $('salAdd').disabled = sals.length >= 12;
+}
+function salSelects() {
+  const sal = salList(), opt = (v, t) => el('option', { value: v, textContent: t });
+  const keep = $('addSalle').value; $('addSalle').replaceChildren(...sal.map(x => opt(x.id, x.nom))); if (sal.some(x => x.id === keep)) $('addSalle').value = keep;
+  const f = $('artF').value; $('artF').replaceChildren(opt('', 'Toutes les salles'), ...sal.map(x => opt(x.id, x.nom + ' (' + salCount(x.id) + ')'))); if (sal.some(x => x.id === f)) $('artF').value = f;
+  const sp = $('dSpace').value; $('dSpace').replaceChildren(opt('', 'Hall d\'accueil'), ...sal.map(x => opt(x.id, 'Salle : ' + x.nom))); $('dSpace').value = sal.some(x => x.id === sp) ? sp : '';
+}
+$('artF').onchange = () => renderArts();
+$('salAdd').onclick = () => { sals.push({ id: '', nom: '' }); renderSalles(); $('salL').lastChild.querySelector('input').focus(); };
+$('salSave').onclick = async () => {
+  const m = $('salM'), list = sals.filter(x => x.nom.trim());
+  if (!list.length) { say(m, 'Donnez un nom à au moins une salle.', 'err'); return; }
+  try { const d = await send('salles', 'PUT', { salles: list.map(x => ({ id: x.id, nom: x.nom })) }); state = await api('state'); sals = state.salles.map(x => ({ id: x.id, nom: x.nom })); renderSalles(); render(); say(m, 'Salles enregistrées : les portes du hall sont à jour.', 'ok'); }
+  catch (e) { say(m, e.message, 'err'); }
+};
+// Décor : l'espace choisi (hall ou salle) s'affiche dans l'aperçu
+const spaceDecor = sp => sp ? ((salList().find(x => x.id === sp) || {}).decor || {}) : (state.decor || {});
+$('dSpace').onchange = () => { const sp = $('dSpace').value; saved = { ...DECOR0, ...spaceDecor(sp) }; deco = { ...saved }; renderDeco(); $('apercu').src = '/?apercu=1#' + (sp ? 'salle-' + sp : 'hall'); say($('decoM'), ''); };
+
 // ---------- Écran : autres sites ----------
 let liens = [];
 function renderLinks() {
@@ -582,7 +636,7 @@ function renderBook() {
   }
 }
 
-function render() { renderSize(); renderArts(); renderComs(); }
+function render() { salSelects(); renderSize(); renderArts(); renderComs(); }
 
 // ---------- Démarrage ----------
 (async () => {

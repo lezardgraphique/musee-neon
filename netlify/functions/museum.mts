@@ -6,10 +6,11 @@ import { artworks, comments, museum } from "../../db/schema.js";
 import { json } from "../../lib/http.js";
 import { getDecor } from "../../lib/decor.js";
 import { getEcran } from "../../lib/ecran.js";
+import { getSalles } from "../../lib/salles.js";
 
 // Contenu public du musée : œuvres, taille de la salle, notes moyennes
 export default async () => {
-  const [rows, settings, ratings, imported, decor, ecran] = await Promise.all([
+  const [rows, settings, ratings, imported, decor, ecran, salles] = await Promise.all([
     db.select().from(artworks).orderBy(asc(artworks.wing), asc(artworks.position), asc(artworks.id)),
     db.select().from(museum).where(eq(museum.id, 1)),
     db
@@ -20,12 +21,15 @@ export default async () => {
     getStore("depot").list().then((r) => r.blobs.map((b) => b.key)).catch(() => [] as string[]),
     getDecor(),
     getEcran(),
+    getSalles(),
   ]);
   return json({
     // Fichiers du dépôt déjà copiés dans la base : la page ne les affiche plus depuis oeuvres.json
     imported,
+    // decor : celui du hall d'accueil ; chaque salle a le sien
     decor,
     ecran,
+    salles,
     places: settings[0]?.places ?? 0,
     artworks: rows.map((r) => ({
       key: "a" + r.id,
@@ -35,6 +39,8 @@ export default async () => {
       tech: r.technique,
       desc: r.description,
       a: r.aspect,
+      salle: r.salle,
+      pos: r.position,
       src: "/api/image/" + encodeURIComponent(r.imageKey),
     })),
     ratings: Object.fromEntries(ratings.map((r) => [r.key, { avg: Math.round(r.avg * 10) / 10, n: r.n }])),

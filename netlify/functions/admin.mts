@@ -6,6 +6,8 @@ import { artworks, comments, favorites, guestbook, guests, museum, profiles, vis
 import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
 import { getDecor, getHabillages, setDecor, setHabillages } from "../../lib/decor.js";
 import { getEcran, setEcran } from "../../lib/ecran.js";
+import { getSalles, MAX_SALLES, SALLE_ID, setSalles, slug } from "../../lib/salles.js";
+import { cleanDecor as cleanDecorSrv } from "../../lib/decor.js";
 
 const TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -104,7 +106,7 @@ export default async (req: Request) => {
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
     const depotLeft = await importDepot(url.origin).catch(() => 0);
-    const [art, places, pending, published, decor, habillages, ecran] = await Promise.all([
+    const [art, places, pending, published, decor, habillages, ecran, salles] = await Promise.all([
       listArtworks(),
       getPlaces(),
       db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
@@ -112,8 +114,10 @@ export default async (req: Request) => {
       getDecor(),
       getHabillages(),
       getEcran(),
+      getSalles(),
     ]);
     return json({
+      salles,
       email: auth.user.email,
       depotLeft,
       decor,
@@ -156,7 +160,40 @@ export default async (req: Request) => {
     return json({ ecran: await setEcran(b) });
   }
 
-  // Décor de la salle
+  // Salles : liste ordonnée (nom), création, suppression ; décor propre à chaque salle
+  if (res === "salles") {
+    if (!idStr && m === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      const cur = await getSalles();
+      const byId = new Map(cur.map((s) => [s.id, s]));
+      const taken = new Set<string>();
+      const next = (Array.isArray(b.salles) ? b.salles : []).slice(0, MAX_SALLES).flatMap((s: any) => {
+        const nom = clip(s?.nom, 40);
+        if (!nom) return [];
+        const old = SALLE_ID.test(String(s?.id ?? "")) ? byId.get(String(s.id)) : undefined;
+        const id = old && !taken.has(old.id) ? old.id : slug(nom, new Set([...taken, ...byId.keys()]));
+        taken.add(id);
+        return [{ id, nom, decor: old ? old.decor : cleanDecorSrv(cur[0]?.decor) }];
+      });
+      if (!next.length) return json({ error: "Gardez au moins une salle" }, 400);
+      await setSalles(next);
+      // Les œuvres d'une salle supprimée rejoignent la première salle
+      const ids = next.map((s: { id: string }) => s.id);
+      await db.update(artworks).set({ salle: "" }).where(sql`${artworks.salle} <> '' and not (${artworks.salle} = any(${ids}))`);
+      return json({ salles: next });
+    }
+    if (idStr && action === "decor" && m === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      const list = await getSalles();
+      const s = list.find((x) => x.id === idStr);
+      if (!s) return json({ error: "Salle inconnue" }, 404);
+      s.decor = cleanDecorSrv(b);
+      await setSalles(list);
+      return json({ decor: s.decor });
+    }
+  }
+
+  // Décor du hall d'accueil
   if (res === "decor" && m === "PUT") {
     const b = await req.json().catch(() => ({}));
     return json({ decor: await setDecor(b) });
@@ -200,6 +237,7 @@ export default async (req: Request) => {
           imageKey,
           aspect,
           position: max + 1,
+          salle: await (async () => { const v = String(form.get("salle") ?? ""); return (await getSalles()).some((s) => s.id === v) ? v : ""; })(),
         })
         .returning();
       return json(row, 201);
@@ -233,6 +271,10 @@ export default async (req: Request) => {
           description: b.description === undefined ? cur.description : clipText(b.description, 600),
           wing,
         };
+        if (b.salle !== undefined) {
+          const ids = (await getSalles()).map((s) => s.id);
+          set.salle = ids.includes(String(b.salle)) ? String(b.salle) : "";
+        }
         if (wing !== cur.wing) {
           const [{ max }] = await db
             .select({ max: sql<number>`coalesce(max(${artworks.position}), -1)::int` })
