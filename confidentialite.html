@@ -42,6 +42,7 @@ dt{color:var(--doux)}dd{margin:0;min-width:0;overflow-wrap:anywhere}
   <h2>Pendant la visite</h2>
   <ul>
     <li><strong>Présence dans la salle</strong> : votre navigateur crée un identifiant aléatoire, gardé seulement le temps de l’onglet. Il transmet votre position dans la salle et l’œuvre regardée, pour afficher les autres visiteurs et compter les visites du jour. Ces informations sont effacées au bout de trois jours.</li>
+    <li><strong>Journal des visites</strong> : l’éditeur garde la trace de chaque visite, avec l’heure d’arrivée, la durée et le type d’appareil (ordinateur, mobile ou tablette). Sans compte, la visite reste anonyme : aucune adresse IP n’est enregistrée. Ce journal est effacé au bout de treize mois.</li>
     <li><strong>Polices et moteur 3D</strong> : la page charge ses polices chez Google Fonts et son moteur 3D (three.js) chez Cloudflare. Comme pour tout site, ces services reçoivent l’adresse IP de votre appareil.</li>
   </ul>
 
@@ -50,7 +51,7 @@ dt{color:var(--doux)}dd{margin:0;min-width:0;overflow-wrap:anywhere}
 
   <h2>Avec un compte visiteur (facultatif)</h2>
   <ul>
-    <li><strong>Compte</strong> : géré par Netlify Identity, avec votre adresse e-mail, un mot de passe et le nom affiché. L’éditeur voit le nom et l’adresse e-mail des comptes venus au musée, la date de leur première et de leur dernière visite, et leur nombre de visites.</li>
+    <li><strong>Compte</strong> : géré par Netlify Identity, avec votre adresse e-mail, un mot de passe et le nom affiché. L’éditeur voit le nom et l’adresse e-mail des comptes venus au musée, la date de leur première et de leur dernière visite, leur nombre de visites, et, dans le journal des visites, le nom affiché associé à chaque visite faite en étant connecté.</li>
     <li><strong>Avis</strong> : la note, le texte et le nom du compte. Ils ne sont publiés qu’après relecture.</li>
     <li><strong>Favoris</strong> : la liste des œuvres que vous avez gardées.</li>
     <li><strong>Portrait</strong> : le selfie que vous envoyez est transmis à Google Gemini, par l’intermédiaire de Netlify, pour créer un portrait illustré. Le selfie n’est pas conservé ; seul le portrait l’est, jusqu’à ce que vous le remplaciez.</li>

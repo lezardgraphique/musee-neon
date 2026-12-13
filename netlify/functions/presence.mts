@@ -2,7 +2,7 @@ import type { Config } from "@netlify/functions";
 import { and, eq, gt, gte, lt, ne, sql } from "drizzle-orm";
 import { getUser } from "@netlify/identity";
 import { db } from "../../db/index.js";
-import { guests, profiles, visitors } from "../../db/schema.js";
+import { guests, profiles, visitLog, visitors } from "../../db/schema.js";
 import { isAdmin } from "../../lib/http.js";
 
 const ID = /^[a-z0-9]{12,32}$/;
@@ -63,6 +63,25 @@ export default async (req: Request) => {
       .catch((e) => console.error("Registre des visiteurs", e));
   }
 
+  // Journal des visites : une ligne par onglet, mise à jour au plus toutes les 30 s (ou à la connexion).
+  // L'artiste connectée n'y figure pas.
+  if (user && isAdmin(user)) {
+    await db.delete(visitLog).where(eq(visitLog.sessionId, id)).catch(() => {});
+  } else {
+    const ua = req.headers.get("user-agent") || "";
+    const device = /iPad|Tablet/i.test(ua) ? "tablette" : /Mobi|Android|iPhone/i.test(ua) ? "mobile" : "ordinateur";
+    const name = user ? String(user.name || String(user.email ?? "").split("@")[0]).slice(0, 60) : "";
+    await db
+      .insert(visitLog)
+      .values({ sessionId: id, userId, name, device })
+      .onConflictDoUpdate({
+        target: visitLog.sessionId,
+        set: { lastSeen: sql`now()`, ...(user ? { userId, name } : {}) },
+        setWhere: who ? undefined : sql`${visitLog.lastSeen} < now() - interval '30 seconds'`,
+      })
+      .catch((e) => console.error("Journal des visites", e));
+  }
+
   const [current] = await db
     .insert(visitors)
     .values({ id, x, z, yaw, art, userId })
@@ -90,6 +109,7 @@ export default async (req: Request) => {
   // Ménage occasionnel des visites anciennes
   if (Math.random() < 0.02) {
     await db.delete(visitors).where(lt(visitors.lastSeen, sql`now() - interval '3 days'`));
+    await db.delete(visitLog).where(lt(visitLog.startedAt, sql`now() - interval '13 months'`));
   }
 
   return json({ others, today: counts[0]?.today ?? 0 });

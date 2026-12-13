@@ -107,3 +107,19 @@ export const guestbook = pgTable(
   },
   (t) => [index("guestbook_created_at_idx").on(t.createdAt)],
 );
+
+// Journal des visites : une ligne par visite (onglet ouvert), avec le nom du compte s'il est connecté.
+// Consulté par l'artiste seule ; aucune adresse IP n'est enregistrée.
+export const visitLog = pgTable(
+  "visit_log",
+  {
+    id: serial().primaryKey(),
+    sessionId: text("session_id").notNull().unique(),
+    userId: text("user_id"),
+    name: text().notNull().default(""),
+    device: text().notNull().default(""),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("visit_log_started_idx").on(t.startedAt), index("visit_log_user_idx").on(t.userId)],
+);

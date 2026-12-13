@@ -58,6 +58,27 @@ textarea{min-height:80px;resize:vertical}
 .com .stars{color:#ffd166}
 .com p{margin:6px 0 10px;white-space:pre-wrap}
 .empty{color:var(--mute);font-size:14px;margin:0}
+.links{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.links li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.links .t{grid-column:1/-1}
+.links .acts{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
+@media(max-width:560px){.links li{grid-template-columns:1fr}}
+.jstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.jstats div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.jstats b{display:block;font-size:26px;line-height:1.1;color:var(--ink)}
+.jstats span{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+.jr{width:100%;border-collapse:collapse;font-size:14px}
+.jr th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.jr td{padding:8px;border-bottom:1px solid rgba(255,255,255,.06);white-space:nowrap}
+.jr td.n{white-space:normal;overflow-wrap:anywhere}
+.jr .in{color:var(--cyan);font-weight:600}
+.jr .anon{color:var(--mute)}
+.jr .live{color:#3dff9a;font-size:12px;font-weight:600;margin-left:6px;white-space:nowrap}
+@media(max-width:560px){.jr thead{display:none}.jr,.jr tbody{display:block}
+.jr tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
+.jr td{border:0;padding:0}.jr td:nth-child(1){grid-row:2;color:var(--mute);font-size:13px}.jr td:nth-child(2){grid-row:1}
+.jr td:nth-child(3){grid-column:2;grid-row:1;text-align:right}.jr td:nth-child(4){grid-column:2;grid-row:2;text-align:right;color:var(--mute);font-size:13px}}
 .ppl{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));list-style:none;margin:0;padding:0}
 .ppl li{border:1px solid var(--line);border-radius:14px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
 .ppl .pic{width:84px;height:84px;border-radius:50%;border:2px solid var(--cyan);box-shadow:0 0 12px rgba(34,228,255,.35);background:#15121f center/cover no-repeat;display:grid;place-items:center;font:600 32px "Outfit",sans-serif;color:#7d73a8}
@@ -118,6 +139,19 @@ input[type=range]{padding:0;accent-color:var(--pink)}
     <ul class="ppl" id="ppl"></ul>
   </section>
 
+  <section aria-labelledby="hJr">
+    <h2 id="hJr">Journal des visites</h2>
+    <p class="lead">Chaque passage dans le musée, avec ou sans compte : l'heure d'arrivée, la durée, l'appareil, et le nom pour les visiteurs connectés. Vos propres visites n'y figurent pas.</p>
+    <div class="row">
+      <label>Période<select id="jrDays"><option value="1">Aujourd'hui et hier</option><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">3 derniers mois</option><option value="365">12 derniers mois</option></select></label>
+      <label>Visiteurs<select id="jrWho"><option value="all">Tous</option><option value="in">Connectés</option><option value="anon">Sans compte</option></select></label>
+      <button class="ghost" id="jrRe" type="button">Actualiser</button>
+    </div>
+    <div class="jstats" id="jrStats"></div>
+    <div class="scroll"><table class="jr"><thead><tr><th>Arrivée</th><th>Visiteur</th><th>Durée</th><th>Appareil</th></tr></thead><tbody id="jrBody"></tbody></table></div>
+    <p class="stat" id="jrMsg"></p>
+  </section>
+
   <section aria-labelledby="hGb">
     <h2 id="hGb">Livre d'or</h2>
     <p class="lead">Les mots que les visiteurs vous ont laissés depuis le musée. Ils ne sont visibles que par vous.</p>
@@ -170,6 +204,18 @@ input[type=range]{padding:0;accent-color:var(--pink)}
       <button class="ghost" id="resetDeco">Décor d'origine</button>
     </div>
     <p class="msg" id="decoM" role="status"></p>
+  </section>
+
+  <section aria-labelledby="hScr">
+    <h2 id="hScr">Écran : mes autres sites</h2>
+    <p class="lead">Un grand écran au fond de la salle fait défiler ces liens. En le touchant, les visiteurs ouvrent la liste et peuvent aller sur vos sites (12 liens au plus).</p>
+    <label>Titre de l'écran<input type="text" id="scT" maxlength="40"></label>
+    <ul class="links" id="scL"></ul>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="scAdd" type="button">+ Ajouter un lien</button>
+      <button class="main" id="scSave" type="button">Enregistrer l'écran</button>
+    </div>
+    <p class="msg" id="scM" role="status"></p>
   </section>
 
   <section aria-labelledby="hSize">
@@ -263,7 +309,8 @@ async function enter() {
   try { state = await api('state'); } catch (e) { return; }
   // Œuvres du dépôt GitHub encore en cours de copie : on relance jusqu'à ce qu'elles soient toutes là
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
-  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests();
+  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests(); loadJournal();
+  liens = ((state.ecran && state.ecran.liens) || []).map(l => ({ ...l })); $('scT').value = (state.ecran && state.ecran.titre) || ''; renderLinks();
   saved = { ...DECOR0, ...(state.decor || {}) }; deco = { ...saved }; renderDeco(); pushDeco();
 }
 
@@ -440,6 +487,56 @@ $('tPend').onclick = () => { tab = 'pending'; renderComs(); };
 $('tPub').onclick = () => { tab = 'published'; renderComs(); };
 
 // ---------- Visiteurs venus et livre d'or ----------
+// ---------- Écran : autres sites ----------
+let liens = [];
+function renderLinks() {
+  $('scL').replaceChildren(...liens.map((l, i) => {
+    const inp = (k, ph, type, max) => { const x = el('input', { type, value: l[k] || '', placeholder: ph, maxLength: max, ariaLabel: ph }); x.oninput = () => { l[k] = x.value; }; return x; };
+    const b = (t, lab, fn, dis) => { const x = el('button', { type: 'button', className: 'sm' + (t === '✕' ? ' danger' : ''), textContent: t, ariaLabel: lab, title: lab, disabled: !!dis }); x.onclick = fn; return x; };
+    return el('li', {}, inp('titre', 'Nom du site', 'text', 40), inp('url', 'Adresse (https://…)', 'url', 300),
+      (() => { const t = inp('texte', 'Phrase de présentation', 'text', 90); t.className = 't'; return t; })(),
+      el('div', { className: 'acts' },
+        b('↑', 'Monter', () => { [liens[i - 1], liens[i]] = [liens[i], liens[i - 1]]; renderLinks(); }, i === 0),
+        b('↓', 'Descendre', () => { [liens[i + 1], liens[i]] = [liens[i], liens[i + 1]]; renderLinks(); }, i === liens.length - 1),
+        b('✕', 'Retirer', () => { liens.splice(i, 1); renderLinks(); })));
+  }));
+  $('scAdd').disabled = liens.length >= 12;
+}
+$('scAdd').onclick = () => { liens.push({ titre: '', url: 'https://', texte: '' }); renderLinks(); $('scL').lastChild.querySelector('input').focus(); };
+$('scSave').onclick = async () => {
+  const m = $('scM'), bad = liens.find(l => l.titre.trim() && !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(l.url.trim()));
+  if (bad) { say(m, 'Adresse à vérifier pour « ' + bad.titre + ' » : elle doit commencer par https://', 'err'); return; }
+  try {
+    const d = await send('ecran', 'PUT', { titre: $('scT').value, liens: liens.filter(l => l.titre.trim()) });
+    state.ecran = d.ecran; liens = d.ecran.liens.map(l => ({ ...l })); $('scT').value = d.ecran.titre; renderLinks();
+    say(m, 'Écran enregistré : les visiteurs le voient dès leur prochaine visite.', 'ok');
+  } catch (e) { say(m, e.message, 'err'); }
+};
+
+// ---------- Journal des visites ----------
+let journal = null;
+const dfmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+const dur = s => s < 60 ? 'moins d\'1 min' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
+async function loadJournal() {
+  $('jrMsg').textContent = 'Chargement…';
+  try { journal = await api('journal?jours=' + $('jrDays').value); } catch (e) { $('jrMsg').textContent = e.message; return; }
+  renderJournal();
+}
+function renderJournal() {
+  if (!journal) return;
+  const st = journal.stats || {}, who = $('jrWho').value;
+  $('jrStats').replaceChildren(...[[st.total, 'visites'], [st.today, 'aujourd\'hui'], [st.connected, 'visites connectées'], [st.accounts, 'comptes différents'], [(st.total || 0) - (st.connected || 0), 'visites sans compte']]
+    .map(([v, t]) => el('div', {}, el('b', { textContent: String(v || 0) }), el('span', { textContent: t }))));
+  const rows = journal.visits.filter(v => who === 'all' || (who === 'in' ? v.connected : !v.connected));
+  $('jrBody').replaceChildren(...rows.map(v => el('tr', {},
+    el('td', { textContent: dfmt.format(new Date(v.startedAt)) }),
+    el('td', { className: 'n' }, el('span', { className: v.connected ? 'in' : 'anon', textContent: v.connected ? (v.name || 'Compte sans nom') : 'Visiteur sans compte' }), ...(v.here ? [el('span', { className: 'live', textContent: 'dans la salle' })] : [])),
+    el('td', { textContent: dur(v.seconds || 0) }),
+    el('td', { textContent: v.device || '—' }))));
+  $('jrMsg').textContent = rows.length ? (journal.visits.length >= 1000 ? 'Les 1 000 visites les plus récentes sont affichées.' : '') : 'Aucune visite sur cette période.';
+}
+$('jrDays').onchange = loadJournal; $('jrWho').onchange = renderJournal; $('jrRe').onclick = loadJournal;
+
 let guestsData = null;
 const ago = d => {
   const s = (Date.now() - new Date(d)) / 1000;

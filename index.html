@@ -172,10 +172,18 @@ SAMPLES.forEach((w,i)=>w.key='s'+i);
 if(/invite_token=/.test(location.hash))location.replace('/admin'+location.hash);
 // Œuvres : celles ajoutées depuis l'espace admin, puis celles de oeuvres.json (dépôt GitHub)
 let ratings={},places=0,imported=new Set(),decor={};
+// Écran du fond de salle : les autres sites de l'artiste (réglés dans son espace)
+let ecran={titre:'Mes autres univers',liens:[
+ {titre:'LZG Paris',url:'https://lzgparis.webflow.io',texte:'Mon portfolio graphique.'},
+ {titre:'Fort Énigma',url:'https://fort-enigma.netlify.app',texte:"Un jeu d'énigmes dans une forteresse."},
+ {titre:'Néoguet',url:'https://neoguet.netlify.app',texte:"L'appli néon qui déjoue les arnaques."},
+ {titre:'Instagram',url:'https://www.instagram.com/thomas_lzg/',texte:'Mes photos au jour le jour.'},
+ {titre:'Behance',url:'https://www.behance.net/lzgonline',texte:'Mes projets graphiques.'},
+ {titre:'Ko-fi',url:'https://ko-fi.com/thomaslzg75',texte:"Me soutenir d'un café."}]};
 // Aperçu dans l'espace artiste : pas de présence, pas d'interface
 const APERCU=new URLSearchParams(location.search).has('apercu');
 async function manifest(){const out=[];
- try{const r=await fetch('/api/museum',{cache:'no-store'});if(r.ok){const d=await r.json();places=d.places||0;ratings=d.ratings||{};decor=d.decor||{};imported=new Set(d.imported||[]);
+ try{const r=await fetch('/api/museum',{cache:'no-store'});if(r.ok){const d=await r.json();places=d.places||0;ratings=d.ratings||{};if(d.ecran&&Array.isArray(d.ecran.liens))ecran=d.ecran;decor=d.decor||{};imported=new Set(d.imported||[]);
   (d.artworks||[]).forEach(o=>out.push({key:o.key,t:o.t,wing:o.wing===DR?DR:PH,tech:o.tech||'',desc:o.desc||'',src:o.src,a:o.a||1}))}}catch(e){}
  try{const r=await fetch('oeuvres.json',{cache:'no-cache'});if(r.ok){const a=await r.json();if(Array.isArray(a))a.filter(o=>!imported.has(String(o.fichier||''))).forEach(o=>out.push({key:'j:'+String(o.fichier||o.titre||'').slice(0,190),t:String(o.titre||'Sans titre'),wing:o.aile===DR?DR:PH,tech:String(o.technique||''),desc:String(o.texte||''),src:String(o.fichier||''),a:Number(o.ratio)||(o.aile===DR?1/R2:3/2)}))}}catch(e){}
  return out.length?out:null}
@@ -337,6 +345,24 @@ function cartel(f){const [c,g]=cv(600,400);g.fillStyle='#f7f4ee';g.fillRect(0,0,
  g.fillStyle='#4a443b';g.font='26px Outfit, sans-serif';let y=124+n*50+10;if(f.w.tech){g.fillText(f.w.tech.slice(0,40),36,y);y+=36}g.fillText(f.dimTxt,36,y);y+=46;
  g.fillStyle='#6b6458';g.font='italic 500 28px "Cormorant Garamond", Georgia, serif';wrap(g,f.w.desc,36,y,530,30,Math.max(0,Math.floor((385-y)/30)));
  return c}
+let screen=null,screenTex=null,screenG=null,slide=0,slideT=0;
+function fitText(g,t,font,size,max){let s=size;do{g.font=font.replace('@',s+'px');s-=4}while(g.measureText(t).width>max&&s>20);return s}
+function drawSlide(){if(!screenG)return;const g=screenG,w=1024,h=576,l=ecran.liens[slide]||ecran.liens[0];
+ const bg=g.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#0b0914');bg.addColorStop(1,'#1d0f2c');g.fillStyle=bg;g.fillRect(0,0,w,h);
+ g.strokeStyle='rgba(34,228,255,.12)';g.lineWidth=1;for(let y=0;y<h;y+=4){g.beginPath();g.moveTo(0,y+.5);g.lineTo(w,y+.5);g.stroke()}
+ g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle='#22e4ff';g.shadowColor='#22e4ff';g.shadowBlur=12;g.font='600 34px Outfit, sans-serif';g.fillText(ecran.titre,56,76);
+ g.shadowColor='#ff2d95';g.shadowBlur=26;g.fillStyle='#ffe3f2';fitText(g,l.titre,'700 @ Outfit, sans-serif',112,912);g.fillText(l.titre,56,250);g.shadowBlur=0;
+ let host='';try{host=new URL(l.url).hostname.replace(/^www\./,'')}catch(e){}
+ g.fillStyle='#22e4ff';g.font='500 34px Outfit, sans-serif';g.fillText(host,58,312);
+ g.fillStyle='#d8d0f0';fitText(g,l.texte||'','400 @ Outfit, sans-serif',36,912);g.fillText(l.texte||'',58,380);
+ g.fillStyle='#a99fce';g.font='400 26px Outfit, sans-serif';g.fillText('Touchez l’écran pour ouvrir les liens',58,516);
+ const n=ecran.liens.length;for(let k=0;k<n;k++){g.fillStyle=k===slide?'#ff2d95':'rgba(255,255,255,.3)';g.beginPath();g.arc(w-56-(n-1-k)*26,506,k===slide?8:6,0,7);g.fill()}
+ screenTex.needsUpdate=true;dirty=true}
+function openSites(){const dlg=document.getElementById('sites');const L=ecran.liens;document.getElementById('stT').textContent=ecran.titre;
+ document.getElementById('stL').replaceChildren(...L.map(l=>{const li=document.createElement('li'),a=document.createElement('a');a.href=l.url;a.target='_blank';a.rel='noopener';
+  const b=document.createElement('b');b.textContent=l.titre;const sm=document.createElement('small');try{sm.textContent=new URL(l.url).hostname.replace(/^www\./,'')}catch(e){}
+  const sp=document.createElement('span');sp.textContent=l.texte||'';a.append(b,sm,sp);li.append(a);return li}));
+ if(!dlg.open)dlg.showModal()}
 function sign(text,color,font,w,h){const [c,g]=cv(w,h);const t=new THREE.CanvasTexture(c);
  const draw=()=>{g.clearRect(0,0,w,h);g.textAlign='center';g.textBaseline='middle';g.font=font;g.shadowColor=color;g.shadowBlur=26;g.fillStyle='#fff3fa';g.fillText(text,w/2,h/2);g.shadowBlur=10;g.fillText(text,w/2,h/2);t.needsUpdate=true;dirty=true};
  draw();return [t,draw]}
@@ -404,6 +430,12 @@ function build(list){
  const [tt,td]=sign('MUSÉE NÉON','#ff2d95','110px Monoton, sans-serif',1100,240);redraws.push(td);
  const tm=new THREE.Mesh(new THREE.PlaneGeometry(8.6,1.9),new THREE.MeshBasicMaterial({map:tt,transparent:true,depthWrite:false}));tm.position.set(0,3.5,-L+.04);S.add(tm);
  box(pinkM,0,2.5,-L+.03,6.4,.03,.02);box(cyanM,0,2.42,-L+.03,5.2,.03,.02);
+ // Écran : diaporama des autres sites de l'artiste
+ if(ecran.liens.length){const [sc,sg]=cv(1024,576);screenTex=new THREE.CanvasTexture(sc);screenTex.anisotropy=maxAniso;screenG=sg;
+  box(std({color:0x08070c,roughness:.4,metalness:.6}),0,1.38,-L+.05,3.4,1.98,.08);
+  box(cyanM,0,2.38,-L+.1,3.44,.03,.03);box(cyanM,0,.38,-L+.1,3.44,.03,.03);box(cyanM,-1.72,1.38,-L+.1,.03,2.03,.03);box(cyanM,1.72,1.38,-L+.1,.03,2.03,.03);
+  screen=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.8),new THREE.MeshBasicMaterial({map:screenTex}));screen.position.set(0,1.38,-L+.1);S.add(screen);
+  slide=0;drawSlide();clearInterval(slideT);if(ecran.liens.length>1)slideT=setInterval(()=>{if(document.hidden)return;slide=(slide+1)%ecran.liens.length;drawSlide()},6000)}
  const wingSign=(txt,col,x,ry)=>{const [t2,d2]=sign(txt,col,'64px Monoton, sans-serif',900,160);redraws.push(d2);const m=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.6),new THREE.MeshBasicMaterial({map:t2,transparent:true,depthWrite:false}));m.position.set(x,3.6,-1.1);m.rotation.y=ry;S.add(m)};
  wingSign('PHOTOGRAPHIE','#ff2d95',-W/2+.03,Math.PI/2);wingSign('DESSIN','#22e4ff',W/2-.03,-Math.PI/2);
  // Œuvres
@@ -435,7 +467,7 @@ function build(list){
   const f={w,base:w,a:w.a,baseA:w.a,orig,art,mat,lip,bars,pool,shadow,cart,left,x,z,num:left?++a:++b,view:new THREE.Vector3(),look:new THREE.Vector3(),dimTxt:''};
   frames.push(f);layout(f);
   if(w.src)loader.load(w.src,t=>{f.baseTex=t;fit(f,t)})});
- document.fonts&&document.fonts.ready.then(()=>{redraws.forEach(d=>d());frames.forEach(layout)});
+ document.fonts&&document.fonts.ready.then(()=>{redraws.forEach(d=>d());drawSlide();frames.forEach(layout)});
 }
 
 // ---------- Déplacement ----------
@@ -488,7 +520,8 @@ const ray=new THREE.Raycaster(),v2=new THREE.Vector2();
 const ring=new THREE.Mesh(new THREE.RingGeometry(.28,.38,40),new THREE.MeshBasicMaterial({color:CYAN,transparent:true,opacity:0,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.012;S.add(ring);
 const pre=new THREE.Mesh(new THREE.RingGeometry(.3,.34,40),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));pre.rotation.x=-Math.PI/2;pre.position.y=.011;S.add(pre);
 function cast(e){v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);
- const h=ray.intersectObjects(clickables)[0],g=ray.intersectObject(floor)[0],bh=ray.intersectObjects(benches)[0];
+ const h=ray.intersectObjects(clickables)[0],g=ray.intersectObject(floor)[0],bh=ray.intersectObjects(benches)[0],sh=screen&&ray.intersectObject(screen)[0];
+ if(sh&&(!h||sh.distance<h.distance)&&(!g||sh.distance<g.distance))return {screen:true};
  if(h&&(!g||h.distance<g.distance)&&(!bh||h.distance<bh.distance))return {art:h.object.userData.i};
  if(bh&&(!g||bh.distance<g.distance+.05))return {bench:obstacles[bh.object.userData.b],point:bh.point};if(g)return {floor:g.point};return null}
 canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId)});
@@ -500,7 +533,7 @@ canvas.addEventListener('pointermove',e=>{
 canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved)pick(e);drag=null});
 canvas.addEventListener('pointercancel',()=>{drag=null});
 canvas.addEventListener('pointerleave',()=>{hover=null;pre.material.opacity=0;canvas.classList.remove('hand');dirty=true});
-function pick(e){const h=cast(e);if(!h)return;stopAuto();if(h.art!==undefined){show(h.art);return}
+function pick(e){const h=cast(e);if(!h)return;stopAuto();if(h.screen){openSites();return}if(h.art!==undefined){show(h.art);return}
  if(h.bench){hide();sitAt(h.bench,h.point);return}
  hide();const p=collide({x:h.floor.x,z:h.floor.z});ring.position.x=p.x;ring.position.z=p.z;ring.material.opacity=1;go(p.x,p.z,null)}
 canvas.addEventListener('wheel',e=>{e.preventDefault();stopAuto();hide();const d=Math.max(-2,Math.min(2,-e.deltaY*.01));go(me.x+Math.sin(me.yaw)*d,me.z+Math.cos(me.yaw)*d,null);freeLook=true},{passive:false});
@@ -960,6 +993,32 @@ onAuthChange((ev, u) => { if (ev === 'logout') setUser(null); });
 #lo .done{text-align:center;padding:10px 0;display:flex;flex-direction:column;gap:10px;align-items:center}
 #lo .done p{margin:0;font:500 22px/1.35 "Cormorant Garamond",Georgia,serif}
 </style>
+<dialog id="sites" aria-labelledby="stT">
+  <div class="in">
+    <div class="top"><h2 id="stT"></h2><button class="x" type="button" id="stX" aria-label="Fermer">×</button></div>
+    <ul id="stL"></ul>
+  </div>
+</dialog>
+<style>
+#sites{width:min(520px,calc(100% - 24px));max-height:min(88vh,720px);padding:0;border:1px solid rgba(34,228,255,.55);border-radius:18px;background:#0e0c18;color:var(--ink);box-shadow:0 0 40px rgba(34,228,255,.18)}
+#sites::backdrop{background:rgba(4,3,8,.7)}
+#sites .in{padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+#sites .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#sites h2{margin:0;font:400 26px/1.15 "Monoton",sans-serif;color:#ffd6ec;text-shadow:0 0 8px var(--pink)}
+#sites .x{min-height:40px;width:40px;padding:0;justify-content:center;border-color:rgba(255,255,255,.25)}
+#stL{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#stL a{display:block;padding:12px 14px;border:1px solid rgba(255,45,149,.45);border-radius:12px;color:var(--ink);text-decoration:none;background:rgba(255,45,149,.06)}
+#stL a:hover,#stL a:focus-visible{border-color:var(--pink);box-shadow:0 0 14px rgba(255,45,149,.4)}
+#stL b{display:block;font-size:17px}#stL small{display:block;color:#22e4ff;font-size:13px}#stL span{display:block;color:#c9c0e8;font-size:14px;margin-top:2px}
+</style>
+<script>
+{
+const dlg=document.getElementById('sites');
+
+document.getElementById('stX').onclick=()=>dlg.close();
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+}
+</script>
 <dialog id="lo" aria-labelledby="loT">
   <div class="in">
     <div class="top"><div><h2 id="loT">Livre d'or</h2><p class="lead">Laissez un mot à l'artiste : une impression, un souvenir, une œuvre qui vous a plu. Seule l'artiste lit les messages.</p></div><button class="x" type="button" id="loX" aria-label="Fermer">✕</button></div>

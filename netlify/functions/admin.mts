@@ -1,10 +1,11 @@
 import type { Config } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
-import { artworks, comments, favorites, guestbook, guests, museum, profiles } from "../../db/schema.js";
+import { artworks, comments, favorites, guestbook, guests, museum, profiles, visitLog } from "../../db/schema.js";
 import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
 import { getDecor, getHabillages, setDecor, setHabillages } from "../../lib/decor.js";
+import { getEcran, setEcran } from "../../lib/ecran.js";
 
 const TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -103,18 +104,20 @@ export default async (req: Request) => {
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
     const depotLeft = await importDepot(url.origin).catch(() => 0);
-    const [art, places, pending, published, decor, habillages] = await Promise.all([
+    const [art, places, pending, published, decor, habillages, ecran] = await Promise.all([
       listArtworks(),
       getPlaces(),
       db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
       db.select().from(comments).where(eq(comments.approved, true)).orderBy(desc(comments.createdAt)).limit(200),
       getDecor(),
       getHabillages(),
+      getEcran(),
     ]);
     return json({
       email: auth.user.email,
       depotLeft,
       decor,
+      ecran,
       habillages: habillages.map((h) => ({ ...h, src: "/api/image/" + h.key })),
       places,
       artworks: art.map((r) => ({ ...r, src: "/api/image/" + encodeURIComponent(r.imageKey) })),
@@ -145,6 +148,12 @@ export default async (req: Request) => {
       await setHabillages((await getHabillages()).filter((h) => h.key !== idStr));
       return new Response(null, { status: 204 });
     }
+  }
+
+  // Écran : liens vers les autres sites de l'artiste
+  if (res === "ecran" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json({ ecran: await setEcran(b) });
   }
 
   // Décor de la salle
@@ -248,6 +257,37 @@ export default async (req: Request) => {
   }
 
   // Visiteurs venus (avec leur portrait) et livre d'or : réservés à l'artiste
+  // Journal des visites : toutes les visites des derniers jours, comptes connectés compris
+  if (res === "journal" && m === "GET") {
+    const jours = Math.max(1, Math.min(400, Number(url.searchParams.get("jours")) || 30));
+    const since = sql`now() - (${jours} * interval '1 day')`;
+    const [rows, [stats]] = await Promise.all([
+      db
+        .select({
+          name: visitLog.name,
+          connected: sql<boolean>`${visitLog.userId} is not null`,
+          device: visitLog.device,
+          startedAt: visitLog.startedAt,
+          seconds: sql<number>`extract(epoch from ${visitLog.lastSeen} - ${visitLog.startedAt})::int`,
+          here: sql<boolean>`${visitLog.lastSeen} > now() - interval '45 seconds'`,
+        })
+        .from(visitLog)
+        .where(gte(visitLog.startedAt, since))
+        .orderBy(desc(visitLog.startedAt))
+        .limit(1000),
+      db
+        .select({
+          total: sql<number>`count(*)::int`,
+          connected: sql<number>`count(${visitLog.userId})::int`,
+          accounts: sql<number>`count(distinct ${visitLog.userId})::int`,
+          today: sql<number>`count(*) filter (where ${visitLog.startedAt} >= date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris')::int`,
+        })
+        .from(visitLog)
+        .where(gte(visitLog.startedAt, since)),
+    ]);
+    return json({ jours, stats, visits: rows });
+  }
+
   if (res === "visitors" && m === "GET") {
     const [people, book, [{ unseen }]] = await Promise.all([
       db
