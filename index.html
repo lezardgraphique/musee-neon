@@ -93,6 +93,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 #avis .msg{margin:0;font-size:14px;min-height:1.4em}#avis .msg.ok{color:#3dff9a}#avis .msg.err{color:#ff8fb8}
 #avis .send{align-self:flex-start;background:var(--pink);color:#07060c;border-color:var(--pink);font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#legal{margin:0;font-size:12px;text-align:center}#legal a{color:#a99fce}
 #hint{font-size:13px;color:#a99fce;text-align:center;margin:0}
 #joy{position:fixed;left:14px;bottom:calc(150px + env(safe-area-inset-bottom));width:80px;height:80px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(12,10,22,.18);touch-action:none;opacity:.5;transition:opacity .2s}
 #joy.on{opacity:1;background:rgba(12,10,22,.4)}
@@ -122,6 +123,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     <button id="hall">Vue de la salle</button>
   </div>
   <p id="hint">Touchez le sol pour y marcher · touchez une œuvre pour l'approcher · touchez un banc pour vous asseoir · glissez pour regarder</p>
+  <p id="legal"><a href="mentions-legales.html">Mentions légales</a> · <a href="confidentialite.html">Confidentialité</a></p>
 </div>
 <dialog id="avis" aria-labelledby="avT">
   <div class="in">

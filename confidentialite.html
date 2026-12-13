@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Politique de confidentialité du Musée néon : données traitées, durée de conservation et droits des visiteurs.">
+<link rel="canonical" href="https://musee-neon.netlify.app/confidentialite.html">
+<title>Politique de confidentialité — Musée néon</title>
+<style>
+:root{--fond:#0c0a12;--carte:#16121f;--texte:#f1ecf8;--doux:#b3a8c9;--rose:#ff2d95;--cyan:#22e4ff;--filet:rgba(255,45,149,.35)}
+@media (prefers-color-scheme: light){:root{--fond:#f7f3fa;--carte:#fff;--texte:#1d1726;--doux:#5f5670;--rose:#c2186b;--cyan:#0a7f93;--filet:rgba(194,24,107,.3)}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fond);color:var(--texte);font:1.0625rem/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-block:max(2rem,env(safe-area-inset-top)) max(2.5rem,env(safe-area-inset-bottom));padding-inline:16px}
+main{max-width:44rem;margin:0 auto;background:var(--carte);border:1px solid var(--filet);border-radius:14px;padding:clamp(1.25rem,4vw,2.5rem)}
+.sur{margin:0 0 .4rem;font-weight:700;font-size:.85rem;color:var(--cyan)}
+h1{margin:0 0 1.5rem;font-size:clamp(1.6rem,5vw,2.2rem);line-height:1.2;color:var(--rose);text-wrap:balance}
+h2{margin:2rem 0 .5rem;padding-top:1.1rem;border-top:1px solid var(--filet);font-size:1.15rem;line-height:1.3;color:var(--rose)}
+p,ul{margin:.5rem 0}ul{padding-left:1.2rem}li{margin:.3rem 0}
+a{color:var(--cyan);text-underline-offset:.15em}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:.5rem 0}
+dt{color:var(--doux)}dd{margin:0;min-width:0;overflow-wrap:anywhere}
+@media (max-width:30rem){dl{grid-template-columns:1fr}dd{margin-bottom:.4rem}}
+.retour{display:inline-block;margin-top:2rem}
+.maj{margin-top:1.5rem;color:var(--doux);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+  <p class="sur">Musée néon</p>
+  <h1>Politique de confidentialité</h1>
+  <p>Cette page s’applique au Musée néon (musee-neon.netlify.app). On peut le visiter librement, sans compte, sans publicité et sans traceur.</p>
+
+  <h2>Ce que le musée ne fait pas</h2>
+  <ul>
+    <li>Aucune publicité, aucun cookie publicitaire, aucun outil de mesure d’audience tiers.</li>
+    <li>Aucune vente ni aucun partage de données à des fins commerciales.</li>
+    <li>Aucun accès à votre position, vos contacts ou votre micro. La caméra ou vos photos ne servent que si vous choisissez vous-même un selfie pour votre portrait.</li>
+  </ul>
+
+  <h2>Pendant la visite</h2>
+  <ul>
+    <li><strong>Présence dans la salle</strong> : votre navigateur crée un identifiant aléatoire, gardé seulement le temps de l’onglet. Il transmet votre position dans la salle et l’œuvre regardée, pour afficher les autres visiteurs et compter les visites du jour. Ces informations sont effacées au bout de trois jours.</li>
+    <li><strong>Polices et moteur 3D</strong> : la page charge ses polices chez Google Fonts et son moteur 3D (three.js) chez Cloudflare. Comme pour tout site, ces services reçoivent l’adresse IP de votre appareil.</li>
+  </ul>
+
+  <h2>Livre d’or</h2>
+  <p>Le nom et le message que vous y laissez, avec ou sans compte, ne sont lus que par l’éditeur.</p>
+
+  <h2>Avec un compte visiteur (facultatif)</h2>
+  <ul>
+    <li><strong>Compte</strong> : géré par Netlify Identity, avec votre adresse e-mail, un mot de passe et le nom affiché. L’éditeur voit le nom et l’adresse e-mail des comptes venus au musée, la date de leur première et de leur dernière visite, et leur nombre de visites.</li>
+    <li><strong>Avis</strong> : la note, le texte et le nom du compte. Ils ne sont publiés qu’après relecture.</li>
+    <li><strong>Favoris</strong> : la liste des œuvres que vous avez gardées.</li>
+    <li><strong>Portrait</strong> : le selfie que vous envoyez est transmis à Google Gemini, par l’intermédiaire de Netlify, pour créer un portrait illustré. Le selfie n’est pas conservé ; seul le portrait l’est, jusqu’à ce que vous le remplaciez.</li>
+  </ul>
+  <p>Ces échanges passent par une connexion chiffrée (HTTPS). Les données sont hébergées par Netlify.</p>
+
+  <h2>Vos droits et contact</h2>
+  <p>Vous pouvez demander à consulter, corriger ou supprimer vos données, ou la suppression de votre compte, par le livre d’or du musée (bouton « Livre d’or » dans la salle). Vous pouvez aussi saisir la <a href="https://www.cnil.fr/" rel="noopener">CNIL</a>.</p>
+  <p>Voir aussi les <a href="mentions-legales.html">mentions légales</a> (éditeur et hébergeur).</p>
+
+  <p class="maj">Dernière mise à jour : 13 décembre 2026.</p>
+  <a class="retour" href="/">← Retour au musée</a>
+</main>
+</body>
+</html>
