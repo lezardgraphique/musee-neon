@@ -2,7 +2,7 @@ import type { Config } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
-import { artworks, comments, favorites, museum } from "../../db/schema.js";
+import { artworks, comments, favorites, guestbook, guests, museum, profiles } from "../../db/schema.js";
 import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
 
 const TYPES: Record<string, string> = {
@@ -209,6 +209,44 @@ export default async (req: Request) => {
         await renumber(cur.wing);
         return new Response(null, { status: 204 });
       }
+    }
+  }
+
+  // Visiteurs venus (avec leur portrait) et livre d'or : réservés à l'artiste
+  if (res === "visitors" && m === "GET") {
+    const [people, book, [{ unseen }]] = await Promise.all([
+      db
+        .select({
+          userId: guests.userId,
+          name: guests.name,
+          email: guests.email,
+          visits: guests.visits,
+          firstVisit: guests.firstVisit,
+          lastVisit: guests.lastVisit,
+          avatar: profiles.avatarKey,
+          here: sql<boolean>`exists (select 1 from visitors v where v.user_id = ${guests.userId} and v.last_seen > now() - interval '12 seconds')`,
+        })
+        .from(guests)
+        .leftJoin(profiles, eq(profiles.userId, guests.userId))
+        .orderBy(desc(guests.lastVisit))
+        .limit(500),
+      db.select().from(guestbook).orderBy(desc(guestbook.createdAt)).limit(300),
+      db.select({ unseen: sql<number>`count(*)::int` }).from(guestbook).where(eq(guestbook.seen, false)),
+    ]);
+    return json({
+      guests: people.map(({ avatar, ...g }) => ({ ...g, avatar: avatar ? "/api/portrait/" + avatar : null })),
+      guestbook: book,
+      unseen,
+    });
+  }
+  if (res === "guestbook") {
+    if (idStr === "seen" && m === "POST") {
+      await db.update(guestbook).set({ seen: true }).where(eq(guestbook.seen, false));
+      return json({ ok: true });
+    }
+    if (Number.isInteger(id) && id > 0 && !action && m === "DELETE") {
+      await db.delete(guestbook).where(eq(guestbook.id, id));
+      return new Response(null, { status: 204 });
     }
   }
 

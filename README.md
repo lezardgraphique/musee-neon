@@ -40,6 +40,12 @@ Depuis l'espace artiste :
 - **Ajouter une œuvre** : image (redimensionnée à 2400 px max), titre, aile, technique, texte du cartel. Les images sont stockées dans Netlify Blobs, les fiches dans Netlify Database.
 - **Gérer les œuvres** : modifier les cartels, changer l'ordre, décrocher.
 - **Modérer les avis** : approuver, retirer ou supprimer.
+- **Visiteurs venus** : les comptes passés dans le musée, avec le portrait de leur avatar, leur nombre de visites, leur dernière venue et s'ils sont dans la salle en ce moment. Liste visible de l'artiste seule (table `guests`, remplie par `presence.mts` ; une nouvelle visite est comptée après 30 minutes d'absence ; l'artiste n'y figure pas).
+- **Livre d'or** : les mots laissés par les visiteurs, les nouveaux étant signalés ; on peut les supprimer.
+
+## Livre d'or
+
+Le bouton « ✎ Livre d'or » en haut de l'accueil permet à tout visiteur de laisser un mot à l'artiste : signé du nom de son compte s'il est connecté, sinon d'un prénom ou pseudo. Les messages ne sont jamais affichés dans le musée : seule l'artiste les lit dans son espace. Fonction : `netlify/functions/guestbook.mts` (table `guestbook`), avec piège à robots et limites contre l'envoi en rafale.
 
 ## Avis des visiteurs
 

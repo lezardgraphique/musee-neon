@@ -49,6 +49,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   </div>
   <div class="acts">
     <a id="depot" class="btn" href="/admin" hidden>＋ Accrocher un tableau</a>
+    <button id="loBtn" type="button" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Livre d'or</button>
     <button id="acct" type="button" aria-haspopup="dialog"><span aria-hidden="true">◉</span> <span id="acctL">Se connecter</span></button>
     <div id="crowd" role="status" aria-live="polite"><span class="live"></span><span><b id="nNow">1</b> <span id="nNowL">visiteur</span> dans la salle</span><span class="day" id="nDay"></span></div>
   </div>
@@ -829,6 +830,71 @@ onAuthChange((ev, u) => { if (ev === 'logout') setUser(null); });
   else if (cb && cb.type === 'email_change') { openDlg('me'); say($('cpNM'), 'Adresse e-mail mise à jour.', 'ok'); }
   else if (/[?&]compte=inscription/.test(location.search)) openDlg('signup');
 })();
+</script>
+<style>
+#lo{width:min(520px,calc(100% - 24px));max-height:min(90vh,720px);padding:0;border:1px solid rgba(255,45,149,.55);border-radius:18px;background:#0e0c18;color:var(--ink);box-shadow:0 0 40px rgba(255,45,149,.18)}
+#lo::backdrop{background:rgba(4,3,8,.7)}
+#lo .in{padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+#lo .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#lo h2{margin:0;font:600 28px/1.15 "Cormorant Garamond",Georgia,serif}
+#lo .lead{margin:2px 0 0;color:#a99fce;font-size:14px}
+#lo .x{min-height:40px;width:40px;padding:0;justify-content:center;border-color:rgba(255,255,255,.25)}
+#lo form{display:flex;flex-direction:column;gap:10px}
+#lo label{font-size:14px;color:#c9c0e8;display:flex;flex-direction:column;gap:4px}
+#lo input[type=text],#lo textarea{font:inherit;color:var(--ink);background:#15121f;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px 12px}
+#lo textarea{min-height:150px;resize:vertical;font:500 19px/1.45 "Cormorant Garamond",Georgia,serif;background:#15121f repeating-linear-gradient(transparent 0 27px,rgba(255,255,255,.05) 27px 28px)}
+#lo input:focus-visible,#lo textarea:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+#lo .hp{position:absolute;left:-9999px}
+#lo .who{margin:0;font-size:14px;color:#bff6ff}
+#lo .msg{margin:0;font-size:14px;min-height:1.4em}#lo .msg.ok{color:#3dff9a}#lo .msg.err{color:#ff8fb8}
+#lo .send{align-self:flex-start;background:var(--pink);color:#07060c;border-color:var(--pink);font-weight:600}
+#lo .done{text-align:center;padding:10px 0;display:flex;flex-direction:column;gap:10px;align-items:center}
+#lo .done p{margin:0;font:500 22px/1.35 "Cormorant Garamond",Georgia,serif}
+</style>
+<dialog id="lo" aria-labelledby="loT">
+  <div class="in">
+    <div class="top"><div><h2 id="loT">Livre d'or</h2><p class="lead">Laissez un mot à l'artiste : une impression, un souvenir, une œuvre qui vous a plu. Seule l'artiste lit les messages.</p></div><button class="x" type="button" id="loX" aria-label="Fermer">✕</button></div>
+    <form id="loF" novalidate>
+      <p class="who" id="loWho" hidden></p>
+      <label id="loN">Votre prénom ou pseudo<input type="text" name="name" maxlength="60" autocomplete="nickname"></label>
+      <label>Votre message<textarea name="body" maxlength="2000" required></textarea></label>
+      <label class="hp" aria-hidden="true">Site web<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+      <p class="msg" id="loM" role="status"></p>
+      <button class="send" type="submit" id="loB">Signer le livre d'or</button>
+    </form>
+    <div class="done" id="loDone" hidden><p>Merci, votre mot a bien été déposé dans le livre d'or.</p><button type="button" id="loAgain">Écrire un autre mot</button></div>
+  </div>
+</dialog>
+<script type="module">
+const $ = id => document.getElementById(id);
+const lo = $('lo'), f = $('loF');
+const sayLo = (t, c = '') => { $('loM').className = 'msg ' + c; $('loM').textContent = t; };
+function openLo() {
+  const who = window.compte && window.compte.user;
+  $('loWho').hidden = !who; $('loWho').textContent = who ? 'Signé : ' + who.label : '';
+  $('loN').hidden = !!who;
+  f.hidden = false; $('loDone').hidden = true; sayLo('');
+  if (!lo.open) lo.showModal();
+  (who ? f.body : (f.name.value ? f.body : f.name)).focus();
+}
+$('loBtn').onclick = openLo;
+$('loX').onclick = () => lo.close();
+$('loAgain').onclick = openLo;
+lo.addEventListener('click', e => { if (e.target === lo) lo.close(); });
+f.addEventListener('submit', async e => {
+  e.preventDefault();
+  const who = window.compte && window.compte.user, body = f.body.value.trim(), name = f.name.value.trim();
+  if (!who && !name) { sayLo('Indiquez votre prénom ou pseudo.', 'err'); f.name.focus(); return; }
+  if (body.length < 2) { sayLo('Écrivez quelques mots.', 'err'); f.body.focus(); return; }
+  $('loB').disabled = true; sayLo('Envoi…');
+  try {
+    const r = await fetch('/api/guestbook', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, body, website: f.website.value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Le message n\'a pas pu être envoyé. Réessayez.');
+    f.body.value = ''; f.hidden = true; $('loDone').hidden = false; sayLo('');
+  } catch (err) { sayLo(err.message === 'Failed to fetch' ? 'Pas de connexion. Réessayez.' : err.message, 'err'); }
+  finally { $('loB').disabled = false; }
+});
 </script>
 </body>
 </html>

@@ -2,7 +2,8 @@ import type { Config } from "@netlify/functions";
 import { and, eq, gt, gte, lt, ne, sql } from "drizzle-orm";
 import { getUser } from "@netlify/identity";
 import { db } from "../../db/index.js";
-import { profiles, visitors } from "../../db/schema.js";
+import { guests, profiles, visitors } from "../../db/schema.js";
+import { isAdmin } from "../../lib/http.js";
 
 const ID = /^[a-z0-9]{12,32}$/;
 const num = (v: unknown, min: number, max: number) => {
@@ -39,7 +40,28 @@ export default async (req: Request) => {
   // Compte connecté : vérifié seulement quand le navigateur le demande (arrivée, connexion,
   // déconnexion, nouveau portrait) pour ne pas interroger Identity toutes les 2 s.
   const who = !!body.who;
-  const userId = who ? ((await getUser().catch(() => null))?.id ?? null) : null;
+  const user = who ? await getUser().catch(() => null) : null;
+  const userId = user?.id ?? null;
+
+  // Registre des comptes venus (consulté par l'artiste seule) : une visite de plus
+  // si le compte n'était pas passé depuis 30 minutes. L'artiste elle-même n'y figure pas.
+  if (user && !isAdmin(user)) {
+    const name = String(user.name || String(user.email ?? "").split("@")[0]).slice(0, 60);
+    const email = String(user.email ?? "").slice(0, 200);
+    await db
+      .insert(guests)
+      .values({ userId: user.id, name, email })
+      .onConflictDoUpdate({
+        target: guests.userId,
+        set: {
+          name,
+          email,
+          visits: sql`${guests.visits} + case when ${guests.lastVisit} < now() - interval '30 minutes' then 1 else 0 end`,
+          lastVisit: sql`now()`,
+        },
+      })
+      .catch((e) => console.error("Registre des visiteurs", e));
+  }
 
   const [current] = await db
     .insert(visitors)
