@@ -150,6 +150,7 @@ input[type=range]{padding:0;accent-color:var(--pink)}
         <label>Disposition<select id="dPlafMode"><option value="repeter">Répéter</option><option value="miroir">Répéter en miroir</option><option value="etirer">Étirer sur toute la surface</option></select></label>
         <label>Taille : <span class="val" id="vPlafT"></span><input type="range" id="dPlafT" min="25" max="300" step="5"></label>
         <label>Décalage : <span class="val" id="vPlafD"></span><input type="range" id="dPlafD" min="0" max="100" step="1"></label>
+        <p class="lead full" id="hPlafE" hidden style="margin:0">« Étirer » pose une seule image sur toute la longueur de la salle : elle devient méconnaissable. Pour voir l'œuvre, choisissez « Répéter ».</p>
       </fieldset>
       <label>Voile sur l'habillage : <span class="val" id="vVoile"></span><input type="range" id="dVoile" min="0" max="90" step="5"></label>
       <label>Luminosité générale : <span class="val" id="vLum"></span><input type="range" id="dLum" min="30" max="160" step="5"></label>
@@ -290,6 +291,7 @@ function renderPlace() {
   PLACE.forEach(([id, k, v]) => { $(id).value = Math.round(deco[k] * 100); $(v).textContent = PCT(deco[k]); });
   ['dMurT', 'dMurX', 'dMurY'].forEach(id => $(id).disabled = deco.murMode === 'etirer');
   ['dPlafT', 'dPlafD'].forEach(id => $(id).disabled = deco.plafMode === 'etirer');
+  $('hPlafE').hidden = deco.plafMode !== 'etirer';
 }
 PLACE.forEach(([id, k, v]) => $(id).oninput = e => { deco[k] = e.target.value / 100; $(v).textContent = PCT(deco[k]); pushDeco(); });
 $('dMurMode').onchange = e => { deco.murMode = e.target.value; renderPlace(); pushDeco(); };

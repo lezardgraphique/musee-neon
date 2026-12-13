@@ -316,8 +316,10 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
   sm.needsUpdate=true}
  if(room.ceilKey!==ceilKey){room.ceilKey=ceilKey;const cm=room.ceilM;
   if(inCeil)loadImg(d.plafondImage).then(img=>{if(room.ceilKey!==ceilKey)return;room.skyA=img.width/img.height;
-   const t=veilTex(img,d.voile,plafCol);if(cm.map)cm.map.dispose();cm.map=t;cm.color.set(0xffffff);cm.needsUpdate=true;placeAll(room.d||d)}).catch(()=>{});
-  else{if(cm.map){cm.map.dispose();cm.map=null}cm.color.set(plafCol);cm.needsUpdate=true}}
+   // Le plafond est tourné vers le bas et reçoit peu de lumière : l'image s'éclaire elle-même, comme la verrière
+   const t=veilTex(img,d.voile*.6,'#0c0a12');if(cm.map)cm.map.dispose();cm.map=t;cm.color.set(0xffffff);
+   if('emissive' in cm){cm.emissive.set(0xffffff);cm.emissiveMap=t;cm.emissiveIntensity=.85}cm.needsUpdate=true;placeAll(room.d||d)}).catch(()=>{});
+  else{if(cm.map){cm.map.dispose();cm.map=null}cm.color.set(plafCol);if('emissive' in cm){cm.emissive.set(0x000000);cm.emissiveMap=null}cm.needsUpdate=true}}
  const L=d.lumiere,day=d.plafond==='verriere'?1:.62;
  room.hemi.intensity=.72*L*day;room.amb.intensity=.16*L;room.spots.forEach(l=>l.intensity=.55*L*day);
  room.poolM.opacity=.55*Math.min(1.5,L);room.beamMat.opacity=.045*L;
