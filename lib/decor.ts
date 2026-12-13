@@ -51,3 +51,13 @@ export async function setDecor(d: unknown): Promise<Decor> {
   await store().setJSON("decor", clean);
   return clean;
 }
+
+// Liste des images d'habillage importées par l'artiste (hors musée)
+export type Habillage = { key: string; name: string };
+export async function getHabillages(): Promise<Habillage[]> {
+  const v = await store().get("habillages", { type: "json" }).catch(() => null);
+  return Array.isArray(v) ? v.filter((h) => h && typeof h.key === "string" && typeof h.name === "string") : [];
+}
+export async function setHabillages(list: Habillage[]) {
+  await store().setJSON("habillages", list);
+}

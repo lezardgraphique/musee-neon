@@ -4,7 +4,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { artworks, comments, favorites, guestbook, guests, museum, profiles } from "../../db/schema.js";
 import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
-import { getDecor, setDecor } from "../../lib/decor.js";
+import { getDecor, getHabillages, setDecor, setHabillages } from "../../lib/decor.js";
 
 const TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -103,22 +103,48 @@ export default async (req: Request) => {
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
     const depotLeft = await importDepot(url.origin).catch(() => 0);
-    const [art, places, pending, published, decor] = await Promise.all([
+    const [art, places, pending, published, decor, habillages] = await Promise.all([
       listArtworks(),
       getPlaces(),
       db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
       db.select().from(comments).where(eq(comments.approved, true)).orderBy(desc(comments.createdAt)).limit(200),
       getDecor(),
+      getHabillages(),
     ]);
     return json({
       email: auth.user.email,
       depotLeft,
       decor,
+      habillages: habillages.map((h) => ({ ...h, src: "/api/image/" + h.key })),
       places,
       artworks: art.map((r) => ({ ...r, src: "/api/image/" + encodeURIComponent(r.imageKey) })),
       pending,
       published,
     });
+  }
+
+  // Images d'habillage importées pour le décor (hors musée) : rangées avec les images, sous le préfixe « habillage- »
+  if (res === "habillages") {
+    if (!idStr && m === "POST") {
+      const form = await req.formData().catch(() => null);
+      const file = form?.get("image");
+      if (!form || !(file instanceof File)) return json({ error: "Image manquante" }, 400);
+      const ext = TYPES[file.type];
+      if (!ext) return json({ error: "Format accepté : JPEG, PNG, WebP, GIF ou AVIF" }, 400);
+      if (file.size > 5.5 * 1024 * 1024) return json({ error: "Image trop lourde (5 Mo maximum)" }, 400);
+      const key = `habillage-${crypto.randomUUID()}.${ext}`;
+      await getStore("oeuvres").set(key, await file.arrayBuffer(), { metadata: { contentType: file.type } });
+      const list = await getHabillages();
+      const item = { key, name: clip(form.get("name"), 80) || "Image d'habillage" };
+      await setHabillages([item, ...list].slice(0, 60));
+      return json({ ...item, src: "/api/image/" + key }, 201);
+    }
+    if (idStr && m === "DELETE") {
+      if (!/^habillage-[a-z0-9-]+\.(jpg|png|webp|gif|avif)$/.test(idStr)) return json({ error: "Image inconnue" }, 404);
+      await getStore("oeuvres").delete(idStr).catch(() => {});
+      await setHabillages((await getHabillages()).filter((h) => h.key !== idStr));
+      return new Response(null, { status: 204 });
+    }
   }
 
   // Décor de la salle
