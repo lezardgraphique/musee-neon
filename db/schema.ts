@@ -79,3 +79,31 @@ export const profiles = pgTable("profiles", {
   genCount: integer("gen_count").notNull().default(0),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Comptes venus au musée (vu seulement par l'artiste dans son espace)
+export const guests = pgTable(
+  "guests",
+  {
+    userId: text("user_id").primaryKey(),
+    name: text().notNull().default(""),
+    email: text().notNull().default(""),
+    visits: integer().notNull().default(1),
+    firstVisit: timestamp("first_visit", { withTimezone: true }).notNull().defaultNow(),
+    lastVisit: timestamp("last_visit", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("guests_last_visit_idx").on(t.lastVisit)],
+);
+
+// Livre d'or : messages des visiteurs à l'artiste (lus seulement par elle)
+export const guestbook = pgTable(
+  "guestbook",
+  {
+    id: serial().primaryKey(),
+    userId: text("user_id"),
+    name: text().notNull().default(""),
+    body: text().notNull(),
+    seen: boolean().notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("guestbook_created_at_idx").on(t.createdAt)],
+);
