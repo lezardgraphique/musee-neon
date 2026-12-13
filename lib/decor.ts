@@ -1,0 +1,38 @@
+// Décor de la salle choisi par l'artiste (murs, sol, plafond, lumière, néons), gardé dans Netlify Blobs
+import { getStore } from "@netlify/blobs";
+
+const MOTIFS = ["uni", "lambris", "rayures", "briques", "losanges", "neon"];
+const SOLS = ["parquet", "beton", "marbre", "damier"];
+const PLAFONDS = ["verriere", "sombre", "etoiles"];
+const NEONS = ["rose-cyan", "violet-vert", "orange-bleu", "rouge-or", "blanc"];
+export const DECOR0 = { mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1 };
+export type Decor = typeof DECOR0;
+
+const bound = (v: unknown, a: number, b: number, d: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(Math.max(a, Math.min(b, n)) * 100) / 100 : d;
+};
+
+export function cleanDecor(d: any): Decor {
+  d = d && typeof d === "object" ? d : {};
+  return {
+    mur: /^#[0-9a-f]{6}$/i.test(String(d.mur ?? "")) ? String(d.mur).toLowerCase() : DECOR0.mur,
+    motif: MOTIFS.includes(d.motif) ? d.motif : DECOR0.motif,
+    sol: SOLS.includes(d.sol) ? d.sol : DECOR0.sol,
+    plafond: PLAFONDS.includes(d.plafond) ? d.plafond : DECOR0.plafond,
+    lumiere: bound(d.lumiere, 0.3, 1.6, DECOR0.lumiere),
+    neon: NEONS.includes(d.neon) ? d.neon : DECOR0.neon,
+    neonForce: bound(d.neonForce, 0, 1.5, DECOR0.neonForce),
+  };
+}
+
+const store = () => getStore("reglages");
+export async function getDecor(): Promise<Decor> {
+  const d = await store().get("decor", { type: "json" }).catch(() => null);
+  return cleanDecor(d);
+}
+export async function setDecor(d: unknown): Promise<Decor> {
+  const clean = cleanDecor(d);
+  await store().setJSON("decor", clean);
+  return clean;
+}

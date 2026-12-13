@@ -73,6 +73,14 @@ textarea{min-height:80px;resize:vertical}
 .gb p{margin:6px 0 10px;white-space:pre-wrap;font-family:"Cormorant Garamond",Georgia,serif;font-size:19px;line-height:1.4}
 .badge.nw{color:var(--pink);border-color:var(--pink)}
 .badge.ac{color:var(--cyan);border-color:var(--cyan)}
+#apercu{width:100%;aspect-ratio:16/9;max-height:420px;border:1px solid var(--line);border-radius:12px;background:#000;display:block}
+.deco{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:14px}
+.sw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sw button{width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
+.sw button[aria-pressed=true]{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan)}
+.sw input[type=color]{width:44px;height:36px;padding:2px;border-radius:10px}
+input[type=range]{padding:0;accent-color:var(--pink)}
+.val{color:var(--ink);font-weight:600}
 @media(max-width:560px){.art{grid-template-columns:1fr}.art img{width:100%;height:180px}}
 </style>
 </head>
@@ -110,6 +118,34 @@ textarea{min-height:80px;resize:vertical}
     <p class="lead">Les mots que les visiteurs vous ont laissés depuis le musée. Ils ne sont visibles que par vous.</p>
     <div class="list" id="gb"></div>
   </section>
+  <section aria-labelledby="hDeco">
+    <h2 id="hDeco">Décor de la salle</h2>
+    <p class="lead">Changez les murs, le sol, le plafond, la lumière et les néons. L'aperçu se met à jour tout de suite ; les visiteurs voient le nouveau décor une fois enregistré.</p>
+    <iframe id="apercu" title="Aperçu de la salle" src="/?apercu=1" loading="lazy"></iframe>
+    <div class="deco">
+      <div class="full"><label id="lMur">Couleur des murs</label>
+        <div class="sw" id="murs" role="group" aria-labelledby="lMur"></div></div>
+      <label>Décor mural<select id="dMotif">
+        <option value="uni">Uni</option><option value="lambris">Lambris</option><option value="rayures">Rayures</option>
+        <option value="briques">Briques</option><option value="losanges">Losanges art déco</option><option value="neon">Filets néon</option></select></label>
+      <label>Sol<select id="dSol">
+        <option value="parquet">Parquet ciré</option><option value="beton">Béton ciré</option><option value="marbre">Marbre noir</option><option value="damier">Damier noir et blanc</option></select></label>
+      <label>Plafond<select id="dPlafond">
+        <option value="verriere">Verrière (lumière du jour)</option><option value="sombre">Sombre</option><option value="etoiles">Ciel étoilé</option></select></label>
+      <label>Couleur des néons<select id="dNeon">
+        <option value="rose-cyan">Rose et cyan</option><option value="violet-vert">Violet et vert</option><option value="orange-bleu">Orange et bleu</option>
+        <option value="rouge-or">Rouge et or</option><option value="blanc">Blanc</option></select></label>
+      <label>Luminosité générale : <span class="val" id="vLum"></span><input type="range" id="dLum" min="30" max="160" step="5"></label>
+      <label>Intensité des néons : <span class="val" id="vNeon"></span><input type="range" id="dNeonF" min="0" max="150" step="5"></label>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="main" id="saveDeco">Enregistrer le décor</button>
+      <button class="ghost" id="undoDeco">Annuler les changements</button>
+      <button class="ghost" id="resetDeco">Décor d'origine</button>
+    </div>
+    <p class="msg" id="decoM" role="status"></p>
+  </section>
+
   <section aria-labelledby="hSize">
     <h2 id="hSize">Agrandir le musée</h2>
     <p class="lead">Nombre d'emplacements par aile. La salle s'allonge pour les accueillir ; elle s'agrandit aussi d'elle-même quand une aile a plus d'œuvres que d'emplacements.</p>
@@ -202,7 +238,32 @@ async function enter() {
   // Œuvres du dépôt GitHub encore en cours de copie : on relance jusqu'à ce qu'elles soient toutes là
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests();
+  saved = { ...DECOR0, ...(state.decor || {}) }; deco = { ...saved }; renderDeco(); pushDeco();
 }
+
+// ---------- Décor de la salle ----------
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1 };
+const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
+let deco = { ...DECOR0 }, saved = { ...DECOR0 };
+function pushDeco() { try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
+function renderDeco() {
+  const sw = $('murs');
+  sw.replaceChildren(...MURS.map(([c, n]) => { const b = el('button', { type: 'button', title: n, ariaLabel: n }); b.style.background = c; b.setAttribute('aria-pressed', String(deco.mur === c)); b.onclick = () => { deco.mur = c; renderDeco(); pushDeco(); }; return b; }),
+    (() => { const i = el('input', { type: 'color', value: deco.mur, title: 'Autre couleur', ariaLabel: 'Autre couleur' }); i.oninput = () => { deco.mur = i.value; pushDeco(); sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); }; return i; })());
+  $('dMotif').value = deco.motif; $('dSol').value = deco.sol; $('dPlafond').value = deco.plafond; $('dNeon').value = deco.neon;
+  $('dLum').value = Math.round(deco.lumiere * 100); $('vLum').textContent = Math.round(deco.lumiere * 100) + ' %';
+  $('dNeonF').value = Math.round(deco.neonForce * 100); $('vNeon').textContent = deco.neonForce ? Math.round(deco.neonForce * 100) + ' %' : 'éteints';
+}
+[['dMotif', 'motif'], ['dSol', 'sol'], ['dPlafond', 'plafond'], ['dNeon', 'neon']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.value; pushDeco(); });
+$('dLum').oninput = e => { deco.lumiere = e.target.value / 100; $('vLum').textContent = e.target.value + ' %'; pushDeco(); };
+$('dNeonF').oninput = e => { deco.neonForce = e.target.value / 100; $('vNeon').textContent = +e.target.value ? e.target.value + ' %' : 'éteints'; pushDeco(); };
+addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'apercu-pret') pushDeco(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pushDeco(); });
+$('saveDeco').onclick = async () => {
+  const m = $('decoM'); try { const d = await send('decor', 'PUT', deco); saved = { ...d.decor }; deco = { ...d.decor }; renderDeco(); say(m, 'Décor enregistré : les visiteurs le voient dès leur prochaine visite.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+};
+$('undoDeco').onclick = () => { deco = { ...saved }; renderDeco(); pushDeco(); say($('decoM'), 'Retour au décor enregistré.'); };
+$('resetDeco').onclick = () => { deco = { ...DECOR0 }; renderDeco(); pushDeco(); say($('decoM'), 'Décor d\'origine affiché : enregistrez pour le garder.'); };
 
 // ---------- Taille du musée ----------
 function renderSize() {

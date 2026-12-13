@@ -4,6 +4,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { artworks, comments, favorites, guestbook, guests, museum, profiles } from "../../db/schema.js";
 import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
+import { getDecor, setDecor } from "../../lib/decor.js";
 
 const TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -102,20 +103,28 @@ export default async (req: Request) => {
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
     const depotLeft = await importDepot(url.origin).catch(() => 0);
-    const [art, places, pending, published] = await Promise.all([
+    const [art, places, pending, published, decor] = await Promise.all([
       listArtworks(),
       getPlaces(),
       db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
       db.select().from(comments).where(eq(comments.approved, true)).orderBy(desc(comments.createdAt)).limit(200),
+      getDecor(),
     ]);
     return json({
       email: auth.user.email,
       depotLeft,
+      decor,
       places,
       artworks: art.map((r) => ({ ...r, src: "/api/image/" + encodeURIComponent(r.imageKey) })),
       pending,
       published,
     });
+  }
+
+  // Décor de la salle
+  if (res === "decor" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json({ decor: await setDecor(b) });
   }
 
   // Taille du musée : nombre d'emplacements par aile
