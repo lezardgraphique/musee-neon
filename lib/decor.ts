@@ -5,7 +5,9 @@ const MOTIFS = ["uni", "lambris", "rayures", "briques", "losanges", "neon"];
 const SOLS = ["parquet", "beton", "marbre", "damier"];
 const PLAFONDS = ["verriere", "sombre", "etoiles"];
 const NEONS = ["rose-cyan", "violet-vert", "orange-bleu", "rouge-or", "blanc"];
-export const DECOR0 = { mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1 };
+export const DECOR0 = { mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1, murImage: "", plafondImage: "", voile: 0.55 };
+// Habillage : une œuvre du musée (image servie par le site), jamais une adresse extérieure
+const IMG_OK = (v: unknown) => typeof v === "string" && /^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
 export type Decor = typeof DECOR0;
 
 const bound = (v: unknown, a: number, b: number, d: number) => {
@@ -23,6 +25,9 @@ export function cleanDecor(d: any): Decor {
     lumiere: bound(d.lumiere, 0.3, 1.6, DECOR0.lumiere),
     neon: NEONS.includes(d.neon) ? d.neon : DECOR0.neon,
     neonForce: bound(d.neonForce, 0, 1.5, DECOR0.neonForce),
+    murImage: IMG_OK(d.murImage) ? d.murImage : "",
+    plafondImage: IMG_OK(d.plafondImage) ? d.plafondImage : "",
+    voile: bound(d.voile, 0, 0.9, DECOR0.voile),
   };
 }
 

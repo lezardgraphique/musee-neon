@@ -120,7 +120,7 @@ input[type=range]{padding:0;accent-color:var(--pink)}
   </section>
   <section aria-labelledby="hDeco">
     <h2 id="hDeco">Décor de la salle</h2>
-    <p class="lead">Changez les murs, le sol, le plafond, la lumière et les néons. L'aperçu se met à jour tout de suite ; les visiteurs voient le nouveau décor une fois enregistré.</p>
+    <p class="lead">Changez les murs, le sol, le plafond, la lumière et les néons, ou habillez les murs et le plafond avec une de vos œuvres. L'aperçu se met à jour tout de suite ; les visiteurs voient le nouveau décor une fois enregistré.</p>
     <iframe id="apercu" title="Aperçu de la salle" src="/?apercu=1" loading="lazy"></iframe>
     <div class="deco">
       <div class="full"><label id="lMur">Couleur des murs</label>
@@ -135,6 +135,9 @@ input[type=range]{padding:0;accent-color:var(--pink)}
       <label>Couleur des néons<select id="dNeon">
         <option value="rose-cyan">Rose et cyan</option><option value="violet-vert">Violet et vert</option><option value="orange-bleu">Orange et bleu</option>
         <option value="rouge-or">Rouge et or</option><option value="blanc">Blanc</option></select></label>
+      <label>Habiller les murs avec une œuvre<select id="dMurImg"></select></label>
+      <label>Habiller le plafond avec une œuvre<select id="dPlafImg"></select></label>
+      <label>Voile sur l'habillage : <span class="val" id="vVoile"></span><input type="range" id="dVoile" min="0" max="90" step="5"></label>
       <label>Luminosité générale : <span class="val" id="vLum"></span><input type="range" id="dLum" min="30" max="160" step="5"></label>
       <label>Intensité des néons : <span class="val" id="vNeon"></span><input type="range" id="dNeonF" min="0" max="150" step="5"></label>
     </div>
@@ -242,7 +245,7 @@ async function enter() {
 }
 
 // ---------- Décor de la salle ----------
-const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1 };
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55 };
 const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
 let deco = { ...DECOR0 }, saved = { ...DECOR0 };
 function pushDeco() { try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
@@ -250,11 +253,21 @@ function renderDeco() {
   const sw = $('murs');
   sw.replaceChildren(...MURS.map(([c, n]) => { const b = el('button', { type: 'button', title: n, ariaLabel: n }); b.style.background = c; b.setAttribute('aria-pressed', String(deco.mur === c)); b.onclick = () => { deco.mur = c; renderDeco(); pushDeco(); }; return b; }),
     (() => { const i = el('input', { type: 'color', value: deco.mur, title: 'Autre couleur', ariaLabel: 'Autre couleur' }); i.oninput = () => { deco.mur = i.value; pushDeco(); sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); }; return i; })());
+  // Œuvres proposées pour l'habillage : celles de l'espace artiste
+  const opts = (cur) => [el('option', { value: '', textContent: 'Aucune' }), ...state.artworks.map(w => el('option', { value: w.src, textContent: w.title + ' (' + (w.wing === 'Photographie' ? 'photo' : 'dessin') + ')' }))]
+    .concat(cur && !state.artworks.some(w => w.src === cur) ? [el('option', { value: cur, textContent: 'Œuvre retirée' })] : []);
+  $('dMurImg').replaceChildren(...opts(deco.murImage)); $('dMurImg').value = deco.murImage || '';
+  $('dPlafImg').replaceChildren(...opts(deco.plafondImage)); $('dPlafImg').value = deco.plafondImage || '';
+  $('dVoile').value = Math.round(deco.voile * 100); $('vVoile').textContent = Math.round(deco.voile * 100) + ' %';
+  $('dMotif').disabled = !!deco.murImage;
   $('dMotif').value = deco.motif; $('dSol').value = deco.sol; $('dPlafond').value = deco.plafond; $('dNeon').value = deco.neon;
   $('dLum').value = Math.round(deco.lumiere * 100); $('vLum').textContent = Math.round(deco.lumiere * 100) + ' %';
   $('dNeonF').value = Math.round(deco.neonForce * 100); $('vNeon').textContent = deco.neonForce ? Math.round(deco.neonForce * 100) + ' %' : 'éteints';
 }
 [['dMotif', 'motif'], ['dSol', 'sol'], ['dPlafond', 'plafond'], ['dNeon', 'neon']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.value; pushDeco(); });
+$('dMurImg').onchange = e => { deco.murImage = e.target.value; $('dMotif').disabled = !!deco.murImage; pushDeco(); };
+$('dPlafImg').onchange = e => { deco.plafondImage = e.target.value; pushDeco(); };
+$('dVoile').oninput = e => { deco.voile = e.target.value / 100; $('vVoile').textContent = e.target.value + ' %'; pushDeco(); };
 $('dLum').oninput = e => { deco.lumiere = e.target.value / 100; $('vLum').textContent = e.target.value + ' %'; pushDeco(); };
 $('dNeonF').oninput = e => { deco.neonForce = e.target.value / 100; $('vNeon').textContent = +e.target.value ? e.target.value + ' %' : 'éteints'; pushDeco(); };
 addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'apercu-pret') pushDeco(); });

@@ -227,7 +227,8 @@ function parquet(){const [c,g]=cv(1024,1024),r=rnd(11);
  return c}
 // ---------- Décor personnalisable (réglé par l'artiste dans son espace) ----------
 const NEONS={'rose-cyan':['#ff2d95','#22e4ff'],'violet-vert':['#b44dff','#3dff9a'],'orange-bleu':['#ff8a1f','#2d7bff'],'rouge-or':['#ff3b3b','#ffc94d'],'blanc':['#f4f0ff','#f4f0ff']};
-const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1};
+const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55};
+const IMG_OK=v=>typeof v==='string'&&/^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
 function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(/^#[0-9a-f]{6}$/i.test(d.mur||''))o.mur=d.mur;
  if(['uni','lambris','rayures','briques','losanges','neon'].includes(d.motif))o.motif=d.motif;
@@ -235,7 +236,7 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(['verriere','sombre','etoiles'].includes(d.plafond))o.plafond=d.plafond;
  const n=(v,a,b)=>Math.max(a,Math.min(b,Number(v)));
  if(isFinite(d.lumiere))o.lumiere=n(d.lumiere,.3,1.6);if(isFinite(d.neonForce))o.neonForce=n(d.neonForce,0,1.5);
- if(NEONS[d.neon])o.neon=d.neon;return o}
+ if(NEONS[d.neon])o.neon=d.neon;if(IMG_OK(d.murImage))o.murImage=d.murImage;if(IMG_OK(d.plafondImage))o.plafondImage=d.plafondImage;if(isFinite(d.voile))o.voile=n(d.voile,0,.9);return o}
 const mix=(hex,t)=>{const c=new THREE.Color(hex);return t>=0?c.lerp(new THREE.Color(0xffffff),t):c.lerp(new THREE.Color(0x000000),-t)};
 const css=c=>'#'+c.getHexString();
 // Un pan de mur : 2,4 m de large sur toute la hauteur
@@ -266,15 +267,31 @@ function solTex(sol){if(sol==='parquet')return parquet();const [c,g]=cv(1024,102
 function starTex(){const [c,g]=cv(1024,1024),r=rnd(3);g.fillStyle='#0b0a1c';g.fillRect(0,0,1024,1024);
  for(let k=0;k<700;k++){const a=.3+r()*.7,s=r()<.06?2.4:1.1;g.fillStyle=`rgba(255,255,255,${a})`;g.beginPath();g.arc(r()*1024,r()*1024,s,0,7);g.fill()}return c}
 let room=null;
+const imgCache=new Map();
+function loadImg(src){if(!imgCache.has(src))imgCache.set(src,new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src}));return imgCache.get(src)}
+// Une œuvre en habillage : l'image, adoucie par un voile de la couleur du fond pour laisser les tableaux ressortir
+function veilTex(img,veil,col){const k=Math.min(1,1024/Math.max(img.width,img.height)),[c,g]=cv(Math.max(2,Math.round(img.width*k)),Math.max(2,Math.round(img.height*k)));
+ g.drawImage(img,0,0,c.width,c.height);g.globalAlpha=veil;g.fillStyle=col;g.fillRect(0,0,c.width,c.height);g.globalAlpha=1;
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=maxAniso;return t}
+
 function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||{};const neon=NEONS[d.neon];
- if(o.mur!==d.mur||o.motif!==d.motif||(d.motif==='neon'&&o.neon!==d.neon)){
+ const wallKey=d.murImage?'i'+d.murImage+d.voile+d.mur:'m'+d.mur+d.motif+(d.motif==='neon'?d.neon:'');
+ if(d.murImage&&room.wallKey!==wallKey){room.wallKey=wallKey;
+  loadImg(d.murImage).then(img=>{if(room.wallKey!==wallKey)return;const a=img.width/img.height,tw=H*a;
+   for(const [m,len] of [[room.wallM,room.LEN],[room.endM,W]]){const t=veilTex(img,d.voile,d.mur);t.repeat.set(len/tw,1);if(m.map)m.map.dispose();m.map=t;m.color.set(0xffffff);m.needsUpdate=true}dirty=true}).catch(()=>{})}
+ else if(!d.murImage&&room.wallKey!==wallKey){room.wallKey=wallKey;
   for(const [m,rep] of [[room.wallM,room.LEN/2.4],[room.endM,W/2.4]]){
    if(d.motif==='uni'){if(m.map){m.map.dispose();m.map=null}m.color.set(d.mur)}
    else{const t=new THREE.CanvasTexture(wallTex(d.motif,d.mur,neon));t.wrapS=THREE.RepeatWrapping;t.repeat.set(rep,1);t.anisotropy=maxAniso;if(m.map)m.map.dispose();m.map=t;m.color.set(0xffffff)}
    m.needsUpdate=true}}
  if(o.sol!==d.sol){const t=new THREE.CanvasTexture(solTex(d.sol));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(W/3.2,room.LEN/3.2);t.anisotropy=maxAniso;
   const fm=floor.material;if(fm.map)fm.map.dispose();fm.map=t;if('roughness' in fm){fm.roughness=d.sol==='marbre'?.2:d.sol==='beton'?.7:d.sol==='damier'?.3:.42}fm.needsUpdate=true}
- if(o.plafond!==d.plafond){const sm=room.skyM;if(sm.map){sm.map.dispose();sm.map=null}
+ const skyKey=d.plafondImage?'i'+d.plafondImage+d.voile:'p'+d.plafond;
+ if(d.plafondImage&&room.skyKey!==skyKey){room.skyKey=skyKey;
+  loadImg(d.plafondImage).then(img=>{if(room.skyKey!==skyKey)return;const a=img.width/img.height,th=3.4/a,sm=room.skyM;
+   const t=veilTex(img,d.voile*.6,'#0c0a12');t.repeat.set(1,(room.LEN-2)/th);if(sm.map)sm.map.dispose();sm.map=t;sm.color.set(0xffffff);sm.needsUpdate=true;dirty=true}).catch(()=>{})}
+ if(o.plafond!==d.plafond)room.ceilM.color.set(d.plafond==='verriere'?0xebe6de:0x2c2733);
+ if(!d.plafondImage&&room.skyKey!==skyKey){room.skyKey=skyKey;const sm=room.skyM;if(sm.map){sm.map.dispose();sm.map=null}
   if(d.plafond==='etoiles'){const t=new THREE.CanvasTexture(starTex());t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,room.LEN/8);sm.map=t;sm.color.set(0xffffff)}else sm.color.set(d.plafond==='sombre'?0x24202c:0xfff8ec);
   sm.needsUpdate=true;room.ceilM.color.set(d.plafond==='verriere'?0xebe6de:0x2c2733)}
  const L=d.lumiere,day=d.plafond==='verriere'?1:.62;
