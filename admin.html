@@ -115,6 +115,7 @@ input[type=range]{padding:0;accent-color:var(--pink)}
 .tabbar button[aria-current=page] .cnt{background:#07060c;color:#ff2d95}
 .pane{display:flex;flex-direction:column;gap:18px}.pane[hidden]{display:none}
 .pl{margin:4px 0 0}
+.chk{display:flex!important;flex-direction:row!important;gap:10px;align-items:flex-start}.chk input{width:auto;margin-top:3px}
 </style>
 </head>
 <body>
@@ -232,6 +233,13 @@ input[type=range]{padding:0;accent-color:var(--pink)}
       <label>Voile sur l'habillage : <span class="val" id="vVoile"></span><input type="range" id="dVoile" min="0" max="90" step="5"></label>
       <label>Luminosité générale : <span class="val" id="vLum"></span><input type="range" id="dLum" min="30" max="160" step="5"></label>
       <label>Intensité des néons : <span class="val" id="vNeon"></span><input type="range" id="dNeonF" min="0" max="150" step="5"></label>
+      <fieldset class="place" style="display:grid">
+        <legend>Esprit musée</legend>
+        <label class="chk full"><input type="checkbox" id="dReel"> <span><b>Rendu musée réaliste</b> : lumière plus naturelle, comme photographiée, sans cônes de lumière visibles, avec des ombres plus marquées sous les cadres et un léger vignettage. Vos œuvres, néons et portes gardent leurs vraies couleurs.</span></label>
+        <label>Cadres des œuvres<select id="dCadre">
+          <option value="auto">Noir pour les photos, bois pour les dessins</option><option value="noir">Noir mat pour toutes</option><option value="bois">Bois foncé</option><option value="chene">Chêne clair</option><option value="dore">Doré classique</option><option value="blanc">Blanc galerie</option><option value="aucun">Sans cadre (passe-partout seul)</option></select></label>
+        <p class="lead full" style="margin:0">Pour une salle très réaliste : rendu réaliste, néons à 20 % ou moins, sol parquet ou marbre, plafond verrière. Ces réglages ne touchent que l'espace choisi.</p>
+      </fieldset>
     </div>
     <div class="row" style="margin-top:14px">
       <button class="main" id="saveDeco">Enregistrer le décor</button>
@@ -356,7 +364,7 @@ async function enter() {
 }
 
 // ---------- Décor de la salle ----------
-const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '' };
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto' };
 const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
 let deco = { ...DECOR0 }, saved = { ...DECOR0 };
 function pushDeco() { try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
@@ -382,11 +390,12 @@ function renderDeco() {
   $('dVoile').value = Math.round(deco.voile * 100); $('vVoile').textContent = Math.round(deco.voile * 100) + ' %';
   $('dMotif').disabled = !!deco.murImage;
   renderPlace();
+  $('dReel').checked = !!deco.realiste; $('dCadre').value = deco.cadre || 'auto';
   $('dMotif').value = deco.motif; $('dSol').value = deco.sol; $('dPlafond').value = deco.plafond; $('dNeon').value = deco.neon;
   $('dLum').value = Math.round(deco.lumiere * 100); $('vLum').textContent = Math.round(deco.lumiere * 100) + ' %';
   $('dNeonF').value = Math.round(deco.neonForce * 100); $('vNeon').textContent = deco.neonForce ? Math.round(deco.neonForce * 100) + ' %' : 'éteints';
 }
-[['dMotif', 'motif'], ['dSol', 'sol'], ['dPlafond', 'plafond'], ['dNeon', 'neon']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.value; pushDeco(); });
+[['dMotif', 'motif'], ['dSol', 'sol'], ['dPlafond', 'plafond'], ['dNeon', 'neon'], ['dCadre', 'cadre']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.value; pushDeco(); });
 // Images d'habillage : import et suppression
 $('habFile').onchange = async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
@@ -421,6 +430,7 @@ $('dPlafZone').onchange = e => { deco.plafZone = e.target.value; pushDeco(); };
 $('dPlafImg').onchange = e => { deco.plafondImage = e.target.value; renderPlace(); pushDeco(); };
 $('dVoile').oninput = e => { deco.voile = e.target.value / 100; $('vVoile').textContent = e.target.value + ' %'; pushDeco(); };
 $('dLum').oninput = e => { deco.lumiere = e.target.value / 100; $('vLum').textContent = e.target.value + ' %'; pushDeco(); };
+$('dReel').onchange = e => { deco.realiste = e.target.checked; pushDeco(); };
 $('dNeonF').oninput = e => { deco.neonForce = e.target.value / 100; $('vNeon').textContent = +e.target.value ? e.target.value + ' %' : 'éteints'; pushDeco(); };
 addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'apercu-pret') pushDeco(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pushDeco(); });

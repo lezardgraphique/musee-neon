@@ -24,6 +24,15 @@ button:focus-visible,label.btn:focus-within{outline:2px solid var(--cyan);outlin
 <body>
 <style>
 #scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+/* Fondu entre deux espaces, avec le nom de l'espace qui s'ouvre */
+#fade{position:fixed;inset:0;background:#07060c;opacity:0;pointer-events:none;transition:opacity .32s ease;display:grid;place-items:center;z-index:4}
+#fade.on{opacity:1;pointer-events:auto}
+#fadeN{font:clamp(26px,6vw,54px) Monoton,sans-serif;color:#ffe3f2;text-shadow:0 0 18px #ff2d95,0 0 40px #ff2d95;opacity:0;transform:scale(.96);transition:opacity .4s ease .1s,transform .6s ease}
+#fade.on #fadeN{opacity:1;transform:none}
+/* Vignettage doux du rendu « musée réaliste » */
+#vig{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(10,8,6,.42) 100%)}
+html.reel #vig{opacity:1}
+@media(prefers-reduced-motion:reduce){#fade,#fadeN{transition:none}}
 #scene.hand{cursor:pointer}
 header{position:fixed;top:0;left:0;right:0;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;pointer-events:none;background:linear-gradient(#07060ce6,#07060c00)}
 header>*{pointer-events:auto}
@@ -52,6 +61,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 </style>
 <div id="load">Ouverture du musée…</div>
 <canvas id="scene" aria-label="Salle du musée virtuel en 3D"></canvas>
+<div id="vig" aria-hidden="true"></div><div id="fade" aria-hidden="true"><span id="fadeN"></span></div>
 <header>
   <div>
     <h1>Musée néon</h1>
@@ -199,7 +209,7 @@ let salles=[],SALLE=null,doors=[],roomCount={};
 let textes=[{id:'t1',espace:'',place:'fond-gauche',texte:'Les bons prompts font les bons amis',style:'neon',signature:true}];
 const sigImg=new Image();sigImg.src='/signature-tc.png';
 const RID=()=>{const m=location.hash.match(/^#salle-([a-z0-9-]{1,40})$/);return m?m[1]:''};
-addEventListener('hashchange',()=>{if(/invite_token=|recovery_token=|confirmation_token=/.test(location.hash))return;location.reload()});
+addEventListener('hashchange',()=>{if(/invite_token=|recovery_token=|confirmation_token=/.test(location.hash))return;if(window.__switch)window.__switch();else location.reload()});
 function enter(id){location.hash=id?'salle-'+id:'hall'}
 // Aperçu dans l'espace artiste : pas de présence, pas d'interface
 const APERCU=new URLSearchParams(location.search).has('apercu');
@@ -255,8 +265,10 @@ function parquet(){const [c,g]=cv(1024,1024),r=rnd(11);
    g.fillStyle='rgba(15,8,3,.55)';g.fillRect(col*pw,y+off,pw,2);g.fillRect(col*pw,y+off,2,pl)}}
  return c}
 // ---------- Décor personnalisable (réglé par l'artiste dans son espace) ----------
+// Cadres proposés à l'artiste : couleur, rugosité, reflet métallique
+const CADRES={noir:[0x151515,.35,.5],bois:[0x8a6237,.55,0],chene:[0xb98b5a,.6,0],dore:[0xb08a3e,.3,.85],blanc:[0xefece6,.6,0],auto:null};
 const NEONS={'rose-cyan':['#ff2d95','#22e4ff'],'violet-vert':['#b44dff','#3dff9a'],'orange-bleu':['#ff8a1f','#2d7bff'],'rouge-or':['#ff3b3b','#ffc94d'],'blanc':['#f4f0ff','#f4f0ff']};
-const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0,plafZone:'verriere',plafCouleur:''};
+const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0,plafZone:'verriere',plafCouleur:'',realiste:false,cadre:'auto'};
 const IMG_OK=v=>typeof v==='string'&&/^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
 function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(/^#[0-9a-f]{6}$/i.test(d.mur||''))o.mur=d.mur;
@@ -264,6 +276,7 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(['parquet','beton','marbre','damier'].includes(d.sol))o.sol=d.sol;
  if(['verriere','sombre','etoiles'].includes(d.plafond))o.plafond=d.plafond;
  if(/^#[0-9a-f]{6}$/i.test(d.plafCouleur||''))o.plafCouleur=d.plafCouleur;
+ o.realiste=d.realiste===true;if(CADRES[d.cadre]||d.cadre==='aucun')o.cadre=d.cadre;
  const n=(v,a,b)=>Math.max(a,Math.min(b,Number(v)));
  if(isFinite(d.lumiere))o.lumiere=n(d.lumiere,.3,1.6);if(isFinite(d.neonForce))o.neonForce=n(d.neonForce,0,1.5);
  if(NEONS[d.neon])o.neon=d.neon;if(IMG_OK(d.murImage))o.murImage=d.murImage;if(IMG_OK(d.plafondImage))o.plafondImage=d.plafondImage;if(isFinite(d.voile))o.voile=n(d.voile,0,.9);
@@ -364,6 +377,17 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  const F=d.neonForce,ca=new THREE.Color(neon[0]),cb=new THREE.Color(neon[1]);
  room.pinkM.color.copy(ca).multiplyScalar(Math.max(.12,Math.min(1,F)));room.cyanM.color.copy(cb).multiplyScalar(Math.max(.12,Math.min(1,F)));
  room.np.color.copy(ca);room.nc.color.copy(cb);room.np.intensity=room.nc.intensity=.7*F;
+ // Esprit musée réaliste : rendu photo (ACES), pas de cônes de lumière visibles, ombres portées plus marquées, léger vignettage.
+ // Les œuvres, néons, portes et écrans gardent leurs vraies couleurs (non concernés par le rendu photo).
+ const real=d.realiste,tm=real?THREE.ACESFilmicToneMapping:THREE.NoToneMapping;
+ if(R.toneMapping!==tm||room.tm!==tm){R.toneMapping=tm;R.toneMappingExposure=real?1.15:1;room.tm=tm;
+  S.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{if(m.isMeshBasicMaterial)m.toneMapped=false;m.needsUpdate=true})})}
+ room.beamMat.opacity=(real?.012:.045)*L;room.shadowM.opacity=real?.36:.22;
+ document.documentElement.classList.toggle('reel',real);
+ // Cadres : modèle choisi pour toutes les œuvres, ou noir pour les photos et bois pour les dessins
+ const setF=(m,c)=>{m.color.setHex(c[0]);if('roughness' in m){m.roughness=c[1];m.metalness=c[2]}};
+ const cd=CADRES[d.cadre];setF(room.framePh,cd||CADRES.noir);setF(room.frameDr,cd||CADRES.bois);
+ frames.forEach(f=>f.bars.forEach(b=>b.visible=d.cadre!=='aucun'));
  room.d=d;placeAll(d);dirty=true}
 addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='decor')applyDecor(e.data.decor)});
 function glowTex(){const [c,g]=cv(256,256),gr=g.createRadialGradient(128,110,0,128,128,128);gr.addColorStop(0,'rgba(255,236,205,.9)');gr.addColorStop(.45,'rgba(255,226,190,.38)');gr.addColorStop(1,'rgba(255,220,180,0)');g.fillStyle=gr;g.fillRect(0,0,256,256);return c}
@@ -447,7 +471,7 @@ function sign(text,color,font,w,h){const [c,g]=cv(w,h);const t=new THREE.CanvasT
 
 const loader=new THREE.TextureLoader();
 const maxAniso=Math.min(LOW?2:4,R.capabilities.getMaxAnisotropy());
-const frames=[],clickables=[],obstacles=[],benches=[],redraws=[];let L=40,floor;
+const frames=[],clickables=[],obstacles=[],benches=[],redraws=[],loads=[];let L=40,floor;
 const UP=new THREE.PlaneGeometry(1,1),UB=new THREE.BoxGeometry(1,1,1);
 
 // Formats : taille réelle de l'œuvre selon son rapport largeur/hauteur
@@ -563,7 +587,7 @@ function build(list){
  const framePh=std({color:0x151515,roughness:.35,metalness:.5}),frameDr=std({color:0x8a6237,roughness:.55});
  const spotG=new THREE.CylinderGeometry(.05,.07,.2,12),spotM=std({color:0x111111,roughness:.4,metalness:.6}),lensM=new THREE.MeshBasicMaterial({color:0xfff2dc});
  const beamG=new THREE.CylinderGeometry(.04,.75,1,LOW?10:20,1,true),beamMat=new THREE.MeshBasicMaterial({color:0xffe9c8,transparent:true,opacity:.045,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
- room={wallM,endM,ceilM,skyM,pinkM,cyanM,hemi,amb,spots,np,nc,poolM,beamMat,LEN};
+ room={wallM,endM,ceilM,skyM,pinkM,cyanM,hemi,amb,spots,np,nc,poolM,beamMat,shadowM,framePh,frameDr,LEN};
  let a=0,b=0;
  (SALLE?list:[...ph,...dr]).forEach((w,i)=>{
   const left=SALLE?i%2===0:w.wing===PH,isPh=w.wing===PH,k=SALLE?Math.floor(i/2):left?ph.indexOf(w):dr.indexOf(w),z=-4-k*STEP,x=left?-W/2+.012:W/2-.012;
@@ -583,7 +607,7 @@ function build(list){
   const beam=new THREE.Mesh(beamG,beamMat);beam.scale.set(1,len,1);beam.position.copy(sp.clone().add(tg).multiplyScalar(.5));beam.quaternion.copy(q);S.add(beam);
   const f={w,base:w,a:w.a,baseA:w.a,orig,art,mat,lip,bars,pool,shadow,cart,left,x,z,num:SALLE?i+1:left?++a:++b,view:new THREE.Vector3(),look:new THREE.Vector3(),dimTxt:''};
   frames.push(f);layout(f);
-  if(w.src){const ok=t=>{f.baseTex=t;fit(f,t)};loader.load(cdn(w.src,LOW?768:1280),ok,undefined,()=>loader.load(w.src,ok))}});
+  if(w.src)loads.push(new Promise(res=>{const ok=t=>{f.baseTex=t;fit(f,t);res()};loader.load(cdn(w.src,LOW?768:1280),ok,undefined,()=>loader.load(w.src,ok,undefined,res))}))});
  document.fonts&&document.fonts.ready.then(()=>{redraws.forEach(d=>d());drawSlide();frames.forEach(layout)});
 }
 
@@ -848,17 +872,41 @@ avF.addEventListener('submit',async e=>{e.preventDefault();const m=$('avM'),fd=n
 window.musee={go(key){const i=frames.findIndex(f=>f.w.key===key);if(i<0)return false;stopAuto();show(i);return true},
  current(){return curI>=0?{key:frames[curI].w.key,title:frames[curI].w.t}:null},
  has(key){return frames.some(f=>f.w.key===key)}};
-manifest().then(list=>{const real=!!list,all=list||SAMPLES;
- if(!salles.length)salles=[{id:'galerie',nom:'Galerie',decor}];
- const first=salles[0].id,of=w=>salles.some(s=>s.id===w.salle)?w.salle:first;
- salles.forEach(sl=>{sl.n=all.filter(w=>of(w)===sl.id).length});
+let ALL=[],ofS=w=>w.salle,HALL_DECOR=null,switching=false,again=false;
+// Met en place l'espace demandé par l'adresse (#hall ou #salle-<id>)
+function setupSpace(){
  SALLE=salles.find(sl=>sl.id===RID())||null;
- if(SALLE&&SALLE.decor)decor=SALLE.decor;
+ decor=SALLE&&SALLE.decor?SALLE.decor:HALL_DECOR;
  document.documentElement.classList.toggle('hall',!SALLE);$('toHall').hidden=!SALLE;$('nWhere').textContent=SALLE?'dans la salle':'dans le hall';
  $('sub').textContent=SALLE?SALLE.nom+' · '+SALLE.n+' œuvre'+(SALLE.n>1?'s':''):"Hall d'accueil · "+salles.length+' salle'+(salles.length>1?'s':'');
- $('hint').textContent=SALLE?"Touchez le sol pour y marcher · touchez une œuvre pour l'approcher · glissez pour regarder · la porte d'entrée ramène au hall":"Touchez une porte pour entrer dans une salle · touchez un écran pour voir mes autres sites · glissez pour regarder";
- const ord=all.filter(w=>SALLE&&of(w)===SALLE.id).sort((x,y)=>(x.pos||0)-(y.pos||0)||(x.wing===PH?0:1)-(y.wing===PH?0:1));
- build(ord);applyDecor(decor);if(APERCU)try{parent.postMessage({type:'apercu-pret'},location.origin)}catch(e){}drawPlan();$('load').remove();document.dispatchEvent(new Event('musee-pret'));
+ $('hint').textContent=SALLE?"Touchez le sol pour y marcher · touchez une œuvre pour l'approcher · glissez pour regarder · la porte d'entrée ramène au hall":HINT_HALL;
+ const ord=ALL.filter(w=>SALLE&&ofS(w)===SALLE.id).sort((x,y)=>(x.pos||0)-(y.pos||0)||(x.wing===PH?0:1)-(y.wing===PH?0:1));
+ loads.length=0;build(ord);applyDecor(decor);drawPlan();
+ // Les matériaux sont préparés avant l'affichage : pas d'à-coup à la première image
+ try{R.compile(S,C)}catch(e){}}
+// Démonte l'espace courant et libère la mémoire de la carte graphique
+function teardown(){stopAuto();hide();path=null;goal=null;me.pend=null;me.sit=null;
+ others.forEach(v=>{v.dot.remove();S.remove(v.g)});others.clear();firstPoll=true;
+ [...S.children].forEach(o=>{if(o===ring||o===pre)return;S.remove(o);
+  o.traverse(x=>{if(x.geometry&&x.geometry!==UB&&x.geometry!==UP)x.geometry.dispose();
+   if(x.material)[].concat(x.material).forEach(m=>{['map','emissiveMap'].forEach(k=>{if(m[k]&&!m[k].keep)m[k].dispose()});m.dispose()})})});
+ frames.length=clickables.length=obstacles.length=benches.length=redraws.length=0;doors=[];screens=[];screenTex=null;screenG=null;clearInterval(slideT);room=null;curI=-1;
+ plan.querySelectorAll('.bench,.ph,.dr').forEach(e=>e.remove())}
+// Passage fluide : fondu au noir avec le nom de l'espace, construction, attente des premières œuvres, retour en douceur
+window.__switch=async()=>{if(switching){again=true;return}switching=true;
+ const next=salles.find(sl=>sl.id===RID());$('fadeN').textContent=next?next.nom:"Hall d'accueil";
+ $('fade').classList.add('on');await new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion:reduce)').matches?0:340));
+ teardown();setupSpace();
+ Object.assign(me,{x:0,z:3,yaw:Math.PI,pitch:-.03,v:0,vx:0,vz:0,eye:EYE});tYaw=me.yaw;tPitch=me.pitch;dirty=true;
+ await Promise.race([Promise.all(loads.slice(0,6)),new Promise(r=>setTimeout(r,1400))]);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{$('fade').classList.remove('on');switching=false;document.dispatchEvent(new Event('musee-pret'));poll();
+  if(again){again=false;window.__switch()}}))};
+let HINT_HALL="Touchez une porte pour entrer dans une salle · touchez un écran pour voir mes autres sites · glissez pour regarder";
+manifest().then(list=>{const real=!!list,all=list||SAMPLES;
+ if(!salles.length)salles=[{id:'galerie',nom:'Galerie',decor}];
+ const first=salles[0].id;ofS=w=>salles.some(s=>s.id===w.salle)?w.salle:first;ALL=all;HALL_DECOR=decor;
+ salles.forEach(sl=>{sl.n=all.filter(w=>ofS(w)===sl.id).length});
+ setupSpace();if(APERCU)try{parent.postMessage({type:'apercu-pret'},location.origin)}catch(e){}$('load').remove();document.dispatchEvent(new Event('musee-pret'));
  requestAnimationFrame(loop);poll()});
 }
 </script>
