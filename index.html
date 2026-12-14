@@ -744,7 +744,8 @@ function build(list){
  const si=SALLE?salles.findIndex(x=>x.id===SALLE.id):-1,nx=si>=0?salles.slice(si+1).find(x=>expo(x).open):null;
  if(nx&&!textes.some(t=>(t.espace||'')===SALLE.id&&t.place==='fond-centre')){door(nx.nom,'Suite de l’exposition',nx.id,0,-L+.012,0,'#22e4ff',nx.porte||'');const g=doors[doors.length-1].parent;g.scale.setScalar(.7)}
  // Agent de salle, près de l'entrée
- if(SALLE){try{const v=avatar('agent-'+SALLE.id,null);v.dot.remove();v.g.scale.setScalar(1);v.g.position.set(W/2-.9,0,ZS-1.4);v.g.rotation.y=-Math.PI*.75;v.g.userData.agent=true}catch(e){}}
+ // Personnel : un agent par salle, une hôtesse d'accueil dans le hall
+ staff.length=0;{const k=SALLE?['ines','malik','theo','claire'][Math.max(0,si)%4]:'claire';try{staff.push(staffMember(k,SALLE?W/2-.9:-W/2+.9,ZS-1.4,SALLE?-Math.PI*.75:Math.PI*.75))}catch(e){}}
  // Boutique du hall : comptoir et enseigne, ouvre la liste des articles
  if(!SALLE&&accueil.boutique&&accueil.boutique.length){const deskM=std({color:0x1c1724,roughness:.5,metalness:.3});
   const dk=box(deskM,W/2-.45,.5,1.2,.7,1,1.6);box(room.pinkM,W/2-.79,1.0,1.2,.03,.03,1.6);dk.userData.shop=true;hotspots.push(dk);obstacles.push({x0:W/2-.85,x1:W/2,z0:.35,z1:2.05});
@@ -918,8 +919,21 @@ function portrait(key){if(!portraits.has(key))portraits.set(key,new Promise((ok,
   const [c,g]=cv(8,8);g.drawImage(im,0,0,8,8);const d=g.getImageData(2,0,4,1).data;let r=0,gg=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];b+=d[i+2]}
   const t=new THREE.Texture(im);t.needsUpdate=true;ok({t,back:new THREE.Color(r/4/255,gg/4/255,b/4/255),url:im.src})};const raw='/api/portrait/'+key;im.onerror=()=>{if(im.src.endsWith(raw))ko();else im.src=raw};im.src='/.netlify/images?url='+encodeURIComponent(raw)+'&w=256&fm=webp'}));
  return portraits.get(key)}
-function avatar(id,face){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/360,.62+r()*.2,.5+r()*.12),g=new THREE.Group(),
-  top=std({color:col,roughness:.6}),pants=std({color:pickR(r,PANTS),roughness:.8}),skin=std({color:pickR(r,SKIN),roughness:.6}),hairC=r()<.12?pickR(r,HAIR.slice(9)):pickR(r,HAIR.slice(0,9)),hair=std({color:hairC,roughness:.75});
+// ---------- Personnel du musée : uniforme marine, badge, visage photoréaliste créé par IA (personnes fictives) ----------
+const STAFF={ines:{skin:'#c08259',nom:'Inès'},malik:{skin:'#65402a',nom:'Malik'},claire:{skin:'#f6d9c6',nom:'Claire'},theo:{skin:'#efc4a4',nom:'Théo'}},staff=[];
+const badgeTex=(()=>{let t=null;return ()=>{if(t)return t;const [c,g]=cv(128,80);g.fillStyle='#f7f4ee';g.fillRect(0,0,128,80);g.fillStyle='#ff2d95';g.fillRect(0,0,128,16);g.fillStyle='#1b1712';g.font='700 18px Outfit, sans-serif';g.fillText('MUSÉE',10,44);g.fillText('NÉON',10,66);g.fillStyle='#c9c0e8';g.fillRect(84,26,34,44);t=new THREE.CanvasTexture(c);t.keep=true;return t}})();
+function staffMember(k,x,z,yaw){const s=STAFF[k],v=avatar('personnel-'+k,null,{top:0x1b2340,pants:0x16171d,skin:s.skin});v.dot.remove();v.g.scale.setScalar(1);v.g.position.set(x,0,z);v.g.rotation.y=yaw;v.yaw0=yaw;v.k=k;
+ // Pas d'anneau de couleur au sol (réservé aux visiteurs), seulement l'ombre douce
+ v.g.children.forEach(c=>{if(c.geometry===ringG)c.visible=false});
+ // Col de chemise blanc, cordon rose et badge sur la poitrine
+ const shirt=new THREE.Mesh(new THREE.BoxGeometry(.11,.07,.02),std({color:0xf2efe8,roughness:.7}));shirt.position.set(0,1.13,.1);v.body.add(shirt);
+ const cord=std({color:0xff2d95,roughness:.6});for(const sx of [-1,1]){const c=new THREE.Mesh(new THREE.BoxGeometry(.012,.2,.006),cord);c.position.set(sx*.045,1.03,.135);c.rotation.z=sx*.28;v.body.add(c)}
+ const bd=new THREE.Mesh(new THREE.PlaneGeometry(.075,.047),new THREE.MeshBasicMaterial({map:badgeTex()}));bd.position.set(0,.92,.152);v.body.add(bd);
+ // Visage créé par IA (une seule fois, côté serveur) ; en attendant, l'avatar garde ses traits dessinés
+ let tries=0;const ask=()=>fetch('/api/personnel/'+k).then(r=>r.json()).then(d=>{if(d.key)setFace(v,d.key);else if(d.pending&&++tries<8&&v.g.parent)setTimeout(ask,25000)}).catch(()=>{});ask();
+ return v}
+function avatar(id,face,o){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/360,.62+r()*.2,.5+r()*.12),g=new THREE.Group(),
+  top=std({color:o&&o.top||col,roughness:o?.75:.6}),pants=std({color:o&&o.pants||pickR(r,PANTS),roughness:.8}),skin=std({color:o&&o.skin||pickR(r,SKIN),roughness:.6}),hairC=r()<.12?pickR(r,HAIR.slice(9)):pickR(r,HAIR.slice(0,9)),hair=std({color:hairC,roughness:.75});
  const body=new THREE.Group();g.add(body);
  const add=(geo,mat,x,y,z,parent=body)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);parent.add(o);return o};
  // Jambes articulées (hanche, genou) pour pouvoir s'asseoir
@@ -998,6 +1012,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(ring.material.opacity>0){ring.material.opacity=Math.max(0,ring.material.opacity-dt*.9);dirty=true}
  if(dirty&&hover&&!drag){const h=cast(hover);canvas.classList.toggle('hand',!!h);
   if(h&&h.floor){const p=collide({x:h.floor.x,z:h.floor.z});pre.position.x=p.x;pre.position.z=p.z;pre.material.opacity=.45}else pre.material.opacity=0}
+ if(dirty)for(const v of staff){const dx=me.x-v.g.position.x,dz=me.z-v.g.position.z,d=Math.hypot(dx,dz),a=angD(Math.atan2(dx,dz)-v.yaw0),t=d<9?Math.max(-1,Math.min(1,a)):0;v.head.rotation.y+=(t-v.head.rotation.y)*.12;v.looks.rotation.y=v.head.rotation.y;if(v.faceMesh)v.faceMesh.rotation.y=0}
  if(dirty){const sp=path?me.v:Math.hypot(me.vx,me.vz);bob+=dt*sp*3.4;const by=sp>.3?Math.sin(bob)*.018:0;
   C.position.set(me.x,me.eye+by,me.z);C.lookAt(me.x+Math.sin(me.yaw)*Math.cos(me.pitch),me.eye+by+Math.sin(me.pitch),me.z+Math.cos(me.yaw)*Math.cos(me.pitch));
   R.render(S,C);tune(dt);meDot.style.left=px(me.x)+'px';meDot.style.top=pz(me.z)+'px';meDot.style.transform=`rotate(${Math.atan2(Math.sin(me.yaw),-Math.cos(me.yaw))}rad)`;dirty=false}
