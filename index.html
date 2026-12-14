@@ -501,12 +501,16 @@ function build(list){
  const here=SALLE?SALLE.id:'',neonC=(NEONS[(decor&&decor.neon)||'rose-cyan']||NEONS['rose-cyan']);
  textes.filter(t=>(t.espace||'')===here&&!(t.place==='fond-centre'&&!SALLE&&ecran.liens.length)).forEach(t=>{
   const fond=t.place.startsWith('fond'),centre=t.place==='fond-centre',side=t.place.endsWith('gauche')?-1:1;
-  const pw=centre?4.4:3.1,ph=centre?2.1:1.9,x=centre?0:(fond?side:-side)*Math.min(4.6,W/2-pw/2-.45),z=fond?-L+.015:ZS-.015;
+  const k=Math.min(1.5,Math.max(.5,+t.taille||1));let pw=(centre?4.4:3.1)*k,ph=(centre?2.1:1.9)*k;
+  // Un texte de côté ne déborde jamais sur l'écran, la porte ou le texte du centre : il se réduit à la place libre
+  if(!centre){const ct=textes.find(o=>(o.espace||'')===here&&o.place==='fond-centre'),inner=!SALLE&&ecran.liens.length?1.75:!fond?1.3:ct?2.2*Math.min(1.5,Math.max(.5,+ct.taille||1))+.15:.3,av=W/2-.45-inner;
+   if(pw>av){ph*=av/pw;pw=av}}
+  const x=centre?0:(fond?side:-side)*Math.min(4.6,W/2-pw/2-.45),z=fond?-L+.015:ZS-.015;
   const [tc,tg]=cv(1024,Math.round(1024*ph/pw)),tx=new THREE.CanvasTexture(tc);tx.anisotropy=maxAniso;
   const draw=()=>{drawTexte(tg,tc.width,tc.height,t,neonC);tx.needsUpdate=true;dirty=true};draw();redraws.push(draw);if(t.signature&&!sigImg.complete)sigImg.addEventListener('load',draw,{once:true});
   // Le néon brille par lui-même ; peint ou gravé, le texte prend la lumière du mur comme s'il en faisait partie
   const lit=t.style!=='neon',mat=lit?new THREE.MeshStandardMaterial({map:tx,transparent:true,roughness:.85,metalness:0,polygonOffset:true,polygonOffsetFactor:-2}):new THREE.MeshBasicMaterial({map:tx,transparent:true,polygonOffset:true,polygonOffsetFactor:-2});
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),mat);m.position.set(x,1.55,z);m.rotation.y=fond?0:Math.PI;S.add(m)});
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),mat);m.position.set(x,Math.max(1.55,ph/2+.2),z);m.rotation.y=fond?0:Math.PI;S.add(m)});
  // Œuvres
  const poolM=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.55});
  const shadowM=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.22,depthWrite:false});

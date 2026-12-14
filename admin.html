@@ -170,7 +170,7 @@ input[type=range]{padding:0;accent-color:var(--pink)}
 
   <section aria-labelledby="hTx">
     <h2 id="hTx">Textes dans les espaces</h2>
-    <p class="lead">Posez une phrase sur un emplacement prévu du hall ou d'une salle : à gauche, au centre ou à droite du mur du fond, ou de part et d'autre de l'entrée. Un texte par emplacement, 240 caractères au plus. Le centre du fond du hall est pris par l'écran tant qu'il est affiché.</p>
+    <p class="lead">Posez une phrase sur un emplacement prévu du hall ou d'une salle : à gauche, au centre ou à droite du mur du fond, ou de part et d'autre de l'entrée. Un texte par emplacement, 240 caractères au plus. La taille va de 50 à 150 % ; sur les côtés, un texte trop grand se réduit pour ne pas couvrir l'écran ou la porte. Le centre du fond du hall est pris par l'écran tant qu'il est affiché.</p>
     <ul class="links" id="txL"></ul>
     <div class="row" style="margin-top:12px">
       <button class="ghost" id="txAdd" type="button">+ Ajouter un texte</button>
@@ -585,6 +585,8 @@ function renderTextes() {
       el('label', { className: 't' }, 'Texte (passez à la ligne pour couper la phrase)', ta),
       sel('Style', STYLES, t.style, v => { t.style = v; }),
       el('label', { className: 't' }, 'Couleur du texte et de la signature', sw),
+      (() => { const v = el('span', { className: 'val', textContent: Math.round((t.taille || 1) * 100) + ' %' }), r = el('input', { type: 'range', min: 50, max: 150, step: 5, value: Math.round((t.taille || 1) * 100), ariaLabel: 'Taille du texte' });
+        r.oninput = () => { t.taille = r.value / 100; v.textContent = r.value + ' %'; }; return el('label', { className: 't' }, 'Taille du texte : ', v, r); })(),
       el('label', { style: 'flex-direction:row;align-items:center;gap:8px;display:flex' }, sg, 'Signer TC'),
       el('div', { className: 'acts' }, ...(t.espace ? [el('a', { className: 'btn sm ghost', href: '/#salle-' + t.espace, target: '_blank', textContent: 'Voir' })] : [el('a', { className: 'btn sm ghost', href: '/#hall', target: '_blank', textContent: 'Voir' })]), del));
   }));
@@ -592,7 +594,7 @@ function renderTextes() {
 }
 $('txAdd').onclick = () => {
   const used = new Set(txs.map(t => t.espace + '|' + t.place)), free = PLACES.find(([p]) => !used.has('|' + p));
-  txs.push({ id: 't' + Date.now().toString(36).slice(-6), espace: '', place: free ? free[0] : 'fond-droite', texte: '', style: 'neon', couleur: '', signature: true });
+  txs.push({ id: 't' + Date.now().toString(36).slice(-6), espace: '', place: free ? free[0] : 'fond-droite', texte: '', style: 'neon', couleur: '', taille: 1, signature: true });
   renderTextes(); $('txL').lastChild.querySelector('textarea').focus();
 };
 $('txSave').onclick = async () => {
