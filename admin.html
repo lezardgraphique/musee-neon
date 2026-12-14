@@ -239,6 +239,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
       <label>Intensité des néons : <span class="val" id="vNeon"></span><input type="range" id="dNeonF" min="0" max="150" step="5"></label>
       <div class="full"><label id="lNeonP">Néons du plafond (les deux lignes lumineuses le long des murs)</label><div class="sw" id="neonP" role="group" aria-labelledby="lNeonP"></div></div>
       <div class="full"><label id="lNeonD">Néons des portes (cadre lumineux, nom de la salle et « Entrer »)</label><div class="sw" id="neonD" role="group" aria-labelledby="lNeonD"></div></div>
+      <label class="full" id="lPorteD" hidden>Habillage de la porte de cette salle (dans le hall)<select id="dPorte"></select></label>
       <fieldset class="place" style="display:grid"><legend>Enseigne au mur du fond (nom de l'espace)</legend>
         <div class="full"><label id="lEnsN">Couleur du nom</label><div class="sw" id="ensN" role="group" aria-labelledby="lEnsN"></div></div>
         <div class="full"><label id="lEnsT">Couleur des traits sous le nom</label><div class="sw" id="ensT" role="group" aria-labelledby="lEnsT"></div></div>
@@ -428,7 +429,7 @@ function renderDeco() {
     const g1 = el('optgroup', { label: 'Mes images d\'habillage' }, ...habs.map(h => el('option', { value: h.src, textContent: h.name })));
     const g2 = el('optgroup', { label: 'Œuvres du musée' }, ...state.artworks.map(w => el('option', { value: w.src, textContent: w.title + ' (' + (w.wing === 'Photographie' ? 'photo' : 'dessin') + ')' })));
     const known = habs.some(h => h.src === cur) || state.artworks.some(w => w.src === cur);
-    return [el('option', { value: '', textContent: 'Aucune' }), ...(habs.length ? [g1] : []), g2, ...(cur && !known ? [el('option', { value: cur, textContent: 'Image retirée' })] : [])];
+    return [el('option', { value: '', textContent: 'Aucune' }), ...(habs.length ? [g1] : []), g2, ...(cur && !known ? [el('option', { value: cur, textContent: '⚠ Image supprimée : choisissez-en une autre' })] : [])];
   };
   $('habs').replaceChildren(...habs.map(h => el('li', {}, el('img', { src: h.src, alt: '' }), h.name,
     (() => { const b = el('button', { type: 'button', className: 'sm danger', textContent: 'Supprimer' }); b.onclick = () => delHab(h); return b; })())));
@@ -438,6 +439,9 @@ function renderDeco() {
   $('dMotif').disabled = !!deco.murImage;
   renderPlace();
   renderPl();
+  { const sp = $('dSpace').value, x = sals.find(y => y.id === sp), dp = $('dPorte'); $('lPorteD').hidden = !x;
+    if (x) { dp.replaceChildren(...imgOptions(x.porte || '', 'Porte néon simple')); dp.value = x.porte || '';
+      dp.onchange = async () => { x.porte = dp.value; renderSalles(); await $('salSave').onclick(); say($('decoM'), 'Porte enregistrée.', 'ok'); }; } }
   $('dReel').checked = !!deco.realiste; $('dCire').checked = !!deco.solCire; $('dCord').checked = !!deco.cordons; $('dDet').checked = !!deco.details; $('dAmb').value = deco.ambiance || 'aucune'; $('dCadre').value = deco.cadre || 'auto';
   $('dMotif').value = deco.motif; $('dSol').value = deco.sol; $('dPlafond').value = deco.plafond; $('dNeon').value = deco.neon;
   $('dLum').value = Math.round(deco.lumiere * 100); $('vLum').textContent = Math.round(deco.lumiere * 100) + ' %';
@@ -679,7 +683,7 @@ function imgOptions(cur, none = 'Porte néon simple', extra = []) {
   const g1 = el('optgroup', { label: 'Mes images d\'habillage' }, ...habs.map(h => el('option', { value: h.src, textContent: h.name })));
   const g2 = el('optgroup', { label: 'Œuvres du musée' }, ...state.artworks.map(w => el('option', { value: w.src, textContent: w.title })));
   const known = !cur || cur.startsWith('picto:') || habs.some(h => h.src === cur) || state.artworks.some(w => w.src === cur);
-  return [el('option', { value: '', textContent: none }), ...extra, ...(habs.length ? [g1] : []), g2, ...(cur && !known ? [el('option', { value: cur, textContent: 'Image retirée' })] : [])];
+  return [el('option', { value: '', textContent: none }), ...extra, ...(habs.length ? [g1] : []), g2, ...(cur && !known ? [el('option', { value: cur, textContent: '⚠ Image supprimée : choisissez-en une autre' })] : [])];
 }
 function renderSalles() {
   $('salL').replaceChildren(...sals.map((x, i) => {

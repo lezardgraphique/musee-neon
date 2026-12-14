@@ -647,15 +647,16 @@ function build(list){
  const door=(label,sub,id,x,z,ry,col,img)=>{const [dc,dg]=cv(512,768),dt=new THREE.CanvasTexture(dc);dt.anisotropy=maxAniso;let pic=null;
   const draw=()=>{const g=dg;const bg=g.createLinearGradient(0,0,0,768);bg.addColorStop(0,'#05040a');bg.addColorStop(1,'#16102a');g.fillStyle=bg;g.fillRect(0,0,512,768);
    // Habillage de la porte : l'image couvre le vantail, assombrie pour garder le nom lisible
-   if(pic){const k=Math.max(512/pic.width,768/pic.height),w=pic.width*k,h=pic.height*k;g.drawImage(pic,(512-w)/2,(768-h)/2,w,h);g.fillStyle='rgba(5,4,10,.5)';g.fillRect(0,0,512,768);
-    const sh=g.createLinearGradient(0,0,0,768);sh.addColorStop(0,'rgba(5,4,10,.2)');sh.addColorStop(.45,'rgba(5,4,10,.55)');sh.addColorStop(1,'rgba(5,4,10,.85)');g.fillStyle=sh;g.fillRect(0,0,512,768)}
+   if(pic){const k=Math.max(512/pic.width,768/pic.height),w=pic.width*k,h=pic.height*k;g.drawImage(pic,(512-w)/2,(768-h)/2,w,h);
+    // Image bien visible : voile léger, assombri seulement derrière le nom (haut) et « Entrer » (bas)
+    g.fillStyle='rgba(5,4,10,.12)';g.fillRect(0,0,512,768);const sh=g.createLinearGradient(0,0,0,768);sh.addColorStop(0,'rgba(5,4,10,.05)');sh.addColorStop(.2,'rgba(5,4,10,.5)');sh.addColorStop(.33,'rgba(5,4,10,.68)');sh.addColorStop(.46,'rgba(5,4,10,.45)');sh.addColorStop(.58,'rgba(5,4,10,.02)');sh.addColorStop(.68,'rgba(5,4,10,.02)');sh.addColorStop(.8,'rgba(5,4,10,.62)');sh.addColorStop(1,'rgba(5,4,10,.78)');g.fillStyle=sh;g.fillRect(0,0,512,768)}
    else{g.strokeStyle='rgba(255,255,255,.06)';g.lineWidth=2;for(let k=1;k<9;k++){const y=768*(1-Math.pow(.78,k));g.beginPath();g.moveTo(0,y);g.lineTo(512,y);g.stroke()}}
    g.textAlign='center';g.shadowColor=col;g.shadowBlur=24;g.fillStyle='#fff3fa';g.font=Math.round(Math.min(64,900/Math.max(6,label.length)))+'px Monoton, sans-serif';
    const words=label.toUpperCase().split(' '),lines=[];let cur='';words.forEach(w=>{const t=cur?cur+' '+w:w;if(g.measureText(t).width>440&&cur){lines.push(cur);cur=w}else cur=t});lines.push(cur);
    lines.slice(0,3).forEach((t,k)=>g.fillText(t,256,250+k*78-(lines.length-1)*39));g.shadowBlur=0;
-   const nv=roomCount[id===null?'':id]||0;g.fillStyle='#c9c0e8';g.font='500 30px Outfit, sans-serif';g.fillText(sub,256,470);
+   const nv=roomCount[id===null?'':id]||0;if(pic){g.shadowColor='rgba(0,0,0,.9)';g.shadowBlur=10}g.fillStyle=pic?'#fff':'#c9c0e8';g.font='500 30px Outfit, sans-serif';g.fillText(sub,256,pic?640-58:470);
    if(nv&&id!==null){g.fillStyle='#3dff9a';g.fillText('● '+nv+' visiteur'+(nv>1?'s':'')+' en ce moment',256,520)}
-   g.fillStyle=col;g.font='600 34px Outfit, sans-serif';g.fillText(id===null?'‹ Revenir':'Entrer ›',256,650);dt.needsUpdate=true;dirty=true};
+   g.fillStyle=col;g.font='600 34px Outfit, sans-serif';g.fillText(id===null?'‹ Revenir':'Entrer ›',256,650);g.shadowBlur=0;dt.needsUpdate=true;dirty=true};
   draw();redraws.push(draw);if(img)loadImg(img,768).then(im=>{pic=im;draw()}).catch(()=>{});
   const grp=new THREE.Group();grp.position.set(x,0,z);grp.rotation.y=ry;S.add(grp);
   const p=new THREE.Mesh(new THREE.PlaneGeometry(2.1,3.15),po(new THREE.MeshBasicMaterial({map:dt}),2));p.position.set(0,1.575,.02);grp.add(p);
