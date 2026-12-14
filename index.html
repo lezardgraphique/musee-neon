@@ -494,7 +494,7 @@ function drawSlide(){if(!screenG)return;const g=slideBG,w=1024,h=576,l=ecran.lie
  g.strokeStyle='rgba(34,228,255,.12)';g.lineWidth=1;for(let y=0;y<h;y+=4){g.beginPath();g.moveTo(0,y+.5);g.lineTo(w,y+.5);g.stroke()}
  g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle='#22e4ff';g.shadowColor='#22e4ff';g.shadowBlur=12;g.font='600 34px Outfit, sans-serif';g.fillText(ecran.titre,56,76);
  g.shadowColor='#ff2d95';g.shadowBlur=26;g.fillStyle='#ffe3f2';fitText(g,l.titre,'700 @ Outfit, sans-serif',104,540);g.fillText(l.titre,56,250);g.shadowBlur=0;
- let host='';try{host=new URL(l.url).hostname.replace(/^www\./,'')}catch(e){}
+ let host=l.interne?'Dans ce musée':'';if(!host)try{host=new URL(l.url).hostname.replace(/^www\./,'')}catch(e){}
  g.fillStyle='#22e4ff';fitText(g,host,'500 @ Outfit, sans-serif',32,540);g.fillText(host,58,312);
  g.fillStyle='#d8d0f0';g.font='400 32px Outfit, sans-serif';{const words=(l.texte||'').split(' ');let cur='',y=372;for(const wd of words){const tt=cur?cur+' '+wd:wd;if(g.measureText(tt).width>540&&cur){g.fillText(cur,58,y);y+=42;cur=wd}else cur=tt}g.fillText(cur,58,y)}
  g.fillStyle='#a99fce';g.font='400 26px Outfit, sans-serif';g.fillText('Touchez l’écran pour ouvrir les liens',58,516);
@@ -502,7 +502,7 @@ function drawSlide(){if(!screenG)return;const g=slideBG,w=1024,h=576,l=ecran.lie
  blit()}
 const slideImgs=new Map();
 function openSites(){const dlg=document.getElementById('sites');const L=ecran.liens;document.getElementById('stT').textContent=ecran.titre;
- document.getElementById('stL').replaceChildren(...L.map(l=>{const li=document.createElement('li'),a=document.createElement('a');a.href=l.url;a.target='_blank';a.rel='noopener';
+ document.getElementById('stL').replaceChildren(...L.map(l=>{const li=document.createElement('li'),a=document.createElement('a');a.href=l.url;if(!l.interne){a.target='_blank';a.rel='noopener'}else a.onclick=()=>dlg.close();
   const b=document.createElement('b');b.textContent=l.titre;const sm=document.createElement('small');try{sm.textContent=new URL(l.url).hostname.replace(/^www\./,'')}catch(e){}
   const sp=document.createElement('span');sp.textContent=l.texte||'';a.append(b,sm,sp);li.append(a);return li}));
  if(!dlg.open)dlg.showModal()}
@@ -1143,6 +1143,9 @@ manifest().then(list=>{const real=!!list,all=list||SAMPLES;
  if(!salles.length)salles=[{id:'galerie',nom:'Galerie',decor}];
  const first=salles[0].id;ofS=w=>salles.some(s=>s.id===w.salle)?w.salle:first;ALL=all;HALL_DECOR=decor;
  salles.forEach(sl=>{sl.n=all.filter(w=>ofS(w)===sl.id).length});
+ // Expositions temporaires en cours ou à venir : annoncées en tête du diaporama de l'écran du hall
+ const ex=salles.filter(sl=>(sl.debut||sl.fin)&&expo(sl).txt!=='Exposition terminée').map(sl=>({titre:sl.nom,url:location.origin+'/#salle-'+sl.id,texte:'Exposition temporaire · '+expo(sl).txt,visuel:sl.porte||'picto:palette',interne:true}));
+ if(ex.length)ecran={...ecran,liens:[...ex,...ecran.liens].slice(0,12)};
  setupSpace();if(APERCU)try{parent.postMessage({type:'apercu-pret'},location.origin)}catch(e){}$('load').remove();document.dispatchEvent(new Event('musee-pret'));
  requestAnimationFrame(loop);poll()});
 }
