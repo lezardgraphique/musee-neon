@@ -3,15 +3,29 @@ import { getStore } from "@netlify/blobs";
 import { AUDIO_KEY } from "../../lib/accueil.js";
 
 // Audioguide enregistré par l'artiste
-export default async (_req: Request, context: Context) => {
+// Lecture par plages (Range) : indispensable à Safari sur iPhone pour lire un son
+export default async (req: Request, context: Context) => {
   const key = context.params.key;
   if (!key || !AUDIO_KEY.test(key)) return new Response("Introuvable", { status: 404 });
   const res = await getStore("oeuvres").getWithMetadata(key, { type: "arrayBuffer" });
   if (!res) return new Response("Introuvable", { status: 404 });
-  return new Response(res.data, {
+  const buf = new Uint8Array(res.data as ArrayBuffer), total = buf.length;
+  const type = String(res.metadata?.contentType || "audio/mpeg");
+  const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
+  if (r && (r[1] || r[2])) {
+    const start = r[1] ? Number(r[1]) : Math.max(0, total - Number(r[2]));
+    const end = r[1] && r[2] ? Math.min(Number(r[2]), total - 1) : total - 1;
+    if (start >= total || start > end) return new Response(null, { status: 416, headers: { "content-range": `bytes */${total}` } });
+    return new Response(buf.slice(start, end + 1), {
+      status: 206,
+      headers: { "content-type": type, "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${total}`, "content-length": String(end - start + 1), "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" },
+    });
+  }
+  return new Response(buf, {
     headers: {
-      "content-type": String(res.metadata?.contentType || "audio/mpeg"),
-      "accept-ranges": "none",
+      "content-type": type,
+      "accept-ranges": "bytes",
+      "content-length": String(total),
       "cache-control": "public, max-age=31536000, immutable",
       "netlify-cdn-cache-control": "public, max-age=604800, durable",
       "x-content-type-options": "nosniff",

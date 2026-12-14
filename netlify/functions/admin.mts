@@ -183,7 +183,7 @@ export default async (req: Request) => {
       const type = file.type.split(";")[0];
       const ext = AT[type];
       if (!ext) return json({ error: "Format accepté : MP3, M4A, OGG, WAV ou WebM" }, 400);
-      if (file.size > 8 * 1024 * 1024) return json({ error: "Son trop lourd (8 Mo maximum, environ 8 minutes)" }, 400);
+      if (file.size > 5.5 * 1024 * 1024) return json({ error: "Son trop lourd (5,5 Mo maximum, environ 5 minutes en MP3)" }, 400);
       const key = `audio-${crypto.randomUUID()}.${ext}`;
       await getStore("oeuvres").set(key, await file.arrayBuffer(), { metadata: { contentType: ext === "m4a" ? "audio/mp4" : ext === "mp3" ? "audio/mpeg" : "audio/" + ext } });
       if (old && AUDIO_KEY.test(old)) await getStore("oeuvres").delete(old).catch(() => {});
@@ -192,6 +192,27 @@ export default async (req: Request) => {
     if (m === "DELETE") {
       if (old && AUDIO_KEY.test(old)) await getStore("oeuvres").delete(old).catch(() => {});
       return json(await setExtra(idStr, { audio: "" }));
+    }
+  }
+
+  // Morceaux des playlists : importés par l'artiste, rangés avec les sons (préfixe « audio- »)
+  if (res === "pistes") {
+    if (!idStr && m === "POST") {
+      const form = await req.formData().catch(() => null);
+      const file = form?.get("audio");
+      if (!form || !(file instanceof File)) return json({ error: "Son manquant" }, 400);
+      const AT: Record<string, string> = { "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "m4a", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/webm": "webm" };
+      const ext = AT[file.type.split(";")[0]];
+      if (!ext) return json({ error: "Format accepté : MP3, M4A, OGG, WAV ou WebM" }, 400);
+      if (file.size > 5.5 * 1024 * 1024) return json({ error: "Morceau trop lourd (5,5 Mo maximum, environ 5 minutes en MP3)" }, 400);
+      const key = `audio-${crypto.randomUUID()}.${ext}`;
+      await getStore("oeuvres").set(key, await file.arrayBuffer(), { metadata: { contentType: ext === "m4a" ? "audio/mp4" : ext === "mp3" ? "audio/mpeg" : "audio/" + ext } });
+      return json({ key, titre: clip(form.get("titre"), 80) || "Morceau" }, 201);
+    }
+    if (idStr && m === "DELETE") {
+      if (!AUDIO_KEY.test(idStr)) return json({ error: "Morceau inconnu" }, 404);
+      await getStore("oeuvres").delete(idStr).catch(() => {});
+      return new Response(null, { status: 204 });
     }
   }
 

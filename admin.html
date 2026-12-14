@@ -119,6 +119,7 @@ input[type=range]{padding:0;accent-color:var(--pink)}
 details.mv{border:1px solid rgba(255,45,149,.3);border-radius:10px;padding:8px 12px;margin-top:10px;display:grid;gap:10px}
 details.mv[open]{padding-bottom:12px}details.mv summary{cursor:pointer;font-weight:600;color:#ffd6ec;min-height:32px;display:flex;align-items:center}
 details.mv .f{margin-top:4px}
+ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex-wrap:wrap;gap:8px;align-items:center}ol.pl li input{flex:1 1 180px}
 </style>
 </head>
 <body>
@@ -253,6 +254,15 @@ details.mv .f{margin-top:4px}
         <label class="chk full"><input type="checkbox" id="dDet"> <span><b>Détails de sécurité</b> : panneau Sortie, extincteurs, prises</span></label>
         <label>Ambiance sonore<select id="dAmb"><option value="aucune">Aucune</option><option value="musee">Rumeur de musée et pas</option><option value="pluie">Pluie sur la verrière</option><option value="musique">Musique douce</option><option value="nuit">Ville la nuit</option></select></label>
         <p class="lead full" style="margin:0">Pour une salle très réaliste : rendu réaliste, néons à 20 % ou moins, sol parquet ou marbre, plafond verrière. Ces réglages ne touchent que l'espace choisi.</p>
+      </fieldset>
+      <fieldset class="place" style="display:grid"><legend>Playlist de l'espace</legend>
+        <p class="lead full" style="margin:0">Vos morceaux jouent à la suite quand le visiteur active « ♪ Son » ; ils remplacent alors l'ambiance sonore. Importez uniquement de la musique dont vous avez les droits (la vôtre, ou libre de droits). 5,5 Mo par morceau au plus, environ 5 minutes en MP3.</p>
+        <ol class="pl full" id="plL"></ol>
+        <div class="row full"><button type="button" class="ghost" id="plAdd">+ Importer des morceaux</button><input type="file" id="plFile" accept="audio/*" multiple hidden>
+          <label class="chk"><input type="checkbox" id="plRnd"> <span>Lecture aléatoire</span></label></div>
+        <label class="full">Ou une playlist en ligne (Spotify, Deezer, YouTube, SoundCloud) : lien à coller<input id="plLien" type="url" maxlength="300" placeholder="https://open.spotify.com/playlist/…"></label>
+        <p class="lead full" style="margin:0">La playlist en ligne s'ouvre dans un petit lecteur avec le bouton « 🎧 Playlist ». Sur Spotify et Deezer, les visiteurs non connectés n'entendent que des extraits de 30 secondes.</p>
+        <p class="msg full" id="plM" role="status"></p>
       </fieldset>
     </div>
     <div class="row" style="margin-top:14px">
@@ -395,7 +405,7 @@ async function enter() {
 }
 
 // ---------- Décor de la salle ----------
-const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', solCire: false, cordons: false, details: false };
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', solCire: false, cordons: false, details: false, playlist: { pistes: [], lien: '', aleatoire: false } };
 const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
 let deco = { ...DECOR0 }, saved = { ...DECOR0 };
 function pushDeco() { try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
@@ -427,6 +437,7 @@ function renderDeco() {
   $('dVoile').value = Math.round(deco.voile * 100); $('vVoile').textContent = Math.round(deco.voile * 100) + ' %';
   $('dMotif').disabled = !!deco.murImage;
   renderPlace();
+  renderPl();
   $('dReel').checked = !!deco.realiste; $('dCire').checked = !!deco.solCire; $('dCord').checked = !!deco.cordons; $('dDet').checked = !!deco.details; $('dAmb').value = deco.ambiance || 'aucune'; $('dCadre').value = deco.cadre || 'auto';
   $('dMotif').value = deco.motif; $('dSol').value = deco.sol; $('dPlafond').value = deco.plafond; $('dNeon').value = deco.neon;
   $('dLum').value = Math.round(deco.lumiere * 100); $('vLum').textContent = Math.round(deco.lumiere * 100) + ' %';
@@ -478,6 +489,38 @@ $('saveDeco').onclick = async () => {
 };
 $('undoDeco').onclick = () => { deco = { ...saved }; renderDeco(); pushDeco(); say($('decoM'), 'Retour au décor enregistré.'); };
 $('resetDeco').onclick = () => { deco = { ...DECOR0 }; renderDeco(); pushDeco(); say($('decoM'), 'Décor d\'origine affiché : enregistrez pour le garder.'); };
+
+// ---------- Playlist de l'espace ----------
+const plOf = () => (deco.playlist = { pistes: [], lien: '', aleatoire: false, ...(deco.playlist || {}) });
+function renderPl() {
+  const p = plOf();
+  $('plRnd').checked = !!p.aleatoire; if (document.activeElement !== $('plLien')) $('plLien').value = p.lien || '';
+  $('plL').replaceChildren(...p.pistes.map((x, i) => {
+    const t = el('input', { value: x.titre, maxLength: 80, ariaLabel: 'Titre du morceau' }); t.onchange = () => { x.titre = t.value.trim() || 'Morceau'; autoSave(); };
+    const play = el('audio', { controls: true, preload: 'none', src: '/api/audio/' + x.key }); play.style.height = '34px'; play.style.maxWidth = '200px';
+    const mv = d => () => { const j = i + d; if (j < 0 || j >= p.pistes.length) return; [p.pistes[i], p.pistes[j]] = [p.pistes[j], p.pistes[i]]; renderPl(); autoSave(); };
+    const up = el('button', { type: 'button', className: 'sm ghost', textContent: '↑', ariaLabel: 'Monter ' + x.titre }); up.onclick = mv(-1);
+    const dn = el('button', { type: 'button', className: 'sm ghost', textContent: '↓', ariaLabel: 'Descendre ' + x.titre }); dn.onclick = mv(1);
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' });
+    del.onclick = async () => { if (!confirm(`Retirer « ${x.titre} » de la playlist et le supprimer ?`)) return; p.pistes.splice(i, 1); renderPl(); await autoSave(); api('pistes/' + x.key, { method: 'DELETE' }).catch(() => {}); };
+    return el('li', {}, t, play, el('div', { className: 'row', style: 'gap:6px' }, up, dn, del));
+  }));
+  $('plAdd').disabled = p.pistes.length >= 30;
+}
+// Les changements de playlist s'enregistrent tout de suite avec le décor de l'espace
+async function autoSave() { pushDeco(); await $('saveDeco').onclick(); }
+$('plAdd').onclick = () => $('plFile').click();
+$('plFile').onchange = async () => {
+  const p = plOf(), m = $('plM'), files = [...$('plFile').files].slice(0, 30 - p.pistes.length); $('plFile').value = '';
+  for (const [k, f] of files.entries()) {
+    say(m, `Envoi ${k + 1}/${files.length} : ${f.name}…`, 'ok');
+    const fd = new FormData(); fd.append('audio', f); fd.append('titre', f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' '));
+    try { const r = await api('pistes', { method: 'POST', body: fd }); p.pistes.push(r); renderPl(); } catch (e) { say(m, f.name + ' : ' + e.message, 'err'); return; }
+  }
+  await autoSave(); say(m, files.length > 1 ? files.length + ' morceaux ajoutés.' : 'Morceau ajouté.', 'ok');
+};
+$('plRnd').onchange = () => { plOf().aleatoire = $('plRnd').checked; autoSave(); };
+$('plLien').onchange = () => { const v = $('plLien').value.trim(); plOf().lien = v; if (v && !/^https:\/\/(open\.spotify\.com|(www\.)?deezer\.com|link\.deezer\.com|(www\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com)\//.test(v)) { say($('plM'), 'Lien non reconnu : collez l\'adresse d\'une playlist Spotify, Deezer, YouTube ou SoundCloud.', 'err'); return; } autoSave(); say($('plM'), v ? 'Playlist en ligne enregistrée.' : 'Playlist en ligne retirée.', 'ok'); };
 
 // ---------- Taille du musée ----------
 function renderSize() {
