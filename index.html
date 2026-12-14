@@ -185,13 +185,16 @@ let ecran={titre:'Mes autres univers',liens:[
  {titre:'Ko-fi',url:'https://ko-fi.com/thomaslzg75',texte:"Me soutenir d'un café."}]};
 // Salles : le hall d'accueil mène à chaque salle par une porte ; #salle-<id> ouvre une salle, sans rien le hall
 let salles=[],SALLE=null,doors=[],roomCount={};
+// Textes de l'artiste sur des emplacements prévus (murs du fond et d'entrée), avec sa signature TC
+let textes=[{id:'t1',espace:'',place:'fond-gauche',texte:'Les bons prompts font les bons amis',style:'neon',signature:true}];
+const sigImg=new Image();sigImg.src='/signature-tc.png';
 const RID=()=>{const m=location.hash.match(/^#salle-([a-z0-9-]{1,40})$/);return m?m[1]:''};
 addEventListener('hashchange',()=>{if(/invite_token=|recovery_token=|confirmation_token=/.test(location.hash))return;location.reload()});
 function enter(id){location.hash=id?'salle-'+id:'hall'}
 // Aperçu dans l'espace artiste : pas de présence, pas d'interface
 const APERCU=new URLSearchParams(location.search).has('apercu');
 async function manifest(){const out=[];
- try{const r=await fetch('/api/museum',{cache:'no-store'});if(r.ok){const d=await r.json();places=d.places||0;if(Array.isArray(d.salles))salles=d.salles;ratings=d.ratings||{};if(d.ecran&&Array.isArray(d.ecran.liens))ecran=d.ecran;decor=d.decor||{};imported=new Set(d.imported||[]);
+ try{const r=await fetch('/api/museum',{cache:'no-store'});if(r.ok){const d=await r.json();places=d.places||0;if(Array.isArray(d.salles))salles=d.salles;if(Array.isArray(d.textes))textes=d.textes;ratings=d.ratings||{};if(d.ecran&&Array.isArray(d.ecran.liens))ecran=d.ecran;decor=d.decor||{};imported=new Set(d.imported||[]);
   (d.artworks||[]).forEach(o=>out.push({key:o.key,t:o.t,wing:o.wing===DR?DR:PH,tech:o.tech||'',desc:o.desc||'',src:o.src,a:o.a||1,salle:o.salle||'',pos:o.pos||0}))}}catch(e){}
  try{const r=await fetch('oeuvres.json',{cache:'no-cache'});if(r.ok){const a=await r.json();if(Array.isArray(a))a.filter(o=>!imported.has(String(o.fichier||''))).forEach((o,ji)=>out.push({salle:'',pos:1000+ji,key:'j:'+String(o.fichier||o.titre||'').slice(0,190),t:String(o.titre||'Sans titre'),wing:o.aile===DR?DR:PH,tech:String(o.technique||''),desc:String(o.texte||''),src:String(o.fichier||''),a:Number(o.ratio)||(o.aile===DR?1/R2:3/2)}))}}catch(e){}
  return out.length?out:null}
@@ -371,6 +374,24 @@ function openSites(){const dlg=document.getElementById('sites');const L=ecran.li
   const b=document.createElement('b');b.textContent=l.titre;const sm=document.createElement('small');try{sm.textContent=new URL(l.url).hostname.replace(/^www\./,'')}catch(e){}
   const sp=document.createElement('span');sp.textContent=l.texte||'';a.append(b,sm,sp);li.append(a);return li}));
  if(!dlg.open)dlg.showModal()}
+// Panneau de texte : néon (lumineux), plaque (claire, encadrée) ou élégant (italique sur le mur)
+function drawTexte(g,w,h,t,neon){g.clearRect(0,0,w,h);const pad=w*.07,sigH=t.signature?h*.26:0;
+ const st=t.style,col=st==='plaque'?'#1d1726':st==='elegant'?'#fff6ec':neon[0];
+ // Néon et élégant : voile sombre et doux derrière le texte, pour rester lisible sur un mur habillé
+ if(st!=='plaque'){const rg=g.createRadialGradient(w/2,h/2,h*.1,w/2,h/2,w*.62);rg.addColorStop(0,'rgba(5,4,10,.62)');rg.addColorStop(.7,'rgba(5,4,10,.4)');rg.addColorStop(1,'rgba(5,4,10,0)');g.fillStyle=rg;g.fillRect(0,0,w,h)}
+ if(st==='plaque'){g.fillStyle='#f4efe6';g.beginPath();g.roundRect(6,6,w-12,h-12,18);g.fill();g.strokeStyle='#b99a5b';g.lineWidth=5;g.beginPath();g.roundRect(22,22,w-44,h-44,10);g.stroke()}
+ const fam=st==='neon'?'Outfit, sans-serif':'"Cormorant Garamond", Georgia, serif',wt=st==='neon'?'600 ':st==='elegant'?'italic 500 ':'italic 600 ';
+ const maxW=w-2*pad,maxH=h-2*pad-sigH;let fs=Math.round(h*.3),lines=[];
+ for(;fs>18;fs-=4){g.font=wt+fs+'px '+fam;lines=[];for(const para of t.texte.split('\n')){let cur='';for(const word of para.split(' ')){const tt=cur?cur+' '+word:word;if(g.measureText(tt).width>maxW&&cur){lines.push(cur);cur=word}else cur=tt}lines.push(cur)}
+  if(lines.length*fs*1.18<=maxH&&lines.every(l=>g.measureText(l).width<=maxW))break}
+ g.textAlign='center';g.textBaseline='middle';const y0=pad+(maxH-lines.length*fs*1.18)/2+fs*.59;
+ if(st==='neon'){g.shadowColor=col;g.shadowBlur=fs*.45}else if(st==='elegant'){g.shadowColor='rgba(0,0,0,.6)';g.shadowBlur=8}
+ g.fillStyle=col;lines.forEach((l,k)=>g.fillText(l,w/2,y0+k*fs*1.18));
+ if(st==='neon'){g.shadowBlur=fs*.12;g.fillStyle='#fff';g.globalAlpha=.55;lines.forEach((l,k)=>g.fillText(l,w/2,y0+k*fs*1.18));g.globalAlpha=1}
+ g.shadowBlur=0;
+ if(t.signature&&sigImg.complete&&sigImg.naturalWidth){const sh=sigH*.95,sw=sh*sigImg.naturalWidth/sigImg.naturalHeight,[c2,g2]=cv(Math.ceil(sw),Math.ceil(sh));
+  g2.drawImage(sigImg,0,0,sw,sh);g2.globalCompositeOperation='source-in';g2.fillStyle=st==='plaque'?'#3a3340':st==='elegant'?'#fff6ec':neon[1];g2.fillRect(0,0,sw,sh);
+  if(st==='neon'){g.shadowColor=neon[1];g.shadowBlur=18}const sx=w-pad-sw,sy=h-pad*.6-sh;g.drawImage(c2,sx,sy);if(st!=='plaque')g.drawImage(c2,sx,sy);g.shadowBlur=0}}
 function sign(text,color,font,w,h){const [c,g]=cv(w,h);const t=new THREE.CanvasTexture(c);
  const draw=()=>{g.clearRect(0,0,w,h);g.textAlign='center';g.textBaseline='middle';g.font=font;
   // L'enseigne tient toujours dans sa largeur : la police rétrécit pour les noms longs
@@ -452,16 +473,19 @@ function build(list){
   slide=0;drawSlide();clearInterval(slideT);if(ecran.liens.length>1)slideT=setInterval(()=>{if(document.hidden)return;slide=(slide+1)%ecran.liens.length;drawSlide()},6000)}
  const wingSign=(txt,col,x,ry)=>{const [t2,d2]=sign(txt,col,'64px Monoton, sans-serif',900,160);redraws.push(d2);const m=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.6),new THREE.MeshBasicMaterial({map:t2,transparent:true,depthWrite:false}));m.position.set(x,3.6,-1.1);m.rotation.y=ry;S.add(m)};
  // Portes : vers chaque salle depuis le hall, vers le hall depuis une salle
- const door=(label,sub,id,x,z,ry,col)=>{const [dc,dg]=cv(512,768),dt=new THREE.CanvasTexture(dc);dt.anisotropy=maxAniso;
+ const door=(label,sub,id,x,z,ry,col,img)=>{const [dc,dg]=cv(512,768),dt=new THREE.CanvasTexture(dc);dt.anisotropy=maxAniso;let pic=null;
   const draw=()=>{const g=dg;const bg=g.createLinearGradient(0,0,0,768);bg.addColorStop(0,'#05040a');bg.addColorStop(1,'#16102a');g.fillStyle=bg;g.fillRect(0,0,512,768);
-   g.strokeStyle='rgba(255,255,255,.06)';g.lineWidth=2;for(let k=1;k<9;k++){const y=768*(1-Math.pow(.78,k));g.beginPath();g.moveTo(0,y);g.lineTo(512,y);g.stroke()}
+   // Habillage de la porte : l'image couvre le vantail, assombrie pour garder le nom lisible
+   if(pic){const k=Math.max(512/pic.width,768/pic.height),w=pic.width*k,h=pic.height*k;g.drawImage(pic,(512-w)/2,(768-h)/2,w,h);g.fillStyle='rgba(5,4,10,.5)';g.fillRect(0,0,512,768);
+    const sh=g.createLinearGradient(0,0,0,768);sh.addColorStop(0,'rgba(5,4,10,.2)');sh.addColorStop(.45,'rgba(5,4,10,.55)');sh.addColorStop(1,'rgba(5,4,10,.85)');g.fillStyle=sh;g.fillRect(0,0,512,768)}
+   else{g.strokeStyle='rgba(255,255,255,.06)';g.lineWidth=2;for(let k=1;k<9;k++){const y=768*(1-Math.pow(.78,k));g.beginPath();g.moveTo(0,y);g.lineTo(512,y);g.stroke()}}
    g.textAlign='center';g.shadowColor=col;g.shadowBlur=24;g.fillStyle='#fff3fa';g.font=Math.round(Math.min(64,900/Math.max(6,label.length)))+'px Monoton, sans-serif';
    const words=label.toUpperCase().split(' '),lines=[];let cur='';words.forEach(w=>{const t=cur?cur+' '+w:w;if(g.measureText(t).width>440&&cur){lines.push(cur);cur=w}else cur=t});lines.push(cur);
    lines.slice(0,3).forEach((t,k)=>g.fillText(t,256,250+k*78-(lines.length-1)*39));g.shadowBlur=0;
    const nv=roomCount[id===null?'':id]||0;g.fillStyle='#c9c0e8';g.font='500 30px Outfit, sans-serif';g.fillText(sub,256,470);
    if(nv&&id!==null){g.fillStyle='#3dff9a';g.fillText('● '+nv+' visiteur'+(nv>1?'s':'')+' en ce moment',256,520)}
    g.fillStyle=col;g.font='600 34px Outfit, sans-serif';g.fillText(id===null?'‹ Revenir':'Entrer ›',256,650);dt.needsUpdate=true;dirty=true};
-  draw();redraws.push(draw);
+  draw();redraws.push(draw);if(img)loadImg(img).then(im=>{pic=im;draw()}).catch(()=>{});
   const grp=new THREE.Group();grp.position.set(x,0,z);grp.rotation.y=ry;S.add(grp);
   const p=new THREE.Mesh(new THREE.PlaneGeometry(2.1,3.15),new THREE.MeshBasicMaterial({map:dt}));p.position.set(0,1.575,.02);grp.add(p);
   const nm=col==='#22e4ff'?cyanM:pinkM;
@@ -469,7 +493,15 @@ function build(list){
   p.userData.door=id===null?'':id;p.userData.draw=draw;doors.push(p)};
  if(SALLE){door("Hall d'accueil",'Toutes les salles',null,0,ZS-.012,Math.PI,'#22e4ff')}
  else salles.forEach((sl,j)=>{const left=j%2===0,k=Math.floor(j/2),z=-4-k*STEP;
-  door(sl.nom,(sl.n||0)+' œuvre'+((sl.n||0)>1?'s':''),sl.id,left?-W/2+.012:W/2-.012,z,left?Math.PI/2:-Math.PI/2,left?'#ff2d95':'#22e4ff')});
+ door(sl.nom,(sl.n||0)+' œuvre'+((sl.n||0)>1?'s':''),sl.id,left?-W/2+.012:W/2-.012,z,left?Math.PI/2:-Math.PI/2,left?'#ff2d95':'#22e4ff',sl.porte||'')});
+ // Textes de l'artiste : panneaux sur les emplacements prévus de cet espace
+ const here=SALLE?SALLE.id:'',neonC=(NEONS[(decor&&decor.neon)||'rose-cyan']||NEONS['rose-cyan']);
+ textes.filter(t=>(t.espace||'')===here&&!(t.place==='fond-centre'&&!SALLE&&ecran.liens.length)).forEach(t=>{
+  const fond=t.place.startsWith('fond'),centre=t.place==='fond-centre',side=t.place.endsWith('gauche')?-1:1;
+  const pw=centre?4.4:3.1,ph=centre?2.1:1.9,x=centre?0:(fond?side:-side)*Math.min(4.6,W/2-pw/2-.45),z=fond?-L+.07:ZS-.07;
+  const [tc,tg]=cv(1024,Math.round(1024*ph/pw)),tx=new THREE.CanvasTexture(tc);tx.anisotropy=maxAniso;
+  const draw=()=>{drawTexte(tg,tc.width,tc.height,t,neonC);tx.needsUpdate=true;dirty=true};draw();redraws.push(draw);if(t.signature&&!sigImg.complete)sigImg.addEventListener('load',draw,{once:true});
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMaterial({map:tx,transparent:true}));m.position.set(x,1.55,z);m.rotation.y=fond?0:Math.PI;S.add(m)});
  // Œuvres
  const poolM=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.55});
  const shadowM=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.22,depthWrite:false});

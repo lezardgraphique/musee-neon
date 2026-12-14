@@ -7,10 +7,11 @@ import { json } from "../../lib/http.js";
 import { getDecor } from "../../lib/decor.js";
 import { getEcran } from "../../lib/ecran.js";
 import { getSalles } from "../../lib/salles.js";
+import { getTextes } from "../../lib/textes.js";
 
 // Contenu public du musée : œuvres, taille de la salle, notes moyennes
 export default async () => {
-  const [rows, settings, ratings, imported, decor, ecran, salles] = await Promise.all([
+  const [rows, settings, ratings, imported, decor, ecran, salles, textes] = await Promise.all([
     db.select().from(artworks).orderBy(asc(artworks.wing), asc(artworks.position), asc(artworks.id)),
     db.select().from(museum).where(eq(museum.id, 1)),
     db
@@ -22,6 +23,7 @@ export default async () => {
     getDecor(),
     getEcran(),
     getSalles(),
+    getTextes(),
   ]);
   return json({
     // Fichiers du dépôt déjà copiés dans la base : la page ne les affiche plus depuis oeuvres.json
@@ -30,6 +32,7 @@ export default async () => {
     decor,
     ecran,
     salles,
+    textes,
     places: settings[0]?.places ?? 0,
     artworks: rows.map((r) => ({
       key: "a" + r.id,

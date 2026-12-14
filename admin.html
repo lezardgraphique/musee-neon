@@ -159,13 +159,24 @@ input[type=range]{padding:0;accent-color:var(--pink)}
   </section>
   <section aria-labelledby="hSal">
     <h2 id="hSal">Salles du musée</h2>
-    <p class="lead">Le hall d'accueil a une porte néon par salle, dans cet ordre. Rangez ensuite chaque œuvre dans sa salle (liste « Œuvres accrochées ») et donnez à chaque salle son décor. Une salle supprimée renvoie ses œuvres dans la première salle.</p>
+    <p class="lead">Le hall d'accueil a une porte néon par salle, dans cet ordre. Rangez ensuite chaque œuvre dans sa salle (liste « Œuvres accrochées ») et donnez à chaque salle son décor. Chaque porte peut aussi être habillée d'une image (une de vos œuvres ou une image importée). Une salle supprimée renvoie ses œuvres dans la première salle.</p>
     <ul class="links" id="salL"></ul>
     <div class="row" style="margin-top:12px">
       <button class="ghost" id="salAdd" type="button">+ Nouvelle salle</button>
       <button class="main" id="salSave" type="button">Enregistrer les salles</button>
     </div>
     <p class="msg" id="salM" role="status"></p>
+  </section>
+
+  <section aria-labelledby="hTx">
+    <h2 id="hTx">Textes dans les espaces</h2>
+    <p class="lead">Posez une phrase sur un emplacement prévu du hall ou d'une salle : à gauche, au centre ou à droite du mur du fond, ou de part et d'autre de l'entrée. Un texte par emplacement, 240 caractères au plus. Le centre du fond du hall est pris par l'écran tant qu'il est affiché.</p>
+    <ul class="links" id="txL"></ul>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="txAdd" type="button">+ Ajouter un texte</button>
+      <button class="main" id="txSave" type="button">Enregistrer les textes</button>
+    </div>
+    <p class="msg" id="txM" role="status"></p>
   </section>
 
   <section aria-labelledby="hDeco">
@@ -325,7 +336,7 @@ async function enter() {
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests(); loadJournal();
   liens = ((state.ecran && state.ecran.liens) || []).map(l => ({ ...l })); $('scT').value = (state.ecran && state.ecran.titre) || ''; renderLinks();
-  sals = salList().map(x => ({ id: x.id, nom: x.nom })); renderSalles();
+  sals = salList().map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '' })); renderSalles(); txs = (state.textes || []).map(t => ({ ...t })); renderTextes();
   saved = { ...DECOR0, ...spaceDecor($('dSpace').value) }; deco = { ...saved }; renderDeco(); pushDeco();
 }
 
@@ -509,12 +520,21 @@ $('tPub').onclick = () => { tab = 'published'; renderComs(); };
 let sals = [];
 const salList = () => (state.salles && state.salles.length ? state.salles : [{ id: 'galerie', nom: 'Galerie' }]);
 function salCount(id) { const sal = salList(); return state.artworks.filter(a => (sal.some(x => x.id === a.salle) ? a.salle : sal[0].id) === id).length; }
+function imgOptions(cur) {
+  const habs = state.habillages || [];
+  const g1 = el('optgroup', { label: 'Mes images d\'habillage' }, ...habs.map(h => el('option', { value: h.src, textContent: h.name })));
+  const g2 = el('optgroup', { label: 'Œuvres du musée' }, ...state.artworks.map(w => el('option', { value: w.src, textContent: w.title })));
+  const known = habs.some(h => h.src === cur) || state.artworks.some(w => w.src === cur);
+  return [el('option', { value: '', textContent: 'Porte néon simple' }), ...(habs.length ? [g1] : []), g2, ...(cur && !known ? [el('option', { value: cur, textContent: 'Image retirée' })] : [])];
+}
 function renderSalles() {
   $('salL').replaceChildren(...sals.map((x, i) => {
     const nom = el('input', { type: 'text', value: x.nom, maxLength: 40, placeholder: 'Nom de la salle', ariaLabel: 'Nom de la salle' }); nom.oninput = () => { x.nom = nom.value; };
     const b = (t, lab, fn, dis) => { const k = el('button', { type: 'button', className: 'sm' + (t === '✕' ? ' danger' : ''), textContent: t, ariaLabel: lab, title: lab, disabled: !!dis }); k.onclick = fn; return k; };
     const n = x.id ? salCount(x.id) : 0;
+    const porte = el('select', { ariaLabel: 'Habillage de la porte' }); porte.replaceChildren(...imgOptions(x.porte || '')); porte.value = x.porte || ''; porte.onchange = () => { x.porte = porte.value; };
     return el('li', {}, nom, el('span', { className: 'lead', style: 'margin:0;align-self:center', textContent: x.id ? n + ' œuvre' + (n > 1 ? 's' : '') + (i === 0 ? ' · reçoit les œuvres sans salle' : '') : 'nouvelle salle' }),
+      el('label', { className: 't', textContent: 'Habillage de la porte dans le hall' }, porte),
       el('div', { className: 'acts' },
         ...(x.id ? [el('a', { className: 'btn sm ghost', href: '/#salle-' + x.id, target: '_blank', textContent: 'Visiter' })] : []),
         b('↑', 'Monter', () => { [sals[i - 1], sals[i]] = [sals[i], sals[i - 1]]; renderSalles(); }, i === 0),
@@ -534,12 +554,45 @@ $('salAdd').onclick = () => { sals.push({ id: '', nom: '' }); renderSalles(); $(
 $('salSave').onclick = async () => {
   const m = $('salM'), list = sals.filter(x => x.nom.trim());
   if (!list.length) { say(m, 'Donnez un nom à au moins une salle.', 'err'); return; }
-  try { const d = await send('salles', 'PUT', { salles: list.map(x => ({ id: x.id, nom: x.nom })) }); state = await api('state'); sals = state.salles.map(x => ({ id: x.id, nom: x.nom })); renderSalles(); render(); say(m, 'Salles enregistrées : les portes du hall sont à jour.', 'ok'); }
+  try { const d = await send('salles', 'PUT', { salles: list.map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '' })) }); state = await api('state'); sals = state.salles.map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '' })); renderTextes(); renderSalles(); render(); say(m, 'Salles enregistrées : les portes du hall sont à jour.', 'ok'); }
   catch (e) { say(m, e.message, 'err'); }
 };
 // Décor : l'espace choisi (hall ou salle) s'affiche dans l'aperçu
 const spaceDecor = sp => sp ? ((salList().find(x => x.id === sp) || {}).decor || {}) : (state.decor || {});
 $('dSpace').onchange = () => { const sp = $('dSpace').value; saved = { ...DECOR0, ...spaceDecor(sp) }; deco = { ...saved }; renderDeco(); $('apercu').src = '/?apercu=1#' + (sp ? 'salle-' + sp : 'hall'); say($('decoM'), ''); };
+
+// ---------- Textes dans les espaces ----------
+let txs = [];
+const PLACES = [['fond-gauche', 'Mur du fond, à gauche'], ['fond-centre', 'Mur du fond, au centre'], ['fond-droite', 'Mur du fond, à droite'], ['entree-gauche', 'Mur d\'entrée, à gauche'], ['entree-droite', 'Mur d\'entrée, à droite']];
+const STYLES = [['neon', 'Néon lumineux'], ['plaque', 'Plaque claire'], ['elegant', 'Écriture élégante']];
+function renderTextes() {
+  const opt = (v, t) => el('option', { value: v, textContent: t });
+  const sel = (lab, list, v, fn) => { const s = el('select', { ariaLabel: lab }); s.replaceChildren(...list.map(([a, b]) => opt(a, b))); s.value = v; s.onchange = () => fn(s.value); return el('label', {}, lab, s); };
+  $('txL').replaceChildren(...txs.map((t, i) => {
+    const ta = el('textarea', { value: t.texte, maxLength: 240, placeholder: 'Votre phrase', ariaLabel: 'Texte' }); ta.oninput = () => { t.texte = ta.value; };
+    const sg = el('input', { type: 'checkbox', checked: t.signature !== false }); sg.style.width = 'auto'; sg.onchange = () => { t.signature = sg.checked; };
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' }); del.onclick = () => { txs.splice(i, 1); renderTextes(); };
+    return el('li', {},
+      sel('Espace', [['', 'Hall d\'accueil'], ...salList().map(x => [x.id, 'Salle : ' + x.nom])], t.espace || '', v => { t.espace = v; }),
+      sel('Emplacement', PLACES, t.place, v => { t.place = v; }),
+      el('label', { className: 't' }, 'Texte (passez à la ligne pour couper la phrase)', ta),
+      sel('Style', STYLES, t.style, v => { t.style = v; }),
+      el('label', { style: 'flex-direction:row;align-items:center;gap:8px;display:flex' }, sg, 'Signer TC'),
+      el('div', { className: 'acts' }, ...(t.espace ? [el('a', { className: 'btn sm ghost', href: '/#salle-' + t.espace, target: '_blank', textContent: 'Voir' })] : [el('a', { className: 'btn sm ghost', href: '/#hall', target: '_blank', textContent: 'Voir' })]), del));
+  }));
+  $('txAdd').disabled = txs.length >= 30;
+}
+$('txAdd').onclick = () => {
+  const used = new Set(txs.map(t => t.espace + '|' + t.place)), free = PLACES.find(([p]) => !used.has('|' + p));
+  txs.push({ id: 't' + Date.now().toString(36).slice(-6), espace: '', place: free ? free[0] : 'fond-droite', texte: '', style: 'neon', signature: true });
+  renderTextes(); $('txL').lastChild.querySelector('textarea').focus();
+};
+$('txSave').onclick = async () => {
+  const m = $('txM'), seen = new Set();
+  for (const t of txs) { if (!t.texte.trim()) continue; const k = t.espace + '|' + t.place; if (seen.has(k)) { say(m, 'Deux textes sont sur le même emplacement : changez-en un.', 'err'); return; } seen.add(k); }
+  try { await send('textes', 'PUT', { textes: txs.filter(t => t.texte.trim()) }); state = await api('state'); txs = (state.textes || []).map(t => ({ ...t })); renderTextes(); say(m, 'Textes enregistrés : ils sont en place dans le musée.', 'ok'); }
+  catch (e) { say(m, e.message, 'err'); }
+};
 
 // ---------- Écran : autres sites ----------
 let liens = [];

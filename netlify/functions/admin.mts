@@ -6,7 +6,8 @@ import { artworks, comments, favorites, guestbook, guests, museum, profiles, vis
 import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
 import { getDecor, getHabillages, setDecor, setHabillages } from "../../lib/decor.js";
 import { getEcran, setEcran } from "../../lib/ecran.js";
-import { getSalles, MAX_SALLES, SALLE_ID, setSalles, slug } from "../../lib/salles.js";
+import { getSalles, MAX_SALLES, PORTE_OK, SALLE_ID, setSalles, slug } from "../../lib/salles.js";
+import { getTextes, setTextes } from "../../lib/textes.js";
 import { cleanDecor as cleanDecorSrv } from "../../lib/decor.js";
 
 const TYPES: Record<string, string> = {
@@ -106,7 +107,7 @@ export default async (req: Request) => {
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
     const depotLeft = await importDepot(url.origin).catch(() => 0);
-    const [art, places, pending, published, decor, habillages, ecran, salles] = await Promise.all([
+    const [art, places, pending, published, decor, habillages, ecran, salles, textes] = await Promise.all([
       listArtworks(),
       getPlaces(),
       db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
@@ -115,9 +116,11 @@ export default async (req: Request) => {
       getHabillages(),
       getEcran(),
       getSalles(),
+      getTextes(),
     ]);
     return json({
       salles,
+      textes,
       email: auth.user.email,
       depotLeft,
       decor,
@@ -154,6 +157,12 @@ export default async (req: Request) => {
     }
   }
 
+  // Textes posés dans les espaces
+  if (res === "textes" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json({ textes: await setTextes(b.textes) });
+  }
+
   // Écran : liens vers les autres sites de l'artiste
   if (res === "ecran" && m === "PUT") {
     const b = await req.json().catch(() => ({}));
@@ -173,7 +182,7 @@ export default async (req: Request) => {
         const old = SALLE_ID.test(String(s?.id ?? "")) ? byId.get(String(s.id)) : undefined;
         const id = old && !taken.has(old.id) ? old.id : slug(nom, new Set([...taken, ...byId.keys()]));
         taken.add(id);
-        return [{ id, nom, decor: old ? old.decor : cleanDecorSrv(cur[0]?.decor) }];
+        return [{ id, nom, decor: old ? old.decor : cleanDecorSrv(cur[0]?.decor), porte: PORTE_OK(s?.porte) ? String(s.porte) : "" }];
       });
       if (!next.length) return json({ error: "Gardez au moins une salle" }, 400);
       await setSalles(next);
