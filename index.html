@@ -606,7 +606,8 @@ function build(list){
  const np=new THREE.PointLight(PINK,.7,9,2);np.position.set(-2,3.4,-L+1);S.add(np);const nc=new THREE.PointLight(CYAN,.7,9,2);nc.position.set(2,3.4,-L+1);S.add(nc);
  // Bancs de musée au centre
  const leatherM=std({color:0x2d1f1a,roughness:.55}),legM=std({color:0x9a958d,roughness:.3,metalness:.8});
- for(let k=1;k<n;k+=2){const z=-4-k*STEP;const cu=box(leatherM,0,.42,z,.55,.09,2.2);cu.userData.b=obstacles.length;benches.push(cu);box(legM,0,.2,z-.9,.5,.38,.05);box(legM,0,.2,z+.9,.5,.38,.05);
+ // Bancs seulement dans les salles : le hall d'accueil reste dégagé devant l'écran
+ for(let k=1;SALLE&&k<n;k+=2){const z=-4-k*STEP;const cu=box(leatherM,0,.42,z,.55,.09,2.2);cu.userData.b=obstacles.length;benches.push(cu);box(legM,0,.2,z-.9,.5,.38,.05);box(legM,0,.2,z+.9,.5,.38,.05);
   obstacles.push({x0:-.3,x1:.3,z0:z-1.12,z1:z+1.12})}
  // Signalétique
  const ttl=SALLE?SALLE.nom.toUpperCase():'MUSÉE NÉON',[tt,td,tcol]=sign(ttl,'#ff2d95','110px Monoton, sans-serif',1100,240);redraws.push(td);
