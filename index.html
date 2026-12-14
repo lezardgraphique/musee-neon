@@ -80,16 +80,18 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   </div>
 </header>
 <div id="toast" role="status"></div>
-<div id="plP" hidden><div class="ph"><b id="plT">Playlist de la salle</b><button type="button" id="plX" aria-label="Fermer la playlist">×</button></div><div id="plF"></div></div>
+<div id="plP" hidden><div class="ph"><b id="plT">Playlist de la salle</b><button type="button" id="plR" aria-expanded="true" aria-label="Réduire le lecteur">–</button><button type="button" id="plX" aria-label="Fermer la playlist">×</button></div><div id="plF"></div></div>
 <style>
 #np{margin:4px 0 0;font-size:13px;color:#bff6ff;display:inline-flex;gap:6px;align-items:center;padding:2px 4px 2px 10px;border:1px solid rgba(34,228,255,.45);border-radius:999px;background:rgba(7,6,12,.6);pointer-events:auto;max-width:min(92vw,420px)}
 #np #npT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #np button{min-height:28px;min-width:28px;padding:0;justify-content:center;border:0;background:transparent;font-size:14px}
 #plB[aria-expanded=true]{background:rgba(34,228,255,.16);border-color:var(--cyan)}
-#plP{position:fixed;left:12px;top:150px;z-index:6;width:min(360px,calc(100vw - 24px));background:#0e0c18;border:1px solid rgba(34,228,255,.55);border-radius:14px;box-shadow:0 0 28px rgba(34,228,255,.2);overflow:hidden}
-#plP .ph{display:flex;justify-content:space-between;align-items:center;padding:6px 6px 6px 12px;font-size:14px}
-#plP .ph button{min-height:32px;width:32px;padding:0;justify-content:center}
-#plP iframe{display:block;width:100%;height:232px;border:0}
+#plP{position:fixed;left:12px;top:150px;z-index:6;width:min(300px,calc(100vw - 24px));background:rgba(14,12,24,.82);backdrop-filter:blur(6px);border:1px solid rgba(34,228,255,.45);border-radius:12px;box-shadow:0 0 18px rgba(34,228,255,.15);overflow:hidden}
+#plP.min{width:auto}#plP.min #plF{height:0}#plP.min #plT{max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#plF{transition:height .25s ease;overflow:hidden}
+#plP .ph{display:flex;gap:4px;align-items:center;padding:3px 4px 3px 10px;font-size:13px}#plP .ph b{flex:1;font-weight:600}
+#plP .ph button{min-height:28px;width:28px;padding:0;justify-content:center;border-color:rgba(255,255,255,.2)}
+#plP iframe{display:block;width:100%;border:0}
 html.apercu #plB,html.apercu #np,html.apercu #plP{display:none!important}
 </style>
 
@@ -1088,19 +1090,23 @@ const warned=new Set();setInterval(()=>{if(!SALLE||APERCU)return;for(const f of 
 document.addEventListener('musee-pret',()=>warned.clear());
 
 // ---------- Playlist en ligne de l'espace (Spotify, Deezer, YouTube, SoundCloud) dans un petit lecteur ----------
-let plLien='';
+let plLien='';window.__roomLen=()=>room?room.LEN:20;
 function embedOf(u){try{const x=new URL(u),h=x.hostname.replace(/^www\./,''),p=x.pathname;
- if(h==='open.spotify.com'){const m=p.match(/\/(playlist|album|track|artist|show|episode)\/([A-Za-z0-9]+)/);if(m)return {src:`https://open.spotify.com/embed/${m[1]}/${m[2]}?theme=0`,h:232}}
- if(/deezer\.com$/.test(h)){const m=p.match(/\/(playlist|album|track|artist)\/(\d+)/);if(m)return {src:`https://widget.deezer.com/widget/dark/${m[1]}/${m[2]}`,h:232}}
- if(/youtube\.com$/.test(h)){const l=x.searchParams.get('list'),v=x.searchParams.get('v');if(l)return {src:`https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(l)}`,h:200};if(v)return {src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(v)}`,h:200}}
- if(h==='youtu.be')return {src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(p.slice(1))}`,h:200};
- if(/soundcloud\.com$/.test(h))return {src:`https://w.soundcloud.com/player/?url=${encodeURIComponent(u)}&color=%23ff2d95&visual=false`,h:232}}catch(e){}return null}
+ if(h==='open.spotify.com'){const m=p.match(/\/(playlist|album|track|artist|show|episode)\/([A-Za-z0-9]+)/);if(m)return {src:`https://open.spotify.com/embed/${m[1]}/${m[2]}?theme=0`,h:80}}
+ if(/deezer\.com$/.test(h)){const m=p.match(/\/(playlist|album|track|artist)\/(\d+)/);if(m)return {src:`https://widget.deezer.com/widget/dark/${m[1]}/${m[2]}?tracklist=false`,h:92}}
+ if(/youtube\.com$/.test(h)){const l=x.searchParams.get('list'),v=x.searchParams.get('v');if(l)return {src:`https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(l)}`,h:150};if(v)return {src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(v)}`,h:150}}
+ if(h==='youtu.be')return {src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(p.slice(1))}`,h:150};
+ if(/soundcloud\.com$/.test(h))return {src:`https://w.soundcloud.com/player/?url=${encodeURIComponent(u)}&color=%23ff2d95&visual=false&show_artwork=false&show_comments=false`,h:120}}catch(e){}return null}
 function playlistLink(u){const nu=u&&embedOf(u)?u:'';if(nu!==plLien)closePl();plLien=nu;const b=$('plB');b.hidden=!plLien||APERCU;if(!plLien)closePl()}
-function closePl(){$('plP').hidden=true;$('plF').replaceChildren();$('plB').setAttribute('aria-expanded','false')}
+function closePl(){$('plP').hidden=true;$('plP').classList.remove('min');$('plF').style.height='';$('plR').textContent='–';$('plF').replaceChildren();$('plB').setAttribute('aria-expanded','false')}
 $('plB').onclick=()=>{if(!$('plP').hidden){closePl();return}const e=embedOf(plLien);if(!e)return;
  const f=document.createElement('iframe');f.src=e.src;f.style.height=e.h+'px';f.allow='autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';f.loading='lazy';f.title='Playlist de l\u2019espace';
  $('plF').replaceChildren(f);$('plP').style.top=Math.round(document.querySelector('header').getBoundingClientRect().bottom+6)+'px';$('plT').textContent='Playlist · '+(SALLE?SALLE.nom:'Hall d\u2019accueil');$('plP').hidden=false;$('plB').setAttribute('aria-expanded','true')};
 $('plX').onclick=closePl;
+// Réduire : le lecteur devient une simple pastille (la musique continue), un clic le rouvre
+$('plR').onclick=()=>{const p=$('plP'),f=$('plF'),mini=!p.classList.contains('min');const ifr=f.querySelector('iframe');
+ if(mini){f.style.height=f.offsetHeight+'px';requestAnimationFrame(()=>{f.style.height='0px'})}else f.style.height=(ifr?ifr.offsetHeight:0)+'px';
+ p.classList.toggle('min',mini);$('plR').textContent=mini?'+':'–';$('plR').setAttribute('aria-expanded',String(!mini));$('plR').setAttribute('aria-label',mini?'Agrandir le lecteur':'Réduire le lecteur')};
 
 // ---------- Ambiance sonore propre à chaque espace (générée en direct, sans fichier à télécharger) ----------
 {let ac=null,master=null,cur=null,want='aucune',on=false;try{on=localStorage.getItem('mn-son')==='1'}catch(e){}
@@ -1109,6 +1115,16 @@ $('plX').onclick=closePl;
  const white=(sec=2)=>{const b=ac.createBuffer(1,ac.sampleRate*sec,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b};
  function src(buf,loop=true){const s=ac.createBufferSource();s.buffer=buf;s.loop=loop;return s}
  function filt(type,f,q=.7){const x=ac.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;return x}
+ // Acoustique de la pièce : le son passe par une réverbération calculée selon la taille de l'espace
+ // (un hall court sonne plus sec qu'une longue galerie), avec des aigus adoucis, comme diffusé par des haut-parleurs du plafond
+ let rev=null,wet=null,dry=null,revLen=0;
+ function ir(sec){const n=Math.floor(ac.sampleRate*sec),b=ac.createBuffer(2,n,ac.sampleRate);
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);let lp=0;for(let i=0;i<n;i++){const t=i/n,e=Math.pow(1-t,2.6)*(i<ac.sampleRate*.012?i/(ac.sampleRate*.012):1);lp+=(Math.random()*2-1-lp)*(.55-.4*t);d[i]=lp*e*(.9+.1*Math.sin(i*.0007+c))}}return b}
+ function room(){if(!rev)return;const len=Math.round(((window.__roomLen&&window.__roomLen())||20)/4);if(len===revLen)return;revLen=len;rev.buffer=ir(Math.min(3.6,1.3+len*.12))}
+ function ensureAc(){if(ac)return true;try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return false}
+  master=ac.createGain();master.gain.value=.6;const hc=ac.createBiquadFilter();hc.type='lowpass';hc.frequency.value=6500;master.connect(hc);
+  dry=ac.createGain();dry.gain.value=.5;rev=ac.createConvolver();wet=ac.createGain();wet.gain.value=.62;
+  hc.connect(dry).connect(ac.destination);hc.connect(rev);rev.connect(wet).connect(ac.destination);revLen=0;room();return true}
  function make(kind){const out=ac.createGain();out.gain.value=0;out.connect(master);const stops=[],timers=[];
   const chain=(s,...n)=>{let a=s;for(const b of n){a.connect(b);a=b}a.connect(out);s.start&&s.start();stops.push(s)};
   const every=(fn,a,b)=>{const t=()=>{fn();timers.push(setTimeout(t,a+Math.random()*(b-a)))};timers.push(setTimeout(t,a))};
@@ -1132,7 +1148,7 @@ $('plX').onclick=closePl;
  let pl=null,au=null,pi=0,order=[];
  const npP=$('np'),npT=$('npT');
  function stopTrack(){if(!au)return;const a=au;au=null;let v=a.volume;const t=setInterval(()=>{v-=.08;if(v<=0){clearInterval(t);a.pause();a.src=''}else a.volume=v},60);npP.hidden=true}
- function playTrack(){if(!pl||!pl.pistes.length)return;const p=pl.pistes[order[pi%order.length]];stopTrack();const a=new Audio('/api/audio/'+p.key);a.volume=0;au=a;
+ function playTrack(){if(!pl||!pl.pistes.length)return;const p=pl.pistes[order[pi%order.length]];stopTrack();const a=new Audio('/api/audio/'+p.key);a.volume=0;au=a;if(ensureAc()){try{ac.resume();ac.createMediaElementSource(a).connect(master)}catch(e){}}
   a.onended=()=>{if(au===a){pi++;playTrack()}};a.onerror=()=>{if(au===a){pi++;if(pi<order.length*2)playTrack()}};
   a.play().then(()=>{let v=0;const t=setInterval(()=>{v=Math.min(.85,v+.06);a.volume=v;if(v>=.85||au!==a)clearInterval(t)},60)}).catch(()=>{});npT.textContent=p.titre;npP.hidden=false}
  $('npN').onclick=()=>{pi++;playTrack()};
@@ -1140,9 +1156,9 @@ $('plX').onclick=closePl;
  function sync(){if(on&&music()&&!document.hidden){if(cur){cur.stop();cur=null}if(!au)playTrack();else if(au.paused)au.play().catch(()=>{});return}
   if(au)stopTrack();
   if(!on||want==='aucune'||document.hidden){if(cur){cur.stop();cur=null}return}
-  if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination)}catch(e){return}}
+  if(!ensureAc())return;
   if(ac.state==='suspended')ac.resume();if(cur&&cur.kind===want)return;if(cur)cur.stop();cur={kind:want,stop:make(want)}}
- window.__ambiance=(k,p)=>{want=k||'aucune';sonB.hidden=APERCU;
+ window.__ambiance=(k,p)=>{want=k||'aucune';sonB.hidden=APERCU;if(ac)room();
   const key=p&&p.pistes?p.pistes.map(x=>x.key).join(','):'';if(key!==(pl&&pl.key)){if(au)stopTrack();pl=p&&p.pistes.length?{...p,key}:null;pi=0;
    order=pl?pl.pistes.map((_,i)=>i):[];if(pl&&pl.aleatoire)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}}
   playlistLink(p&&p.lien);sync()};
