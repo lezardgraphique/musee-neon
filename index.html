@@ -953,13 +953,21 @@ function cutout(key){if(cutouts.has(key))return cutouts.get(key);const p=loadImg
  const [o,og]=cv(cw,ch);og.drawImage(c,x0,y0,cw,ch,0,0,cw,ch);
  // milieu des pieds : centre des pixels opaques des dernières lignes
  let sx=0,sn=0;const od=og.getImageData(0,Math.floor(ch*.93),cw,ch-Math.floor(ch*.93)).data;for(let i=3,p=0;i<od.length;i+=4,p++)if(od[i]>128){sx+=p%cw;sn++}
- return {c:o,w:cw,h:ch,foot:sn?sx/sn:cw/2}});cutouts.set(key,p);p.catch(()=>cutouts.delete(key));return p}
+ // Style illustré (pas une vraie photo) : détails adoucis, couleurs en aplats, liseré néon autour de la silhouette
+ const P=16,[st,sg]=cv(cw+2*P,ch+2*P),[f,fg]=cv(cw,ch);fg.filter='blur(1.8px) saturate(1.25) contrast(1.08)';fg.drawImage(o,0,0);fg.filter='none';
+ const fd=fg.getImageData(0,0,cw,ch),q=fd.data,L=5,step=255/(L-1);
+ for(let i=0;i<q.length;i+=4){if(q[i+3]<10)continue;const lum=(q[i]+q[i+1]+q[i+2])/765;for(let c=0;c<3;c++){const v=q[i+c],pv=Math.round(v/step)*step;q[i+c]=v*.22+pv*.78}
+  // ombres teintées violet, comme sous les néons
+  if(lum<.35){const k=(.35-lum)/.35*.35;q[i]=q[i]+(70-q[i])*k;q[i+1]=q[i+1]+(30-q[i+1])*k;q[i+2]=q[i+2]+(90-q[i+2])*k}q[i+3]=q[i+3]>110?255:q[i+3]}
+ fg.putImageData(fd,0,0);
+ sg.shadowColor='#ff2d95';sg.shadowBlur=14;sg.drawImage(f,P,P);sg.drawImage(f,P,P);sg.shadowColor='#22e4ff';sg.shadowBlur=4;sg.drawImage(f,P,P);sg.shadowBlur=0;sg.drawImage(f,P,P);
+ return {c:st,w:cw+2*P,h:ch+2*P,foot:(sn?sx/sn:cw/2)+P,pad:P}});cutouts.set(key,p);p.catch(()=>cutouts.delete(key));return p}
 const STAFF_H=1.72;
 function photoStaff(v,kind,c){if(!v.g.parent)return;
  if(!v.bb){v.bb=new THREE.Group();v.bb.position.copy(v.g.position);v.g.parent.add(v.bb);v.mpx=null}
- if(kind==='corps')v.mpx=STAFF_H/c.h;const mpx=v.mpx||STAFF_H/c.h;
+ const ph=c.h-2*(c.pad||0);if(kind==='corps')v.mpx=STAFF_H/ph;const mpx=v.mpx||STAFF_H/ph;
  const t=new THREE.CanvasTexture(c.c);t.anisotropy=maxAniso;const m=new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,depthWrite:true,opacity:kind==='corps'?1:0,color:0xf2efe9});
- const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),m);pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2,0);v.bb.add(pl);v[kind]=pl;
+ const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),m);pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2-(c.pad||0)*mpx,0);v.bb.add(pl);v[kind]=pl;
  if(kind==='corps'){v.body.visible=false;v.salutT=0}dirty=true}
 // Animation du personnel : respiration, léger balancement, petit signe quand on approche ; toujours tourné vers le visiteur
 let staffT=0;
