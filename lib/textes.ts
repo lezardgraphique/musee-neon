@@ -2,11 +2,12 @@
 import { getStore } from "@netlify/blobs";
 
 export const PLACES = ["fond-gauche", "fond-centre", "fond-droite", "entree-gauche", "entree-droite"] as const;
-export const STYLES = ["neon", "plaque", "elegant"] as const;
-export type Texte = { id: string; espace: string; place: string; texte: string; style: string; signature: boolean };
+export const STYLES = ["neon", "peint", "grave"] as const;
+const OLD: Record<string, string> = { plaque: "grave", elegant: "peint" };
+export type Texte = { id: string; espace: string; place: string; texte: string; style: string; couleur: string; signature: boolean };
 
 export const TEXTES0: Texte[] = [
-  { id: "t1", espace: "", place: "fond-gauche", texte: "Les bons prompts font les bons amis", style: "neon", signature: true },
+  { id: "t1", espace: "", place: "fond-gauche", texte: "Les bons prompts font les bons amis", style: "neon", couleur: "", signature: true },
 ];
 
 const clip = (v: unknown, n: number) => String(v ?? "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
@@ -19,7 +20,8 @@ export function cleanTextes(v: unknown): Texte[] {
       espace: /^[a-z0-9-]{0,40}$/.test(String(t?.espace ?? "")) ? String(t?.espace ?? "") : "",
       place: (PLACES as readonly string[]).includes(t?.place) ? t.place : "fond-gauche",
       texte: clip(t?.texte, 240),
-      style: (STYLES as readonly string[]).includes(t?.style) ? t.style : "neon",
+      style: (STYLES as readonly string[]).includes(OLD[t?.style] ?? t?.style) ? (OLD[t?.style] ?? t.style) : "neon",
+      couleur: /^#[0-9a-f]{6}$/i.test(String(t?.couleur ?? "")) ? String(t.couleur).toLowerCase() : "",
       signature: t?.signature !== false,
     }))
     .filter((t) => {

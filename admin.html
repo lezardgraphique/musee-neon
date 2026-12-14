@@ -564,19 +564,27 @@ $('dSpace').onchange = () => { const sp = $('dSpace').value; saved = { ...DECOR0
 // ---------- Textes dans les espaces ----------
 let txs = [];
 const PLACES = [['fond-gauche', 'Mur du fond, à gauche'], ['fond-centre', 'Mur du fond, au centre'], ['fond-droite', 'Mur du fond, à droite'], ['entree-gauche', 'Mur d\'entrée, à gauche'], ['entree-droite', 'Mur d\'entrée, à droite']];
-const STYLES = [['neon', 'Néon lumineux'], ['plaque', 'Plaque claire'], ['elegant', 'Écriture élégante']];
+const STYLES = [['neon', 'Néon lumineux'], ['peint', 'Peint sur le mur'], ['grave', 'Gravé dans le mur']];
+const TCOULS = [['', 'Couleur des néons'], ['#ff2d95', 'Rose néon'], ['#22e4ff', 'Cyan'], ['#b36bff', 'Violet'], ['#ffd23f', 'Or'], ['#f4ede2', 'Blanc cassé'], ['#1a1622', 'Noir']];
 function renderTextes() {
   const opt = (v, t) => el('option', { value: v, textContent: t });
   const sel = (lab, list, v, fn) => { const s = el('select', { ariaLabel: lab }); s.replaceChildren(...list.map(([a, b]) => opt(a, b))); s.value = v; s.onchange = () => fn(s.value); return el('label', {}, lab, s); };
   $('txL').replaceChildren(...txs.map((t, i) => {
     const ta = el('textarea', { value: t.texte, maxLength: 240, placeholder: 'Votre phrase', ariaLabel: 'Texte' }); ta.oninput = () => { t.texte = ta.value; };
     const sg = el('input', { type: 'checkbox', checked: t.signature !== false }); sg.style.width = 'auto'; sg.onchange = () => { t.signature = sg.checked; };
+    if (t.style === 'plaque') t.style = 'grave'; if (t.style === 'elegant') t.style = 'peint';
+    const sw = el('div', { className: 'sw t', role: 'group', ariaLabel: 'Couleur du texte' });
+    const paint = () => sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.c || '') === (t.couleur || ''))));
+    sw.replaceChildren(...TCOULS.map(([c, n]) => { const b = el('button', { type: 'button', title: n, ariaLabel: n }); b.dataset.c = c; b.style.background = c || 'conic-gradient(#ff2d95,#22e4ff,#b36bff,#ffd23f,#ff2d95)'; b.onclick = () => { t.couleur = c; paint(); }; return b; }),
+      (() => { const i = el('input', { type: 'color', value: t.couleur || '#ff2d95', title: 'Autre couleur', ariaLabel: 'Autre couleur' }); i.oninput = () => { t.couleur = i.value; paint(); }; return i; })());
+    paint();
     const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' }); del.onclick = () => { txs.splice(i, 1); renderTextes(); };
     return el('li', {},
       sel('Espace', [['', 'Hall d\'accueil'], ...salList().map(x => [x.id, 'Salle : ' + x.nom])], t.espace || '', v => { t.espace = v; }),
       sel('Emplacement', PLACES, t.place, v => { t.place = v; }),
       el('label', { className: 't' }, 'Texte (passez à la ligne pour couper la phrase)', ta),
       sel('Style', STYLES, t.style, v => { t.style = v; }),
+      el('label', { className: 't' }, 'Couleur du texte et de la signature', sw),
       el('label', { style: 'flex-direction:row;align-items:center;gap:8px;display:flex' }, sg, 'Signer TC'),
       el('div', { className: 'acts' }, ...(t.espace ? [el('a', { className: 'btn sm ghost', href: '/#salle-' + t.espace, target: '_blank', textContent: 'Voir' })] : [el('a', { className: 'btn sm ghost', href: '/#hall', target: '_blank', textContent: 'Voir' })]), del));
   }));
@@ -584,7 +592,7 @@ function renderTextes() {
 }
 $('txAdd').onclick = () => {
   const used = new Set(txs.map(t => t.espace + '|' + t.place)), free = PLACES.find(([p]) => !used.has('|' + p));
-  txs.push({ id: 't' + Date.now().toString(36).slice(-6), espace: '', place: free ? free[0] : 'fond-droite', texte: '', style: 'neon', signature: true });
+  txs.push({ id: 't' + Date.now().toString(36).slice(-6), espace: '', place: free ? free[0] : 'fond-droite', texte: '', style: 'neon', couleur: '', signature: true });
   renderTextes(); $('txL').lastChild.querySelector('textarea').focus();
 };
 $('txSave').onclick = async () => {

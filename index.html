@@ -375,23 +375,26 @@ function openSites(){const dlg=document.getElementById('sites');const L=ecran.li
   const sp=document.createElement('span');sp.textContent=l.texte||'';a.append(b,sm,sp);li.append(a);return li}));
  if(!dlg.open)dlg.showModal()}
 // Panneau de texte : néon (lumineux), plaque (claire, encadrée) ou élégant (italique sur le mur)
+// Texte posé à même le mur : néon lumineux, peint ou gravé, dans la couleur choisie (sinon celle des néons de l'espace)
 function drawTexte(g,w,h,t,neon){g.clearRect(0,0,w,h);const pad=w*.07,sigH=t.signature?h*.26:0;
- const st=t.style,col=st==='plaque'?'#1d1726':st==='elegant'?'#fff6ec':neon[0];
- // Néon et élégant : voile sombre et doux derrière le texte, pour rester lisible sur un mur habillé
- if(st!=='plaque'){const rg=g.createRadialGradient(w/2,h/2,h*.1,w/2,h/2,w*.62);rg.addColorStop(0,'rgba(5,4,10,.62)');rg.addColorStop(.7,'rgba(5,4,10,.4)');rg.addColorStop(1,'rgba(5,4,10,0)');g.fillStyle=rg;g.fillRect(0,0,w,h)}
- if(st==='plaque'){g.fillStyle='#f4efe6';g.beginPath();g.roundRect(6,6,w-12,h-12,18);g.fill();g.strokeStyle='#b99a5b';g.lineWidth=5;g.beginPath();g.roundRect(22,22,w-44,h-44,10);g.stroke()}
- const fam=st==='neon'?'Outfit, sans-serif':'"Cormorant Garamond", Georgia, serif',wt=st==='neon'?'600 ':st==='elegant'?'italic 500 ':'italic 600 ';
+ const st=t.style==='plaque'?'grave':t.style==='elegant'?'peint':t.style,col=t.couleur||(st==='neon'?neon[0]:st==='grave'?'#d9c79f':'#f4ede2');
+ const fam=st==='neon'?'Outfit, sans-serif':'"Cormorant Garamond", Georgia, serif',wt=st==='neon'?'600 ':st==='peint'?'italic 600 ':'700 ';
  const maxW=w-2*pad,maxH=h-2*pad-sigH;let fs=Math.round(h*.3),lines=[];
  for(;fs>18;fs-=4){g.font=wt+fs+'px '+fam;lines=[];for(const para of t.texte.split('\n')){let cur='';for(const word of para.split(' ')){const tt=cur?cur+' '+word:word;if(g.measureText(tt).width>maxW&&cur){lines.push(cur);cur=word}else cur=tt}lines.push(cur)}
   if(lines.length*fs*1.18<=maxH&&lines.every(l=>g.measureText(l).width<=maxW))break}
- g.textAlign='center';g.textBaseline='middle';const y0=pad+(maxH-lines.length*fs*1.18)/2+fs*.59;
- if(st==='neon'){g.shadowColor=col;g.shadowBlur=fs*.45}else if(st==='elegant'){g.shadowColor='rgba(0,0,0,.6)';g.shadowBlur=8}
- g.fillStyle=col;lines.forEach((l,k)=>g.fillText(l,w/2,y0+k*fs*1.18));
- if(st==='neon'){g.shadowBlur=fs*.12;g.fillStyle='#fff';g.globalAlpha=.55;lines.forEach((l,k)=>g.fillText(l,w/2,y0+k*fs*1.18));g.globalAlpha=1}
+ g.textAlign='center';g.textBaseline='middle';const y0=pad+(maxH-lines.length*fs*1.18)/2+fs*.59,each=f=>lines.forEach((l,k)=>f(l,w/2,y0+k*fs*1.18));
+ // Gravure : arête sombre au-dessus, reflet clair en dessous, comme taillé dans le mur
+ const relief=(dx,dy)=>{g.fillStyle='rgba(0,0,0,.6)';each((l,x,y)=>g.fillText(l,x-dx,y-dy));g.fillStyle='rgba(255,255,255,.28)';each((l,x,y)=>g.fillText(l,x+dx,y+dy))};
+ if(st==='grave')relief(0,Math.max(2,fs*.04));
+ if(st==='neon'){g.shadowColor=col;g.shadowBlur=fs*.45}
+ g.fillStyle=col;g.globalAlpha=st==='peint'?.93:1;each((l,x,y)=>g.fillText(l,x,y));g.globalAlpha=1;
+ if(st==='neon'){g.shadowBlur=fs*.12;g.fillStyle='#fff';g.globalAlpha=.45;each((l,x,y)=>g.fillText(l,x,y));g.globalAlpha=1}
  g.shadowBlur=0;
- if(t.signature&&sigImg.complete&&sigImg.naturalWidth){const sh=sigH*.95,sw=sh*sigImg.naturalWidth/sigImg.naturalHeight,[c2,g2]=cv(Math.ceil(sw),Math.ceil(sh));
-  g2.drawImage(sigImg,0,0,sw,sh);g2.globalCompositeOperation='source-in';g2.fillStyle=st==='plaque'?'#3a3340':st==='elegant'?'#fff6ec':neon[1];g2.fillRect(0,0,sw,sh);
-  if(st==='neon'){g.shadowColor=neon[1];g.shadowBlur=18}const sx=w-pad-sw,sy=h-pad*.6-sh;g.drawImage(c2,sx,sy);if(st!=='plaque')g.drawImage(c2,sx,sy);g.shadowBlur=0}}
+ if(t.signature&&sigImg.complete&&sigImg.naturalWidth){const sh=sigH*.95,sw=sh*sigImg.naturalWidth/sigImg.naturalHeight,sc=t.couleur||(st==='neon'?neon[1]:col);
+  const tint=c=>{const [c2,g2]=cv(Math.ceil(sw),Math.ceil(sh));g2.drawImage(sigImg,0,0,sw,sh);g2.globalCompositeOperation='source-in';g2.fillStyle=c;g2.fillRect(0,0,sw,sh);return c2};
+  const sx=w-pad-sw,sy=h-pad*.6-sh,o=Math.max(2,sh*.02);
+  if(st==='grave'){g.drawImage(tint('rgba(0,0,0,.6)'),sx,sy-o);g.drawImage(tint('rgba(255,255,255,.28)'),sx,sy+o)}
+  const c2=tint(sc);if(st==='neon'){g.shadowColor=sc;g.shadowBlur=18;g.drawImage(c2,sx,sy)}g.drawImage(c2,sx,sy);g.shadowBlur=0}}
 function sign(text,color,font,w,h){const [c,g]=cv(w,h);const t=new THREE.CanvasTexture(c);
  const draw=()=>{g.clearRect(0,0,w,h);g.textAlign='center';g.textBaseline='middle';g.font=font;
   // L'enseigne tient toujours dans sa largeur : la police rétrécit pour les noms longs
@@ -498,10 +501,12 @@ function build(list){
  const here=SALLE?SALLE.id:'',neonC=(NEONS[(decor&&decor.neon)||'rose-cyan']||NEONS['rose-cyan']);
  textes.filter(t=>(t.espace||'')===here&&!(t.place==='fond-centre'&&!SALLE&&ecran.liens.length)).forEach(t=>{
   const fond=t.place.startsWith('fond'),centre=t.place==='fond-centre',side=t.place.endsWith('gauche')?-1:1;
-  const pw=centre?4.4:3.1,ph=centre?2.1:1.9,x=centre?0:(fond?side:-side)*Math.min(4.6,W/2-pw/2-.45),z=fond?-L+.07:ZS-.07;
+  const pw=centre?4.4:3.1,ph=centre?2.1:1.9,x=centre?0:(fond?side:-side)*Math.min(4.6,W/2-pw/2-.45),z=fond?-L+.015:ZS-.015;
   const [tc,tg]=cv(1024,Math.round(1024*ph/pw)),tx=new THREE.CanvasTexture(tc);tx.anisotropy=maxAniso;
   const draw=()=>{drawTexte(tg,tc.width,tc.height,t,neonC);tx.needsUpdate=true;dirty=true};draw();redraws.push(draw);if(t.signature&&!sigImg.complete)sigImg.addEventListener('load',draw,{once:true});
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMaterial({map:tx,transparent:true}));m.position.set(x,1.55,z);m.rotation.y=fond?0:Math.PI;S.add(m)});
+  // Le néon brille par lui-même ; peint ou gravé, le texte prend la lumière du mur comme s'il en faisait partie
+  const lit=t.style!=='neon',mat=lit?new THREE.MeshStandardMaterial({map:tx,transparent:true,roughness:.85,metalness:0,polygonOffset:true,polygonOffsetFactor:-2}):new THREE.MeshBasicMaterial({map:tx,transparent:true,polygonOffset:true,polygonOffsetFactor:-2});
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),mat);m.position.set(x,1.55,z);m.rotation.y=fond?0:Math.PI;S.add(m)});
  // Œuvres
  const poolM=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.55});
  const shadowM=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.22,depthWrite:false});
