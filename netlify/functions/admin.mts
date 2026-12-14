@@ -6,7 +6,8 @@ import { artworks, comments, favorites, guestbook, guests, museum, profiles, vis
 import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
 import { getDecor, getHabillages, setDecor, setHabillages } from "../../lib/decor.js";
 import { getEcran, setEcran } from "../../lib/ecran.js";
-import { getSalles, MAX_SALLES, PORTE_OK, SALLE_ID, setSalles, slug } from "../../lib/salles.js";
+import { cleanDate, cleanIntro, getSalles, MAX_SALLES, PORTE_OK, SALLE_ID, setSalles, slug } from "../../lib/salles.js";
+import { ART_KEY, AUDIO_KEY, getAccueil, getExtras, IMG_OK, setAccueil, setExtra } from "../../lib/accueil.js";
 import { getTextes, setTextes } from "../../lib/textes.js";
 import { cleanDecor as cleanDecorSrv } from "../../lib/decor.js";
 
@@ -107,7 +108,7 @@ export default async (req: Request) => {
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
     const depotLeft = await importDepot(url.origin).catch(() => 0);
-    const [art, places, pending, published, decor, habillages, ecran, salles, textes] = await Promise.all([
+    const [art, places, pending, published, decor, habillages, ecran, salles, textes, extras, accueil] = await Promise.all([
       listArtworks(),
       getPlaces(),
       db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
@@ -117,10 +118,14 @@ export default async (req: Request) => {
       getEcran(),
       getSalles(),
       getTextes(),
+      getExtras(),
+      getAccueil(),
     ]);
     return json({
       salles,
       textes,
+      extras,
+      accueil,
       email: auth.user.email,
       depotLeft,
       decor,
@@ -157,6 +162,45 @@ export default async (req: Request) => {
     }
   }
 
+  // Œuvre : phare, vitrine, esquisse
+  if (res === "extras" && idStr && ART_KEY.test(idStr) && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    const patch: Record<string, unknown> = {};
+    if (b.phare !== undefined) patch.phare = b.phare === true;
+    if (b.vitrine !== undefined) patch.vitrine = b.vitrine === true;
+    if (b.esquisse !== undefined) patch.esquisse = IMG_OK(b.esquisse) ? b.esquisse : "";
+    return json(await setExtra(idStr, patch as any));
+  }
+
+  // Audioguide : enregistrement de l'artiste pour une œuvre (fichier ou micro)
+  if (res === "audio" && idStr && ART_KEY.test(idStr)) {
+    const old = (await getExtras())[idStr]?.audio;
+    if (m === "POST") {
+      const form = await req.formData().catch(() => null);
+      const file = form?.get("audio");
+      if (!form || !(file instanceof File)) return json({ error: "Son manquant" }, 400);
+      const AT: Record<string, string> = { "audio/webm": "webm", "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "m4a", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav" };
+      const type = file.type.split(";")[0];
+      const ext = AT[type];
+      if (!ext) return json({ error: "Format accepté : MP3, M4A, OGG, WAV ou WebM" }, 400);
+      if (file.size > 8 * 1024 * 1024) return json({ error: "Son trop lourd (8 Mo maximum, environ 8 minutes)" }, 400);
+      const key = `audio-${crypto.randomUUID()}.${ext}`;
+      await getStore("oeuvres").set(key, await file.arrayBuffer(), { metadata: { contentType: ext === "m4a" ? "audio/mp4" : ext === "mp3" ? "audio/mpeg" : "audio/" + ext } });
+      if (old && AUDIO_KEY.test(old)) await getStore("oeuvres").delete(old).catch(() => {});
+      return json(await setExtra(idStr, { audio: key }), 201);
+    }
+    if (m === "DELETE") {
+      if (old && AUDIO_KEY.test(old)) await getStore("oeuvres").delete(old).catch(() => {});
+      return json(await setExtra(idStr, { audio: "" }));
+    }
+  }
+
+  // Accueil : vernissage en direct et boutique
+  if (res === "accueil" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json(await setAccueil(b));
+  }
+
   // Textes posés dans les espaces
   if (res === "textes" && m === "PUT") {
     const b = await req.json().catch(() => ({}));
@@ -182,7 +226,7 @@ export default async (req: Request) => {
         const old = SALLE_ID.test(String(s?.id ?? "")) ? byId.get(String(s.id)) : undefined;
         const id = old && !taken.has(old.id) ? old.id : slug(nom, new Set([...taken, ...byId.keys()]));
         taken.add(id);
-        return [{ id, nom, decor: old ? old.decor : cleanDecorSrv(cur[0]?.decor), porte: PORTE_OK(s?.porte) ? String(s.porte) : "" }];
+        return [{ id, nom, decor: old ? old.decor : cleanDecorSrv(cur[0]?.decor), porte: PORTE_OK(s?.porte) ? String(s.porte) : "", intro: cleanIntro(s?.intro ?? old?.intro), debut: cleanDate(s?.debut), fin: cleanDate(s?.fin) }];
       });
       if (!next.length) return json({ error: "Gardez au moins une salle" }, 400);
       await setSalles(next);

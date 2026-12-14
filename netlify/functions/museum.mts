@@ -8,10 +8,11 @@ import { getDecor } from "../../lib/decor.js";
 import { getEcran } from "../../lib/ecran.js";
 import { getSalles } from "../../lib/salles.js";
 import { getTextes } from "../../lib/textes.js";
+import { getAccueil, getExtras } from "../../lib/accueil.js";
 
 // Contenu public du musée : œuvres, taille de la salle, notes moyennes
 export default async () => {
-  const [rows, settings, ratings, imported, decor, ecran, salles, textes] = await Promise.all([
+  const [rows, settings, ratings, imported, decor, ecran, salles, textes, extras, accueil] = await Promise.all([
     db.select().from(artworks).orderBy(asc(artworks.wing), asc(artworks.position), asc(artworks.id)),
     db.select().from(museum).where(eq(museum.id, 1)),
     db
@@ -24,6 +25,8 @@ export default async () => {
     getEcran(),
     getSalles(),
     getTextes(),
+    getExtras(),
+    getAccueil(),
   ]);
   return json({
     // Fichiers du dépôt déjà copiés dans la base : la page ne les affiche plus depuis oeuvres.json
@@ -33,6 +36,7 @@ export default async () => {
     ecran,
     salles,
     textes,
+    accueil,
     places: settings[0]?.places ?? 0,
     artworks: rows.map((r) => ({
       key: "a" + r.id,
@@ -45,6 +49,11 @@ export default async () => {
       salle: r.salle,
       pos: r.position,
       src: "/api/image/" + encodeURIComponent(r.imageKey),
+      // Œuvre phare, en vitrine, esquisse liée, audioguide enregistré
+      ...(() => {
+        const e = extras["a" + r.id];
+        return e ? { phare: e.phare, vitrine: e.vitrine, esquisse: e.esquisse, audio: e.audio ? "/api/audio/" + e.audio : "" } : {};
+      })(),
     })),
     ratings: Object.fromEntries(ratings.map((r) => [r.key, { avg: Math.round(r.avg * 10) / 10, n: r.n }])),
   });

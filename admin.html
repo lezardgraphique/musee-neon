@@ -116,6 +116,9 @@ input[type=range]{padding:0;accent-color:var(--pink)}
 .pane{display:flex;flex-direction:column;gap:18px}.pane[hidden]{display:none}
 .pl{margin:4px 0 0}
 .chk{display:flex!important;flex-direction:row!important;gap:10px;align-items:flex-start}.chk input{width:auto;margin-top:3px}
+details.mv{border:1px solid rgba(255,45,149,.3);border-radius:10px;padding:8px 12px;margin-top:10px;display:grid;gap:10px}
+details.mv[open]{padding-bottom:12px}details.mv summary{cursor:pointer;font-weight:600;color:#ffd6ec;min-height:32px;display:flex;align-items:center}
+details.mv .f{margin-top:4px}
 </style>
 </head>
 <body>
@@ -245,6 +248,10 @@ input[type=range]{padding:0;accent-color:var(--pink)}
         <label class="chk full"><input type="checkbox" id="dReel"> <span><b>Rendu musée réaliste</b> : lumière plus naturelle, comme photographiée, sans cônes de lumière visibles, avec des ombres plus marquées sous les cadres et un léger vignettage. Vos œuvres, néons et portes gardent leurs vraies couleurs.</span></label>
         <label>Cadres des œuvres<select id="dCadre">
           <option value="auto">Noir pour les photos, bois pour les dessins</option><option value="noir">Noir mat pour toutes</option><option value="bois">Bois foncé</option><option value="chene">Chêne clair</option><option value="dore">Doré classique</option><option value="blanc">Blanc galerie</option><option value="aucun">Sans cadre (passe-partout seul)</option></select></label>
+        <label class="chk full"><input type="checkbox" id="dCire"> <span><b>Sol ciré</b> : reflets de la verrière, des néons et des œuvres dans le sol</span></label>
+        <label class="chk full"><input type="checkbox" id="dCord"> <span><b>Cordons</b> devant les œuvres (poteaux laiton, corde de velours)</span></label>
+        <label class="chk full"><input type="checkbox" id="dDet"> <span><b>Détails de sécurité</b> : panneau Sortie, extincteurs, prises</span></label>
+        <label>Ambiance sonore<select id="dAmb"><option value="aucune">Aucune</option><option value="musee">Rumeur de musée et pas</option><option value="pluie">Pluie sur la verrière</option><option value="musique">Musique douce</option><option value="nuit">Ville la nuit</option></select></label>
         <p class="lead full" style="margin:0">Pour une salle très réaliste : rendu réaliste, néons à 20 % ou moins, sol parquet ou marbre, plafond verrière. Ces réglages ne touchent que l'espace choisi.</p>
       </fieldset>
     </div>
@@ -255,7 +262,24 @@ input[type=range]{padding:0;accent-color:var(--pink)}
     </div>
     <p class="msg" id="decoM" role="status"></p>
   </section>
-    <section aria-labelledby="hTx">
+    <section aria-labelledby="hAc">
+    <h2 id="hAc">Accueil : vernissage et boutique</h2>
+    <p class="lead">Un vernissage annoncé s'affiche en haut du musée avec un compte à rebours (jusqu'à 45 jours avant), puis « en cours » pendant sa durée. La boutique est un comptoir dans le hall.</p>
+    <div class="f">
+      <label>Titre du vernissage<input id="vT" maxlength="80" placeholder="Vernissage « Paris néon »"></label>
+      <label>Date et heure (heure de Paris)<input id="vD" type="datetime-local"></label>
+      <label>Durée (heures)<input id="vH" type="number" min="0.5" max="12" step="0.5" value="2"></label>
+    </div>
+    <h3 style="margin:16px 0 6px;font-size:16px">Articles de la boutique</h3>
+    <ul class="links" id="bqL"></ul>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="bqAdd" type="button">+ Ajouter un article</button>
+      <button class="main" id="acSave" type="button">Enregistrer l'accueil</button>
+    </div>
+    <p class="msg" id="acM" role="status"></p>
+  </section>
+
+  <section aria-labelledby="hTx">
     <h2 id="hTx">Textes dans les espaces</h2>
     <p class="lead">Posez une phrase sur un emplacement prévu du hall ou d'une salle : à gauche, au centre ou à droite du mur du fond, ou de part et d'autre de l'entrée. Un texte par emplacement, 240 caractères au plus. La taille va de 50 à 150 % ; sur les côtés, un texte trop grand se réduit pour ne pas couvrir l'écran ou la porte. Le centre du fond du hall est pris par l'écran tant qu'il est affiché.</p>
     <ul class="links" id="txL"></ul>
@@ -366,12 +390,12 @@ async function enter() {
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests(); loadJournal();
   liens = ((state.ecran && state.ecran.liens) || []).map(l => ({ ...l })); $('scT').value = (state.ecran && state.ecran.titre) || ''; renderLinks();
-  sals = salList().map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '' })); renderSalles(); txs = (state.textes || []).map(t => ({ ...t })); renderTextes();
+  sals = salList().map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })); renderSalles(); txs = (state.textes || []).map(t => ({ ...t })); renderTextes(); renderAccueil();
   saved = { ...DECOR0, ...spaceDecor($('dSpace').value) }; deco = { ...saved }; renderDeco(); pushDeco();
 }
 
 // ---------- Décor de la salle ----------
-const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '' };
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', solCire: false, cordons: false, details: false };
 const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
 let deco = { ...DECOR0 }, saved = { ...DECOR0 };
 function pushDeco() { try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
@@ -403,12 +427,12 @@ function renderDeco() {
   $('dVoile').value = Math.round(deco.voile * 100); $('vVoile').textContent = Math.round(deco.voile * 100) + ' %';
   $('dMotif').disabled = !!deco.murImage;
   renderPlace();
-  $('dReel').checked = !!deco.realiste; $('dCadre').value = deco.cadre || 'auto';
+  $('dReel').checked = !!deco.realiste; $('dCire').checked = !!deco.solCire; $('dCord').checked = !!deco.cordons; $('dDet').checked = !!deco.details; $('dAmb').value = deco.ambiance || 'aucune'; $('dCadre').value = deco.cadre || 'auto';
   $('dMotif').value = deco.motif; $('dSol').value = deco.sol; $('dPlafond').value = deco.plafond; $('dNeon').value = deco.neon;
   $('dLum').value = Math.round(deco.lumiere * 100); $('vLum').textContent = Math.round(deco.lumiere * 100) + ' %';
   $('dNeonF').value = Math.round(deco.neonForce * 100); $('vNeon').textContent = deco.neonForce ? Math.round(deco.neonForce * 100) + ' %' : 'éteints';
 }
-[['dMotif', 'motif'], ['dSol', 'sol'], ['dPlafond', 'plafond'], ['dNeon', 'neon'], ['dCadre', 'cadre']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.value; pushDeco(); });
+[['dMotif', 'motif'], ['dSol', 'sol'], ['dPlafond', 'plafond'], ['dNeon', 'neon'], ['dCadre', 'cadre'], ['dAmb', 'ambiance']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.value; pushDeco(); });
 // Images d'habillage : import et suppression
 $('habFile').onchange = async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
@@ -444,6 +468,7 @@ $('dPlafImg').onchange = e => { deco.plafondImage = e.target.value; renderPlace(
 $('dVoile').oninput = e => { deco.voile = e.target.value / 100; $('vVoile').textContent = e.target.value + ' %'; pushDeco(); };
 $('dLum').oninput = e => { deco.lumiere = e.target.value / 100; $('vLum').textContent = e.target.value + ' %'; pushDeco(); };
 $('dReel').onchange = e => { deco.realiste = e.target.checked; pushDeco(); };
+[['dCire', 'solCire'], ['dCord', 'cordons'], ['dDet', 'details']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.checked; pushDeco(); });
 $('dNeonF').oninput = e => { deco.neonForce = e.target.value / 100; $('vNeon').textContent = +e.target.value ? e.target.value + ' %' : 'éteints'; pushDeco(); };
 addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'apercu-pret') pushDeco(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pushDeco(); });
@@ -532,8 +557,40 @@ function renderArts() {
       el('div', {},
         el('p', { style: 'margin:0 0 8px' }, el('span', { className: 'badge ' + (ph ? 'ph' : 'dr'), textContent: (sal.find(x => x.id === sid) || {}).nom + ' · n° ' + n + ' · ' + a.wing })),
         el('div', { className: 'f' }, el('label', {}, 'Titre', title), el('label', {}, 'Type', wing), el('label', {}, 'Salle', salle), el('label', { className: 'full', style: 'grid-column:1/-1' }, 'Technique', tech), el('label', { style: 'grid-column:1/-1' }, 'Texte du cartel', desc)),
+        musee(a, msg),
         el('div', { className: 'row', style: 'margin-top:10px' }, save, up, dn, del), msg)));
   }
+}
+// Mise en valeur d'une œuvre : phare, vitrine, esquisse liée, audioguide (voix de l'artiste)
+function musee(a, msg) {
+  const key = 'a' + a.id, ex = (state.extras || {})[key] || {};
+  const put = async patch => { try { const r = await send('extras/' + key, 'PUT', patch); state.extras = { ...(state.extras || {}), [key]: r }; say(msg, 'Enregistré : visible dans le musée.', 'ok'); } catch (e) { say(msg, e.message, 'err'); } };
+  const chk = (lab, k, help) => { const i = el('input', { type: 'checkbox', checked: !!ex[k] }); i.style.width = 'auto'; i.onchange = () => put({ [k]: i.checked }); return el('label', { className: 'chk', title: help }, i, el('span', { textContent: lab })); };
+  const esq = el('select', { ariaLabel: 'Esquisse liée' }); esq.replaceChildren(...imgOptions(ex.esquisse || '', 'Aucune esquisse')); esq.value = ex.esquisse || ''; esq.onchange = () => put({ esquisse: esq.value });
+  // Audioguide : enregistrer au micro, importer un fichier, écouter, supprimer
+  const au = el('div', { className: 'row', style: 'gap:6px' });
+  const paintAu = () => {
+    const has = !!((state.extras || {})[key] || {}).audio, kids = [];
+    if (has) { const p = el('audio', { controls: true, preload: 'none', src: '/api/audio/' + state.extras[key].audio }); p.style.height = '36px'; p.style.maxWidth = '220px'; kids.push(p);
+      const d = el('button', { type: 'button', className: 'sm danger', textContent: 'Supprimer la voix' }); d.onclick = async () => { try { const r = await api('audio/' + key, { method: 'DELETE' }); state.extras[key] = r; paintAu(); } catch (e) { say(msg, e.message, 'err'); } }; kids.push(d); }
+    const rec = el('button', { type: 'button', className: 'sm ghost', textContent: has ? '● Réenregistrer' : '● Enregistrer ma voix' });
+    rec.onclick = async () => {
+      if (rec.mr) { rec.mr.stop(); return; }
+      try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); const mr = new MediaRecorder(st), parts = []; rec.mr = mr;
+        mr.ondataavailable = e => parts.push(e.data); mr.onstop = async () => { st.getTracks().forEach(t => t.stop()); rec.mr = null; const b = new Blob(parts, { type: mr.mimeType.split(';')[0] || 'audio/webm' }); await upload(new File([b], 'voix.' + (/mp4/.test(b.type) ? 'm4a' : 'webm'), { type: b.type })); };
+        mr.start(); rec.textContent = '■ Arrêter l\'enregistrement'; say(msg, 'Enregistrement en cours : lisez votre texte, puis « Arrêter ».', 'ok');
+      } catch (e) { say(msg, 'Micro indisponible : autorisez-le dans le navigateur, ou importez un fichier son.', 'err'); } };
+    const file = el('input', { type: 'file', accept: 'audio/*', hidden: true }); file.onchange = () => file.files[0] && upload(file.files[0]);
+    const imp = el('button', { type: 'button', className: 'sm ghost', textContent: 'Importer un son' }); imp.onclick = () => file.click();
+    au.replaceChildren(...kids, rec, imp, file);
+  };
+  const upload = async f => { say(msg, 'Envoi de la voix…', 'ok'); const fd = new FormData(); fd.append('audio', f); try { const r = await api('audio/' + key, { method: 'POST', body: fd }); state.extras = { ...(state.extras || {}), [key]: r }; paintAu(); say(msg, 'Voix enregistrée : elle remplace la voix de synthèse pour cette œuvre.', 'ok'); } catch (e) { say(msg, e.message, 'err'); } };
+  paintAu();
+  return el('details', { className: 'mv' }, el('summary', { textContent: 'Mise en valeur et audioguide' + (ex.phare ? ' · ★ phare' : '') + (ex.vitrine ? ' · vitrine' : '') + (ex.audio ? ' · voix' : '') }),
+    el('div', { className: 'f' },
+      chk('★ Œuvre phare (plus grande, cimaise de couleur)', 'phare'), chk('Présenter en vitrine, au centre de la salle', 'vitrine'),
+      el('label', { style: 'grid-column:1/-1' }, 'Esquisse ou étape préparatoire (montrée dans « Regarder de près »)', esq),
+      el('div', { style: 'grid-column:1/-1' }, el('p', { className: 'lead', style: 'margin:0 0 6px', textContent: 'Audioguide : sans voix enregistrée, le texte du cartel est lu par une voix de synthèse.' }), au)));
 }
 
 // ---------- Avis ----------
@@ -586,9 +643,16 @@ function renderSalles() {
     const nom = el('input', { type: 'text', value: x.nom, maxLength: 40, placeholder: 'Nom de la salle', ariaLabel: 'Nom de la salle' }); nom.oninput = () => { x.nom = nom.value; };
     const b = (t, lab, fn, dis) => { const k = el('button', { type: 'button', className: 'sm' + (t === '✕' ? ' danger' : ''), textContent: t, ariaLabel: lab, title: lab, disabled: !!dis }); k.onclick = fn; return k; };
     const n = x.id ? salCount(x.id) : 0;
+    const it = el('input', { value: (x.intro || {}).titre || '', maxLength: 80, placeholder: 'Titre de l\'exposition' }); it.oninput = () => { x.intro = { ...(x.intro || {}), titre: it.value }; };
+    const ix = el('textarea', { value: (x.intro || {}).texte || '', maxLength: 700, placeholder: 'Texte d\'introduction affiché à l\'entrée de la salle' }); ix.oninput = () => { x.intro = { ...(x.intro || {}), texte: ix.value }; };
+    const d1 = el('input', { type: 'date', value: x.debut || '' }), d2 = el('input', { type: 'date', value: x.fin || '' }); d1.onchange = () => { x.debut = d1.value; }; d2.onchange = () => { x.fin = d2.value; };
     const porte = el('select', { ariaLabel: 'Habillage de la porte' }); porte.replaceChildren(...imgOptions(x.porte || '')); porte.value = x.porte || ''; porte.onchange = () => { x.porte = porte.value; };
     return el('li', {}, nom, el('span', { className: 'lead', style: 'margin:0;align-self:center', textContent: x.id ? n + ' œuvre' + (n > 1 ? 's' : '') + (i === 0 ? ' · reçoit les œuvres sans salle' : '') : 'nouvelle salle' }),
       el('label', { className: 't', textContent: 'Habillage de la porte dans le hall' }, porte),
+      el('details', { className: 'mv t' }, el('summary', { textContent: 'Texte de salle et dates' + (x.debut || x.fin ? ' · exposition temporaire' : '') }),
+        el('label', {}, 'Titre de l\'exposition', it), el('label', {}, 'Introduction', ix),
+        el('div', { className: 'f' }, el('label', {}, 'Ouverture le', d1), el('label', {}, 'Fermeture le', d2)),
+        el('p', { className: 'lead', style: 'margin:0', textContent: 'Avec des dates, la porte du hall annonce l\'ouverture ou la fin, la salle n\'est accessible que pendant l\'exposition, et l\'écran du hall l\'annonce.' })),
       el('div', { className: 'acts' },
         ...(x.id ? [el('a', { className: 'btn sm ghost', href: '/#salle-' + x.id, target: '_blank', textContent: 'Visiter' })] : []),
         b('↑', 'Monter', () => { [sals[i - 1], sals[i]] = [sals[i], sals[i - 1]]; renderSalles(); }, i === 0),
@@ -608,12 +672,37 @@ $('salAdd').onclick = () => { sals.push({ id: '', nom: '' }); renderSalles(); $(
 $('salSave').onclick = async () => {
   const m = $('salM'), list = sals.filter(x => x.nom.trim());
   if (!list.length) { say(m, 'Donnez un nom à au moins une salle.', 'err'); return; }
-  try { const d = await send('salles', 'PUT', { salles: list.map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '' })) }); state = await api('state'); sals = state.salles.map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '' })); renderTextes(); renderSalles(); render(); say(m, 'Salles enregistrées : les portes du hall sont à jour.', 'ok'); }
+  try { const d = await send('salles', 'PUT', { salles: list.map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })) }); state = await api('state'); sals = state.salles.map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })); renderTextes(); renderSalles(); render(); say(m, 'Salles enregistrées : les portes du hall sont à jour.', 'ok'); }
   catch (e) { say(m, e.message, 'err'); }
 };
 // Décor : l'espace choisi (hall ou salle) s'affiche dans l'aperçu
 const spaceDecor = sp => sp ? ((salList().find(x => x.id === sp) || {}).decor || {}) : (state.decor || {});
 $('dSpace').onchange = () => { const sp = $('dSpace').value; saved = { ...DECOR0, ...spaceDecor(sp) }; deco = { ...saved }; renderDeco(); $('apercu').src = '/?apercu=1#' + (sp ? 'salle-' + sp : 'hall'); say($('decoM'), ''); };
+
+// ---------- Accueil : vernissage et boutique ----------
+let bq = [];
+const parisLocal = iso => { if (!iso) return ''; const d = new Date(iso), p = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
+const fromParis = v => { if (!v) return ''; const guess = new Date(v + ':00Z'); const off = new Date(guess.toLocaleString('en-US', { timeZone: 'Europe/Paris' })) - new Date(guess.toLocaleString('en-US', { timeZone: 'UTC' })); return new Date(guess - off).toISOString(); };
+function renderAccueil() {
+  const ac = state.accueil || { vernissage: null, boutique: [] }, v = ac.vernissage;
+  $('vT').value = v ? v.titre : ''; $('vD').value = v ? parisLocal(v.debut) : ''; $('vH').value = v ? v.duree : 2;
+  bq = (ac.boutique || []).map(x => ({ ...x })); renderBq();
+}
+function renderBq() {
+  $('bqL').replaceChildren(...bq.map((x, i) => {
+    const inp = (k, ph, type, max) => { const e = el('input', { value: x[k] || '', placeholder: ph, type, maxLength: max }); e.oninput = () => { x[k] = e.value; }; return e; };
+    const img = el('select', { ariaLabel: 'Image de l\'article' }); img.replaceChildren(...imgOptions(x.image || '', 'Sans image')); img.value = x.image || ''; img.onchange = () => { x.image = img.value; };
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' }); del.onclick = () => { bq.splice(i, 1); renderBq(); };
+    return el('li', {}, inp('titre', 'Nom de l\'article', 'text', 60), inp('prix', 'Prix ou mention (ex. 25 €)', 'text', 30), (() => { const t = inp('lien', 'Lien (https://…)', 'url', 300); t.className = 't'; return t; })(), el('label', { className: 't' }, 'Image', img), el('div', { className: 'acts' }, del));
+  }));
+  $('bqAdd').disabled = bq.length >= 12;
+}
+$('bqAdd').onclick = () => { bq.push({ titre: '', prix: '', lien: 'https://ko-fi.com/thomaslzg75', image: '' }); renderBq(); };
+$('acSave').onclick = async () => {
+  const m = $('acM'), d = $('vD').value;
+  try { const r = await send('accueil', 'PUT', { vernissage: d ? { titre: $('vT').value, debut: fromParis(d), duree: +$('vH').value } : null, boutique: bq });
+    state.accueil = r; renderAccueil(); say(m, 'Accueil enregistré.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+};
 
 // ---------- Textes dans les espaces ----------
 let txs = [];
