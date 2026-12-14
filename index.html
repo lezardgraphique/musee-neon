@@ -1093,20 +1093,28 @@ document.addEventListener('musee-pret',()=>warned.clear());
 let plLien='';window.__roomLen=()=>room?room.LEN:20;
 function embedOf(u){try{const x=new URL(u),h=x.hostname.replace(/^www\./,''),p=x.pathname;
  if(h==='open.spotify.com'){const m=p.match(/\/(playlist|album|track|artist|show|episode)\/([A-Za-z0-9]+)/);if(m)return {src:`https://open.spotify.com/embed/${m[1]}/${m[2]}?theme=0`,h:80}}
- if(/deezer\.com$/.test(h)){const m=p.match(/\/(playlist|album|track|artist)\/(\d+)/);if(m)return {src:`https://widget.deezer.com/widget/dark/${m[1]}/${m[2]}?tracklist=false`,h:92}}
- if(/youtube\.com$/.test(h)){const l=x.searchParams.get('list'),v=x.searchParams.get('v');if(l)return {src:`https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(l)}`,h:150};if(v)return {src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(v)}`,h:150}}
- if(h==='youtu.be')return {src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(p.slice(1))}`,h:150};
- if(/soundcloud\.com$/.test(h))return {src:`https://w.soundcloud.com/player/?url=${encodeURIComponent(u)}&color=%23ff2d95&visual=false&show_artwork=false&show_comments=false`,h:120}}catch(e){}return null}
-function playlistLink(u){const nu=u&&embedOf(u)?u:'';if(nu!==plLien)closePl();plLien=nu;const b=$('plB');b.hidden=!plLien||APERCU;if(!plLien)closePl()}
-function closePl(){$('plP').hidden=true;$('plP').classList.remove('min');$('plF').style.height='';$('plR').textContent='–';$('plF').replaceChildren();$('plB').setAttribute('aria-expanded','false')}
-$('plB').onclick=()=>{if(!$('plP').hidden){closePl();return}const e=embedOf(plLien);if(!e)return;
- const f=document.createElement('iframe');f.src=e.src;f.style.height=e.h+'px';f.allow='autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';f.loading='lazy';f.title='Playlist de l\u2019espace';
- $('plF').replaceChildren(f);$('plP').style.top=Math.round(document.querySelector('header').getBoundingClientRect().bottom+6)+'px';$('plT').textContent='Playlist · '+(SALLE?SALLE.nom:'Hall d\u2019accueil');$('plP').hidden=false;$('plB').setAttribute('aria-expanded','true')};
+ if(/deezer\.com$/.test(h)){const m=p.match(/\/(playlist|album|track|artist)\/(\d+)/);if(m)return {src:`https://widget.deezer.com/widget/dark/${m[1]}/${m[2]}?tracklist=false`,h:92,auto:'&autoplay=true'}}
+ if(/youtube\.com$/.test(h)){const l=x.searchParams.get('list'),v=x.searchParams.get('v');if(l)return {src:`https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(l)}`,h:150,auto:'&autoplay=1'};if(v)return {src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(v)}`,h:150,auto:'?autoplay=1'}}
+ if(h==='youtu.be')return {src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(p.slice(1))}`,h:150,auto:'?autoplay=1'};
+ if(/soundcloud\.com$/.test(h))return {src:`https://w.soundcloud.com/player/?url=${encodeURIComponent(u)}&color=%23ff2d95&visual=false&show_artwork=false&show_comments=false`,h:120,auto:'&auto_play=true'}}catch(e){}return null}
+function playlistLink(u){const nu=u&&embedOf(u)?u:'';const was=!$('plP').hidden,wasMin=$('plP').classList.contains('min');if(nu!==plLien)closePl();plLien=nu;const act=!navigator.userActivation||navigator.userActivation.hasBeenActive;if(act&&nu&&nu!==plOpen&&window.__sonOn&&window.__sonOn()&&!window.__hasTracks())openPl(true,!was||wasMin);const b=$('plB');b.hidden=!plLien||APERCU;if(!plLien)closePl()}
+function closePl(){plOpen='';$('plP').hidden=true;$('plP').classList.remove('min');$('plF').style.height='';$('plR').textContent='–';$('plF').replaceChildren();$('plB').setAttribute('aria-expanded','false')}
+// Ouvre le lecteur ; avec « auto », la musique démarre seule et le lecteur reste réduit en pastille pour laisser voir les œuvres.
+// Le lecteur ne peut ouvrir ni onglet ni page Deezer/Spotify : on reste dans le musée.
+let plOpen='';
+function openPl(auto,mini){const e=embedOf(plLien);if(!e)return;const p=$('plP');
+ if(plOpen!==plLien){const f=document.createElement('iframe');f.src=e.src+(auto&&e.auto?e.auto:'');f.style.height=e.h+'px';
+  f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');f.title='Playlist de l\u2019espace';
+  $('plF').replaceChildren(f);plOpen=plLien}
+ $('plT').textContent='Playlist · '+(SALLE?SALLE.nom:'Hall d\u2019accueil');p.style.top=Math.round(document.querySelector('header').getBoundingClientRect().bottom+6)+'px';
+ p.hidden=false;$('plB').setAttribute('aria-expanded','true');setMini(!!mini&&!!e.auto);
+ if(auto&&!e.auto)toast('Appuyez sur ▶ dans le lecteur pour lancer la playlist')}
+function setMini(mini){const p=$('plP'),f=$('plF'),ifr=f.querySelector('iframe');f.style.height=mini?'0px':(ifr?parseInt(ifr.style.height)||ifr.offsetHeight:0)+'px';
+ p.classList.toggle('min',mini);$('plR').textContent=mini?'+':'–';$('plR').setAttribute('aria-expanded',String(!mini));$('plR').setAttribute('aria-label',mini?'Agrandir le lecteur':'Réduire le lecteur')}
+$('plB').onclick=()=>{const p=$('plP');if(p.hidden){openPl(false,false);return}setMini(!p.classList.contains('min'))};
 $('plX').onclick=closePl;
 // Réduire : le lecteur devient une simple pastille (la musique continue), un clic le rouvre
-$('plR').onclick=()=>{const p=$('plP'),f=$('plF'),mini=!p.classList.contains('min');const ifr=f.querySelector('iframe');
- if(mini){f.style.height=f.offsetHeight+'px';requestAnimationFrame(()=>{f.style.height='0px'})}else f.style.height=(ifr?ifr.offsetHeight:0)+'px';
- p.classList.toggle('min',mini);$('plR').textContent=mini?'+':'–';$('plR').setAttribute('aria-expanded',String(!mini));$('plR').setAttribute('aria-label',mini?'Agrandir le lecteur':'Réduire le lecteur')};
+$('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
 
 // ---------- Ambiance sonore propre à chaque espace (générée en direct, sans fichier à télécharger) ----------
 {let ac=null,master=null,cur=null,want='aucune',on=false;try{on=localStorage.getItem('mn-son')==='1'}catch(e){}
@@ -1162,7 +1170,10 @@ $('plR').onclick=()=>{const p=$('plP'),f=$('plF'),mini=!p.classList.contains('mi
   const key=p&&p.pistes?p.pistes.map(x=>x.key).join(','):'';if(key!==(pl&&pl.key)){if(au)stopTrack();pl=p&&p.pistes.length?{...p,key}:null;pi=0;
    order=pl?pl.pistes.map((_,i)=>i):[];if(pl&&pl.aleatoire)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}}
   playlistLink(p&&p.lien);sync()};
- sonB.onclick=()=>{on=!on;try{localStorage.setItem('mn-son',on?'1':'0')}catch(e){}paint();sync();if(on&&want==='aucune')toast('Pas d’ambiance sonore dans cet espace')};
+ window.__sonOn=()=>on;window.__hasTracks=()=>!!music();
+ // Son resté activé depuis la dernière visite : la musique reprend au premier geste du visiteur (règle des navigateurs)
+ const kick=e=>{if(e.target&&e.target.closest&&e.target.closest('#sonB'))return;removeEventListener('pointerdown',kick,true);if(!on)return;sync();if(plLien&&!music()&&$('plP').hidden)openPl(true,true)};addEventListener('pointerdown',kick,true);
+ sonB.onclick=()=>{on=!on;try{localStorage.setItem('mn-son',on?'1':'0')}catch(e){}paint();sync();if(plLien&&!music()){if(on)openPl(true,true);else closePl()}if(on&&want==='aucune'&&!music()&&!plLien)toast('Pas d’ambiance sonore dans cet espace')};
  document.addEventListener('visibilitychange',sync)}
 
 // Passerelle pour le module « compte » (favoris)
