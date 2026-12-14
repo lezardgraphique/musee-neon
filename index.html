@@ -942,7 +942,9 @@ function cutout(key){if(cutouts.has(key))return cutouts.get(key);const p=loadImg
  const w=im.width,h=im.height,[c,g]=cv(w,h);g.drawImage(im,0,0);const id=g.getImageData(0,0,w,h),d=id.data;
  let br=0,bg=0,bb=0,n=0;for(const [x0,y0] of [[0,0],[w-12,0],[0,h-12],[w-12,h-12]])for(let y=y0;y<y0+12;y++)for(let x=x0;x<x0+12;x++){const i=(y*w+x)*4;br+=d[i];bg+=d[i+1];bb+=d[i+2];n++}
  br/=n;bg/=n;bb/=n;let x0=w,x1=0,y0=h,y1=0;
- for(let i=0,p=0;i<d.length;i+=4,p++){const dr=d[i]-br,dg=d[i+1]-bg,db=d[i+2]-bb,dist=Math.sqrt(dr*dr+dg*dg+db*db),a=Math.max(0,Math.min(1,(dist-38)/60));
+ for(let i=0,p=0;i<d.length;i+=4,p++){const dr=d[i]-br,dg=d[i+1]-bg,db=d[i+2]-bb,dist=Math.sqrt(dr*dr+dg*dg+db*db),gr=d[i+1]-Math.max(d[i],d[i+2]),
+   // fond vert (même dégradé) : on mesure à quel point le pixel est vert ; autre fond uni : écart à sa couleur
+   a=bg>br+30&&bg>bb+30?Math.max(0,Math.min(1,(62-gr)/34)):Math.max(0,Math.min(1,(dist-38)/60));
   // reflet vert sur les bords : le vert est ramené vers la moyenne rouge-bleu
   if(bg>br&&bg>bb){const m=(d[i]+d[i+2])/2;if(d[i+1]>m)d[i+1]=m+(d[i+1]-m)*(a*a)*.3}
   d[i+3]=Math.round(a*255);if(a>.5){const x=p%w,y=(p/w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
