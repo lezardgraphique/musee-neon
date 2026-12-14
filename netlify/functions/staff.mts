@@ -17,10 +17,57 @@ Lighting: soft natural gallery light, with a very subtle pink and cyan neon rim 
 Plain dark plum background. Natural skin texture, realistic eyes. No text, no letters, no badge text, no border, a single person only.
 This is an invented person, not a real or famous individual.`;
 
-export default async (_req: Request, context: Context) => {
+// Photo en pied (uniforme), puis la même personne qui fait un petit signe de la main, sur fond uni à détourer
+const corps = (who: string) => `Photorealistic full-body photograph of ${who}, working as a museum gallery attendant.
+Outfit: tailored dark navy blazer and matching trousers, white shirt, black shoes, a pink lanyard with a small white badge on the chest.
+Pose: standing upright, facing the camera, arms relaxed along the body, friendly calm expression. The whole body is visible from the top of the head to the shoes, centred, with a little margin above and below.
+Background: perfectly flat, uniform pure green (#00FF00) studio background, evenly lit, no shadow on the background, no floor line.
+Soft natural lighting. No text, no logo, a single person only. This is an invented person, not a real or famous individual.`;
+const SALUT = `Same person, same outfit, same framing, same lighting and the same flat pure green (#00FF00) background: now raising one hand to shoulder height in a small friendly welcoming wave, with a warm smile. Keep the whole body visible from head to shoes. No text.`;
+
+async function gen(parts: any[], ratio: string) {
+  const ai = new GoogleGenAI({
+    apiKey: process.env.NETLIFY_AI_GATEWAY_KEY,
+    httpOptions: { baseUrl: process.env.NETLIFY_AI_GATEWAY_URL?.replace(/\/$/, "") },
+  });
+  const res = await ai.models.generateContent({
+    model: MODEL,
+    contents: [{ role: "user", parts }],
+    config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: ratio } },
+  });
+  const part = (res.candidates?.[0]?.content?.parts ?? []).find((x: any) => x.inlineData?.data);
+  if (!part?.inlineData?.data) throw new Error("aucune image");
+  return { data: part.inlineData.data as string, mime: part.inlineData.mimeType || "image/png" };
+}
+
+export default async (req: Request, context: Context) => {
   const id = context.params.id ?? "";
   if (!STAFF[id]) return Response.json({ error: "Inconnu" }, { status: 404 });
   const store = getStore("portraits");
+  const v = new URL(req.url).searchParams.get("v") ?? "";
+  if (v === "corps" || v === "salut") {
+    const key = `personnel-${id}-${v}.png`;
+    if (await store.getMetadata(key)) return Response.json({ key }, { headers: { "cache-control": "public, max-age=300" } });
+    const lk = `verrou-${id}-${v}`, lt = Number((await store.getMetadata(lk))?.metadata?.t ?? 0);
+    if (Date.now() - lt < 180_000) return Response.json({ pending: true }, { status: 202 });
+    let base: ArrayBuffer | null = null;
+    if (v === "salut") {
+      base = (await store.get(`personnel-${id}-corps.png`, { type: "arrayBuffer" })) as ArrayBuffer | null;
+      if (!base) return Response.json({ pending: true }, { status: 202 });
+    }
+    await store.set(lk, "1", { metadata: { t: Date.now() } });
+    try {
+      const img = base
+        ? await gen([{ inlineData: { mimeType: "image/png", data: Buffer.from(base).toString("base64") } }, { text: SALUT }], "9:16")
+        : await gen([{ text: corps(STAFF[id]) }], "9:16");
+      const bytes = Buffer.from(img.data, "base64");
+      await store.set(key, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, { metadata: { contentType: img.mime } });
+      return Response.json({ key });
+    } catch (e) {
+      console.error("Photo du personnel impossible", id, v, e);
+      return Response.json({ pending: true }, { status: 202 });
+    }
+  }
   const key = `personnel-${id}.png`;
   if (await store.getMetadata(key)) return Response.json({ key }, { headers: { "cache-control": "public, max-age=300" } });
 

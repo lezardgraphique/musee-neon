@@ -399,7 +399,7 @@ let room=null;
 const imgCache=new Map();
 // Moteur d'images Netlify (Image CDN) : chaque image arrive redimensionnée et en AVIF/WebP depuis le serveur le plus proche.
 // En cas d'échec (ou hors Netlify), on retombe sur l'image d'origine.
-const CDN_OK=/^\/?(api\/image\/|oeuvres\/)/;
+const CDN_OK=/^\/?(api\/image\/|api\/portrait\/|oeuvres\/)/;
 function cdn(src,w){return CDN_OK.test(src||'')?'/.netlify/images?url='+encodeURIComponent(src.startsWith('/')?src:'/'+src)+'&w='+w+'&q=82':src}
 function loadImg(src,w=2048){const key=src+'@'+w;if(!imgCache.has(key))imgCache.set(key,new Promise((res,rej)=>{const i=new Image();let tried=false;i.onload=()=>res(i);
  i.onerror=()=>{if(!tried&&i.src!==new URL(src,location.href).href){tried=true;i.src=src}else rej()};i.src=cdn(src,w)}));return imgCache.get(key)}
@@ -931,7 +931,41 @@ function staffMember(k,x,z,yaw){const s=STAFF[k],v=avatar('personnel-'+k,null,{t
  const bd=new THREE.Mesh(new THREE.PlaneGeometry(.075,.047),new THREE.MeshBasicMaterial({map:badgeTex()}));bd.position.set(0,.92,.152);v.body.add(bd);
  // Visage créé par IA (une seule fois, côté serveur) ; en attendant, l'avatar garde ses traits dessinés
  let tries=0;const ask=()=>fetch('/api/personnel/'+k).then(r=>r.json()).then(d=>{if(d.key)setFace(v,d.key);else if(d.pending&&++tries<8&&v.g.parent)setTimeout(ask,25000)}).catch(()=>{});ask();
+ // Photo en pied créée par IA, détourée : elle remplace la silhouette dès qu'elle est prête
+ const want=(kind,n=0)=>fetch('/api/personnel/'+k+'?v='+kind).then(r=>r.json()).then(d=>{if(!v.g.parent)return;if(d.key)cutout(d.key).then(c=>photoStaff(v,kind,c)).catch(()=>{});else if(d.pending&&n<10)setTimeout(()=>want(kind,n+1),30000)}).catch(()=>{});
+ want('corps');setTimeout(()=>want('salut'),4000);
  return v}
+// Détourage : on retire le fond uni (couleur des coins), on adoucit le bord et on supprime le reflet vert ;
+// puis on recadre sur la personne et on repère le milieu des pieds pour la poser au sol
+const cutouts=new Map();
+function cutout(key){if(cutouts.has(key))return cutouts.get(key);const p=loadImg('/api/portrait/'+key,720).then(im=>{
+ const w=im.width,h=im.height,[c,g]=cv(w,h);g.drawImage(im,0,0);const id=g.getImageData(0,0,w,h),d=id.data;
+ let br=0,bg=0,bb=0,n=0;for(const [x0,y0] of [[0,0],[w-12,0],[0,h-12],[w-12,h-12]])for(let y=y0;y<y0+12;y++)for(let x=x0;x<x0+12;x++){const i=(y*w+x)*4;br+=d[i];bg+=d[i+1];bb+=d[i+2];n++}
+ br/=n;bg/=n;bb/=n;let x0=w,x1=0,y0=h,y1=0;
+ for(let i=0,p=0;i<d.length;i+=4,p++){const dr=d[i]-br,dg=d[i+1]-bg,db=d[i+2]-bb,dist=Math.sqrt(dr*dr+dg*dg+db*db),a=Math.max(0,Math.min(1,(dist-38)/60));
+  // reflet vert sur les bords : le vert est ramené vers la moyenne rouge-bleu
+  if(bg>br&&bg>bb){const m=(d[i]+d[i+2])/2;if(d[i+1]>m)d[i+1]=m+(d[i+1]-m)*(a*a)*.3}
+  d[i+3]=Math.round(a*255);if(a>.5){const x=p%w,y=(p/w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+ g.putImageData(id,0,0);const cw=x1-x0+1,ch=y1-y0+1;if(cw<10||ch<10)throw 0;
+ const [o,og]=cv(cw,ch);og.drawImage(c,x0,y0,cw,ch,0,0,cw,ch);
+ // milieu des pieds : centre des pixels opaques des dernières lignes
+ let sx=0,sn=0;const od=og.getImageData(0,Math.floor(ch*.93),cw,ch-Math.floor(ch*.93)).data;for(let i=3,p=0;i<od.length;i+=4,p++)if(od[i]>128){sx+=p%cw;sn++}
+ return {c:o,w:cw,h:ch,foot:sn?sx/sn:cw/2}});cutouts.set(key,p);p.catch(()=>cutouts.delete(key));return p}
+const STAFF_H=1.72;
+function photoStaff(v,kind,c){if(!v.g.parent)return;
+ if(!v.bb){v.bb=new THREE.Group();v.bb.position.copy(v.g.position);v.g.parent.add(v.bb);v.mpx=null}
+ if(kind==='corps')v.mpx=STAFF_H/c.h;const mpx=v.mpx||STAFF_H/c.h;
+ const t=new THREE.CanvasTexture(c.c);t.anisotropy=maxAniso;const m=new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,depthWrite:true,opacity:kind==='corps'?1:0,color:0xf2efe9});
+ const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),m);pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2,0);v.bb.add(pl);v[kind]=pl;
+ if(kind==='corps'){v.body.visible=false;v.salutT=0}dirty=true}
+// Animation du personnel : respiration, léger balancement, petit signe quand on approche ; toujours tourné vers le visiteur
+let staffT=0;
+function animStaff(now){let need=false;for(const v of staff){if(!v.bb)continue;const dx=me.x-v.bb.position.x,dz=me.z-v.bb.position.z,dist=Math.hypot(dx,dz);
+  v.bb.rotation.y=Math.atan2(dx,dz);if(dist>14)continue;need=true;const t=now/1000+v.k.length;
+  v.bb.scale.set(1+.004*Math.sin(t*1.7+1),1+.007*Math.sin(t*1.7),1);v.bb.rotation.z=.008*Math.sin(t*.6);
+  if(v.salut){if(dist<4.5&&!v.greeted){v.greeted=true;v.salutT=now}
+   const e=v.salutT?(now-v.salutT)/1000:99,a=e<.35?e/.35:e<2.6?1:e<3?1-(e-2.6)/.4:0;v.salut.material.opacity=a;v.corps.material.opacity=1-a;if(dist>8)v.greeted=false}}
+ return need}
 function avatar(id,face,o){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/360,.62+r()*.2,.5+r()*.12),g=new THREE.Group(),
   top=std({color:o&&o.top||col,roughness:o?.75:.6}),pants=std({color:o&&o.pants||pickR(r,PANTS),roughness:.8}),skin=std({color:o&&o.skin||pickR(r,SKIN),roughness:.6}),hairC=r()<.12?pickR(r,HAIR.slice(9)):pickR(r,HAIR.slice(0,9)),hair=std({color:hairC,roughness:.75});
  const body=new THREE.Group();g.add(body);
@@ -1012,6 +1046,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(ring.material.opacity>0){ring.material.opacity=Math.max(0,ring.material.opacity-dt*.9);dirty=true}
  if(dirty&&hover&&!drag){const h=cast(hover);canvas.classList.toggle('hand',!!h);
   if(h&&h.floor){const p=collide({x:h.floor.x,z:h.floor.z});pre.position.x=p.x;pre.position.z=p.z;pre.material.opacity=.45}else pre.material.opacity=0}
+ if(now-staffT>50){staffT=now;if(animStaff(now))dirty=true}
  if(dirty)for(const v of staff){const dx=me.x-v.g.position.x,dz=me.z-v.g.position.z,d=Math.hypot(dx,dz),a=angD(Math.atan2(dx,dz)-v.yaw0),t=d<9?Math.max(-1,Math.min(1,a)):0;v.head.rotation.y+=(t-v.head.rotation.y)*.12;v.looks.rotation.y=v.head.rotation.y;if(v.faceMesh)v.faceMesh.rotation.y=0}
  if(dirty){const sp=path?me.v:Math.hypot(me.vx,me.vz);bob+=dt*sp*3.4;const by=sp>.3?Math.sin(bob)*.018:0;
   C.position.set(me.x,me.eye+by,me.z);C.lookAt(me.x+Math.sin(me.yaw)*Math.cos(me.pitch),me.eye+by+Math.sin(me.pitch),me.z+Math.cos(me.yaw)*Math.cos(me.pitch));
