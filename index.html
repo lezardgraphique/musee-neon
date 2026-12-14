@@ -270,7 +270,7 @@ function parquet(){const [c,g]=cv(1024,1024),r=rnd(11);
 // Cadres proposés à l'artiste : couleur, rugosité, reflet métallique
 const CADRES={noir:[0x151515,.35,.5],bois:[0x8a6237,.55,0],chene:[0xb98b5a,.6,0],dore:[0xb08a3e,.3,.85],blanc:[0xefece6,.6,0],auto:null};
 const NEONS={'rose-cyan':['#ff2d95','#22e4ff'],'violet-vert':['#b44dff','#3dff9a'],'orange-bleu':['#ff8a1f','#2d7bff'],'rouge-or':['#ff3b3b','#ffc94d'],'blanc':['#f4f0ff','#f4f0ff']};
-const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0,plafZone:'verriere',plafCouleur:'',realiste:false,cadre:'auto',enseigne:'',enseigneTrait:'',neonPlafond:''};
+const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0,plafZone:'verriere',plafCouleur:'',realiste:false,cadre:'auto',enseigne:'',enseigneTrait:'',neonPlafond:'',neonPorte:''};
 const IMG_OK=v=>typeof v==='string'&&/^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
 function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(/^#[0-9a-f]{6}$/i.test(d.mur||''))o.mur=d.mur;
@@ -279,7 +279,7 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(['verriere','sombre','etoiles'].includes(d.plafond))o.plafond=d.plafond;
  if(/^#[0-9a-f]{6}$/i.test(d.plafCouleur||''))o.plafCouleur=d.plafCouleur;
  o.realiste=d.realiste===true;
- for(const k of ['enseigne','enseigneTrait','neonPlafond'])if(/^#[0-9a-f]{6}$/i.test(d[k]||''))o[k]=d[k];if(CADRES[d.cadre]||d.cadre==='aucun')o.cadre=d.cadre;
+ for(const k of ['enseigne','enseigneTrait','neonPlafond','neonPorte'])if(/^#[0-9a-f]{6}$/i.test(d[k]||''))o[k]=d[k];if(CADRES[d.cadre]||d.cadre==='aucun')o.cadre=d.cadre;
  const n=(v,a,b)=>Math.max(a,Math.min(b,Number(v)));
  if(isFinite(d.lumiere))o.lumiere=n(d.lumiere,.3,1.6);if(isFinite(d.neonForce))o.neonForce=n(d.neonForce,0,1.5);
  if(NEONS[d.neon])o.neon=d.neon;if(IMG_OK(d.murImage))o.murImage=d.murImage;if(IMG_OK(d.plafondImage))o.plafondImage=d.plafondImage;if(isFinite(d.voile))o.voile=n(d.voile,0,.9);
@@ -381,6 +381,8 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  room.pinkM.color.copy(ca).multiplyScalar(Math.max(.12,Math.min(1,F)));room.cyanM.color.copy(cb).multiplyScalar(Math.max(.12,Math.min(1,F)));
  // Gorges du plafond : les deux couleurs du thème, ou une seule couleur des deux côtés
  const k2=Math.max(.12,Math.min(1,F));room.ceilA.color.set(d.neonPlafond||neon[0]).multiplyScalar(k2);room.ceilB.color.set(d.neonPlafond||neon[1]).multiplyScalar(k2);
+ // Portes : couleurs du thème (une par côté) ou une seule couleur choisie
+ doors.forEach(p=>p.userData.setCol(d.neonPorte||neon[p.userData.slot]));
  const en=d.enseigne||neon[0],et=d.enseigneTrait||neon[1];room.signCol(en);room.sgA.color.set(en);room.sgB.color.set(et);
  room.np.color.copy(ca);room.nc.color.copy(cb);room.np.intensity=room.nc.intensity=.7*F;
  // Esprit musée réaliste : rendu photo (ACES), pas de cônes de lumière visibles, ombres portées plus marquées, léger vignettage.
@@ -579,9 +581,10 @@ function build(list){
   draw();redraws.push(draw);if(img)loadImg(img,768).then(im=>{pic=im;draw()}).catch(()=>{});
   const grp=new THREE.Group();grp.position.set(x,0,z);grp.rotation.y=ry;S.add(grp);
   const p=new THREE.Mesh(new THREE.PlaneGeometry(2.1,3.15),po(new THREE.MeshBasicMaterial({map:dt}),2));p.position.set(0,1.575,.02);grp.add(p);
-  const nm=col==='#22e4ff'?cyanM:pinkM;
+  // Néon de la porte : son propre matériau, recoloré avec le nom et « Entrer » quand l'artiste change la couleur
+  const slot=col==='#22e4ff'?1:0,nm=new THREE.MeshBasicMaterial({color:col});
   [[0,3.2,2.24,.06],[-1.1,1.6,.06,3.2],[1.1,1.6,.06,3.2]].forEach(([bx,by,sx,sy])=>{const o=new THREE.Mesh(UB,nm);o.scale.set(sx,sy,.06);o.position.set(bx,by,.05);grp.add(o)});
-  p.userData.door=id===null?'':id;p.userData.draw=draw;doors.push(p)};
+  p.userData.door=id===null?'':id;p.userData.draw=draw;p.userData.slot=slot;p.userData.setCol=c=>{if(c&&c!==col){col=c;nm.color.set(c);draw()}};doors.push(p)};
  if(SALLE){door("Hall d'accueil",'Toutes les salles',null,0,ZS-.012,Math.PI,'#22e4ff')}
  else salles.forEach((sl,j)=>{const left=j%2===0,k=Math.floor(j/2),z=-4-k*STEP;
  door(sl.nom,(sl.n||0)+' œuvre'+((sl.n||0)>1?'s':''),sl.id,left?-W/2+.012:W/2-.012,z,left?Math.PI/2:-Math.PI/2,left?'#ff2d95':'#22e4ff',sl.porte||'')});
