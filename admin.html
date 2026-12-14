@@ -204,6 +204,8 @@ input[type=range]{padding:0;accent-color:var(--pink)}
         <option value="parquet">Parquet ciré</option><option value="beton">Béton ciré</option><option value="marbre">Marbre noir</option><option value="damier">Damier noir et blanc</option></select></label>
       <label>Plafond<select id="dPlafond">
         <option value="verriere">Verrière (lumière du jour)</option><option value="sombre">Sombre</option><option value="etoiles">Ciel étoilé</option></select></label>
+      <div class="full"><label id="lPlafC">Couleur du plafond (autour de la verrière, qui reste inchangée)</label>
+        <div class="sw" id="plafC" role="group" aria-labelledby="lPlafC"></div></div>
       <label>Couleur des néons<select id="dNeon">
         <option value="rose-cyan">Rose et cyan</option><option value="violet-vert">Violet et vert</option><option value="orange-bleu">Orange et bleu</option>
         <option value="rouge-or">Rouge et or</option><option value="blanc">Blanc</option></select></label>
@@ -354,7 +356,7 @@ async function enter() {
 }
 
 // ---------- Décor de la salle ----------
-const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere' };
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '' };
 const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
 let deco = { ...DECOR0 }, saved = { ...DECOR0 };
 function pushDeco() { try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
@@ -362,6 +364,9 @@ function renderDeco() {
   const sw = $('murs');
   sw.replaceChildren(...MURS.map(([c, n]) => { const b = el('button', { type: 'button', title: n, ariaLabel: n }); b.style.background = c; b.setAttribute('aria-pressed', String(deco.mur === c)); b.onclick = () => { deco.mur = c; renderDeco(); pushDeco(); }; return b; }),
     (() => { const i = el('input', { type: 'color', value: deco.mur, title: 'Autre couleur', ariaLabel: 'Autre couleur' }); i.oninput = () => { deco.mur = i.value; pushDeco(); sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); }; return i; })());
+  const pc = $('plafC'), PLAFC = [['', 'Automatique (selon le plafond)'], ['#ebe6de', 'Blanc cassé'], ['#2c2733', 'Anthracite'], ['#111014', 'Noir'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#3a1030', 'Néon rose sombre']];
+  pc.replaceChildren(...PLAFC.map(([c, n]) => { const b = el('button', { type: 'button', title: n, ariaLabel: n }); b.style.background = c || 'linear-gradient(135deg,#ebe6de 50%,#2c2733 50%)'; b.setAttribute('aria-pressed', String((deco.plafCouleur || '') === c)); b.onclick = () => { deco.plafCouleur = c; renderDeco(); pushDeco(); }; return b; }),
+    (() => { const i = el('input', { type: 'color', value: deco.plafCouleur || '#2c2733', title: 'Autre couleur', ariaLabel: 'Autre couleur du plafond' }); i.oninput = () => { deco.plafCouleur = i.value; pushDeco(); pc.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); }; return i; })());
   // Œuvres proposées pour l'habillage : celles de l'espace artiste
   const habs = state.habillages || [];
   const opts = (cur) => {
