@@ -268,7 +268,7 @@ function parquet(){const [c,g]=cv(1024,1024),r=rnd(11);
 // Cadres proposés à l'artiste : couleur, rugosité, reflet métallique
 const CADRES={noir:[0x151515,.35,.5],bois:[0x8a6237,.55,0],chene:[0xb98b5a,.6,0],dore:[0xb08a3e,.3,.85],blanc:[0xefece6,.6,0],auto:null};
 const NEONS={'rose-cyan':['#ff2d95','#22e4ff'],'violet-vert':['#b44dff','#3dff9a'],'orange-bleu':['#ff8a1f','#2d7bff'],'rouge-or':['#ff3b3b','#ffc94d'],'blanc':['#f4f0ff','#f4f0ff']};
-const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0,plafZone:'verriere',plafCouleur:'',realiste:false,cadre:'auto'};
+const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0,plafZone:'verriere',plafCouleur:'',realiste:false,cadre:'auto',enseigne:'',enseigneTrait:''};
 const IMG_OK=v=>typeof v==='string'&&/^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
 function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(/^#[0-9a-f]{6}$/i.test(d.mur||''))o.mur=d.mur;
@@ -276,7 +276,8 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(['parquet','beton','marbre','damier'].includes(d.sol))o.sol=d.sol;
  if(['verriere','sombre','etoiles'].includes(d.plafond))o.plafond=d.plafond;
  if(/^#[0-9a-f]{6}$/i.test(d.plafCouleur||''))o.plafCouleur=d.plafCouleur;
- o.realiste=d.realiste===true;if(CADRES[d.cadre]||d.cadre==='aucun')o.cadre=d.cadre;
+ o.realiste=d.realiste===true;
+ for(const k of ['enseigne','enseigneTrait'])if(/^#[0-9a-f]{6}$/i.test(d[k]||''))o[k]=d[k];if(CADRES[d.cadre]||d.cadre==='aucun')o.cadre=d.cadre;
  const n=(v,a,b)=>Math.max(a,Math.min(b,Number(v)));
  if(isFinite(d.lumiere))o.lumiere=n(d.lumiere,.3,1.6);if(isFinite(d.neonForce))o.neonForce=n(d.neonForce,0,1.5);
  if(NEONS[d.neon])o.neon=d.neon;if(IMG_OK(d.murImage))o.murImage=d.murImage;if(IMG_OK(d.plafondImage))o.plafondImage=d.plafondImage;if(isFinite(d.voile))o.voile=n(d.voile,0,.9);
@@ -376,6 +377,7 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  room.poolM.opacity=.55*Math.min(1.5,L);room.beamMat.opacity=.045*L;
  const F=d.neonForce,ca=new THREE.Color(neon[0]),cb=new THREE.Color(neon[1]);
  room.pinkM.color.copy(ca).multiplyScalar(Math.max(.12,Math.min(1,F)));room.cyanM.color.copy(cb).multiplyScalar(Math.max(.12,Math.min(1,F)));
+ const en=d.enseigne||neon[0],et=d.enseigneTrait||neon[1];room.signCol(en);room.sgA.color.set(en);room.sgB.color.set(et);
  room.np.color.copy(ca);room.nc.color.copy(cb);room.np.intensity=room.nc.intensity=.7*F;
  // Esprit musée réaliste : rendu photo (ACES), pas de cônes de lumière visibles, ombres portées plus marquées, léger vignettage.
  // Les œuvres, néons, portes et écrans gardent leurs vraies couleurs (non concernés par le rendu photo).
@@ -464,10 +466,12 @@ function drawTexte(g,w,h,t,neon){g.clearRect(0,0,w,h);const pad=w*.07,sigH=t.sig
   if(st==='grave'){g.drawImage(tint('rgba(0,0,0,.6)'),sx,sy-o);g.drawImage(tint('rgba(255,255,255,.28)'),sx,sy+o)}
   const c2=tint(sc);if(st==='neon'){g.shadowColor=sc;g.shadowBlur=18;g.drawImage(c2,sx,sy)}g.drawImage(c2,sx,sy);g.shadowBlur=0}}
 function sign(text,color,font,w,h){const [c,g]=cv(w,h);const t=new THREE.CanvasTexture(c);
+ // La couleur du halo peut changer ensuite (réglage de l'enseigne dans l'espace artiste)
+ const setCol=v=>{if(v&&v!==color){color=v;draw()}};
  const draw=()=>{g.clearRect(0,0,w,h);g.textAlign='center';g.textBaseline='middle';g.font=font;
   // L'enseigne tient toujours dans sa largeur : la police rétrécit pour les noms longs
   let fs=parseInt(font,10)||64;while(g.measureText(text).width>w*.9&&fs>24){fs-=4;g.font=font.replace(/\d+px/,fs+'px')}g.shadowColor=color;g.shadowBlur=26;g.fillStyle='#fff3fa';g.fillText(text,w/2,h/2);g.shadowBlur=10;g.fillText(text,w/2,h/2);t.needsUpdate=true;dirty=true};
- draw();return [t,draw]}
+ draw();return [t,draw,setCol]}
 
 const loader=new THREE.TextureLoader();
 const maxAniso=Math.min(LOW?2:4,R.capabilities.getMaxAnisotropy());
@@ -530,9 +534,11 @@ function build(list){
  for(let k=1;k<n;k+=2){const z=-4-k*STEP;const cu=box(leatherM,0,.42,z,.55,.09,2.2);cu.userData.b=obstacles.length;benches.push(cu);box(legM,0,.2,z-.9,.5,.38,.05);box(legM,0,.2,z+.9,.5,.38,.05);
   obstacles.push({x0:-.3,x1:.3,z0:z-1.12,z1:z+1.12})}
  // Signalétique
- const ttl=SALLE?SALLE.nom.toUpperCase():'MUSÉE NÉON',[tt,td]=sign(ttl,'#ff2d95','110px Monoton, sans-serif',1100,240);redraws.push(td);
+ const ttl=SALLE?SALLE.nom.toUpperCase():'MUSÉE NÉON',[tt,td,tcol]=sign(ttl,'#ff2d95','110px Monoton, sans-serif',1100,240);redraws.push(td);
  const tm=new THREE.Mesh(new THREE.PlaneGeometry(8.6,1.9),new THREE.MeshBasicMaterial({map:tt,transparent:true,depthWrite:false}));tm.position.set(0,3.5,-L+.04);S.add(tm);
- box(pinkM,0,2.5,-L+.03,6.4,.03,.02);box(cyanM,0,2.42,-L+.03,5.2,.03,.02);
+ // Enseigne : ses propres couleurs (nom et traits), indépendantes des néons du plafond et des murs
+ const sgA=new THREE.MeshBasicMaterial({color:PINK}),sgB=new THREE.MeshBasicMaterial({color:CYAN});
+ box(sgA,0,2.5,-L+.03,6.4,.03,.02);box(sgB,0,2.42,-L+.03,5.2,.03,.02);
  // Écran : diaporama des autres sites de l'artiste
  if(!SALLE&&ecran.liens.length){const [sc,sg]=cv(1024,576);screenTex=new THREE.CanvasTexture(sc);screenTex.anisotropy=maxAniso;screenG=sg;screens=[];
   // Deux écrans : au fond de la salle et sur le mur d'entrée, face à face (même diaporama)
@@ -587,7 +593,7 @@ function build(list){
  const framePh=std({color:0x151515,roughness:.35,metalness:.5}),frameDr=std({color:0x8a6237,roughness:.55});
  const spotG=new THREE.CylinderGeometry(.05,.07,.2,12),spotM=std({color:0x111111,roughness:.4,metalness:.6}),lensM=new THREE.MeshBasicMaterial({color:0xfff2dc});
  const beamG=new THREE.CylinderGeometry(.04,.75,1,LOW?10:20,1,true),beamMat=new THREE.MeshBasicMaterial({color:0xffe9c8,transparent:true,opacity:.045,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
- room={wallM,endM,ceilM,skyM,pinkM,cyanM,hemi,amb,spots,np,nc,poolM,beamMat,shadowM,framePh,frameDr,LEN};
+ room={wallM,endM,ceilM,skyM,pinkM,cyanM,hemi,amb,spots,np,nc,poolM,beamMat,shadowM,framePh,frameDr,sgA,sgB,signCol:tcol,LEN};
  let a=0,b=0;
  (SALLE?list:[...ph,...dr]).forEach((w,i)=>{
   const left=SALLE?i%2===0:w.wing===PH,isPh=w.wing===PH,k=SALLE?Math.floor(i/2):left?ph.indexOf(w):dr.indexOf(w),z=-4-k*STEP,x=left?-W/2+.012:W/2-.012;

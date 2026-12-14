@@ -233,6 +233,11 @@ input[type=range]{padding:0;accent-color:var(--pink)}
       <label>Voile sur l'habillage : <span class="val" id="vVoile"></span><input type="range" id="dVoile" min="0" max="90" step="5"></label>
       <label>Luminosité générale : <span class="val" id="vLum"></span><input type="range" id="dLum" min="30" max="160" step="5"></label>
       <label>Intensité des néons : <span class="val" id="vNeon"></span><input type="range" id="dNeonF" min="0" max="150" step="5"></label>
+      <fieldset class="place" style="display:grid"><legend>Enseigne au mur du fond (nom de l'espace)</legend>
+        <div class="full"><label id="lEnsN">Couleur du nom</label><div class="sw" id="ensN" role="group" aria-labelledby="lEnsN"></div></div>
+        <div class="full"><label id="lEnsT">Couleur des traits sous le nom</label><div class="sw" id="ensT" role="group" aria-labelledby="lEnsT"></div></div>
+        <p class="lead full" style="margin:0">Indépendantes des néons du plafond et des murs. « Comme les néons » reprend leurs couleurs.</p>
+      </fieldset>
       <fieldset class="place" style="display:grid">
         <legend>Esprit musée</legend>
         <label class="chk full"><input type="checkbox" id="dReel"> <span><b>Rendu musée réaliste</b> : lumière plus naturelle, comme photographiée, sans cônes de lumière visibles, avec des ombres plus marquées sous les cadres et un léger vignettage. Vos œuvres, néons et portes gardent leurs vraies couleurs.</span></label>
@@ -364,7 +369,7 @@ async function enter() {
 }
 
 // ---------- Décor de la salle ----------
-const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto' };
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '' };
 const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
 let deco = { ...DECOR0 }, saved = { ...DECOR0 };
 function pushDeco() { try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
@@ -375,6 +380,12 @@ function renderDeco() {
   const pc = $('plafC'), PLAFC = [['', 'Automatique (selon le plafond)'], ['#ebe6de', 'Blanc cassé'], ['#2c2733', 'Anthracite'], ['#111014', 'Noir'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#3a1030', 'Néon rose sombre']];
   pc.replaceChildren(...PLAFC.map(([c, n]) => { const b = el('button', { type: 'button', title: n, ariaLabel: n }); b.style.background = c || 'linear-gradient(135deg,#ebe6de 50%,#2c2733 50%)'; b.setAttribute('aria-pressed', String((deco.plafCouleur || '') === c)); b.onclick = () => { deco.plafCouleur = c; renderDeco(); pushDeco(); }; return b; }),
     (() => { const i = el('input', { type: 'color', value: deco.plafCouleur || '#2c2733', title: 'Autre couleur', ariaLabel: 'Autre couleur du plafond' }); i.oninput = () => { deco.plafCouleur = i.value; pushDeco(); pc.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); }; return i; })());
+  const ENS = [['', 'Comme les néons'], ['#ff2d95', 'Rose'], ['#22e4ff', 'Cyan'], ['#b44dff', 'Violet'], ['#3dff9a', 'Vert'], ['#ff8a1f', 'Orange'], ['#ffc94d', 'Or'], ['#ff3b3b', 'Rouge'], ['#f4f0ff', 'Blanc']];
+  for (const [id, k] of [['ensN', 'enseigne'], ['ensT', 'enseigneTrait']]) {
+    const box = $(id);
+    box.replaceChildren(...ENS.map(([c, n]) => { const b = el('button', { type: 'button', title: n, ariaLabel: n }); b.style.background = c || 'linear-gradient(135deg,#ff2d95 50%,#22e4ff 50%)'; b.setAttribute('aria-pressed', String((deco[k] || '') === c)); b.onclick = () => { deco[k] = c; renderDeco(); pushDeco(); }; return b; }),
+      (() => { const i = el('input', { type: 'color', value: deco[k] || '#ff2d95', title: 'Autre couleur', ariaLabel: 'Autre couleur' }); i.oninput = () => { deco[k] = i.value; pushDeco(); box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); }; return i; })());
+  }
   // Œuvres proposées pour l'habillage : celles de l'espace artiste
   const habs = state.habillages || [];
   const opts = (cur) => {
