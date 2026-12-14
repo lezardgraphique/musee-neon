@@ -6,7 +6,7 @@ const SOLS = ["parquet", "beton", "marbre", "damier"];
 const PLAFONDS = ["verriere", "sombre", "etoiles"];
 const NEONS = ["rose-cyan", "violet-vert", "orange-bleu", "rouge-or", "blanc"];
 export const DECOR0 = { mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1, murImage: "", plafondImage: "", voile: 0.55,
-  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "" };
+  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "" };
 const MODES = ["repeter", "miroir", "etirer"];
 // Habillage : une œuvre du musée (image servie par le site), jamais une adresse extérieure
 const IMG_OK = (v: unknown) => typeof v === "string" && /^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
@@ -39,6 +39,7 @@ export function cleanDecor(d: any): Decor {
     plafDec: bound(d.plafDec, 0, 1, 0),
     plafZone: ["verriere", "autour", "tout"].includes(d.plafZone) ? d.plafZone : DECOR0.plafZone,
     realiste: d.realiste === true,
+    neonPlafond: /^#[0-9a-f]{6}$/i.test(String(d.neonPlafond ?? "")) ? String(d.neonPlafond).toLowerCase() : "",
     enseigne: /^#[0-9a-f]{6}$/i.test(String(d.enseigne ?? "")) ? String(d.enseigne).toLowerCase() : "",
     enseigneTrait: /^#[0-9a-f]{6}$/i.test(String(d.enseigneTrait ?? "")) ? String(d.enseigneTrait).toLowerCase() : "",
     cadre: ["auto", "noir", "bois", "chene", "dore", "blanc", "aucun"].includes(d.cadre) ? d.cadre : "auto",
