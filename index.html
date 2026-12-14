@@ -400,18 +400,20 @@ const imgCache=new Map();
 // Moteur d'images Netlify (Image CDN) : chaque image arrive redimensionnée et en AVIF/WebP depuis le serveur le plus proche.
 // En cas d'échec (ou hors Netlify), on retombe sur l'image d'origine.
 const CDN_OK=/^\/?(api\/image\/|api\/portrait\/|oeuvres\/)/;
-function cdn(src,w){return CDN_OK.test(src||'')?'/.netlify/images?url='+encodeURIComponent(src.startsWith('/')?src:'/'+src)+'&w='+w+'&q=82':src}
+function cdn(src,w){return CDN_OK.test(src||'')?'/.netlify/images?url='+encodeURIComponent(src.startsWith('/')?src:'/'+src)+'&w='+w+'&q='+(w>=3000?92:82):src}
 function loadImg(src,w=2048){const key=src+'@'+w;if(!imgCache.has(key))imgCache.set(key,new Promise((res,rej)=>{const i=new Image();let tried=false;i.onload=()=>res(i);
  i.onerror=()=>{if(!tried&&i.src!==new URL(src,location.href).href){tried=true;i.src=src}else rej()};i.src=cdn(src,w)}));return imgCache.get(key)}
 // Une œuvre en habillage : l'image, adoucie par un voile de la couleur du fond pour laisser les tableaux ressortir
-function veilTex(img,veil,col){const k=Math.min(1,1024/Math.max(img.width,img.height)),[c,g]=cv(Math.max(2,Math.round(img.width*k)),Math.max(2,Math.round(img.height*k)));
+// Habillage net : l'image garde sa pleine définition (jusqu'à 4096 px, 2048 sur mobile) au lieu d'être réduite à 1024 px
+const TEXMAX=Math.min(R.capabilities.maxTextureSize||4096,LOW?2048:4096);
+function veilTex(img,veil,col){const k=Math.min(1,TEXMAX/Math.max(img.width,img.height)),[c,g]=cv(Math.max(2,Math.round(img.width*k)),Math.max(2,Math.round(img.height*k)));
  g.drawImage(img,0,0,c.width,c.height);g.globalAlpha=veil;g.fillStyle=col;g.fillRect(0,0,c.width,c.height);g.globalAlpha=1;
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=maxAniso;return t}
 
 function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||{};const neon=NEONS[d.neon];
  const wallKey=d.murImage?'i'+d.murImage+d.voile+d.mur:'m'+d.mur+d.motif+(d.motif==='neon'?d.neon:'');
  if(d.murImage&&room.wallKey!==wallKey){room.wallKey=wallKey;
-  loadImg(d.murImage).then(img=>{if(room.wallKey!==wallKey)return;room.wallA=img.width/img.height;
+  loadImg(d.murImage,TEXMAX).then(img=>{if(room.wallKey!==wallKey)return;room.wallA=img.width/img.height;
    for(const m of [room.wallM,room.endM]){const t=veilTex(img,d.voile,d.mur);if(m.map)m.map.dispose();m.map=t;m.color.set(0xffffff);m.needsUpdate=true}placeAll(room.d||d)}).catch(()=>{})}
  else if(!d.murImage&&room.wallKey!==wallKey){room.wallKey=wallKey;
   for(const [m,rep] of [[room.wallM,room.LEN/2.4],[room.endM,W/2.4]]){
@@ -426,13 +428,13 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  const plafCol=d.plafCouleur||(d.plafond==='verriere'?'#ebe6de':'#2c2733');
  const skyKey=inSky?'i'+d.plafondImage+d.voile:'p'+d.plafond,ceilKey=inCeil?'i'+d.plafondImage+d.voile+plafCol:'c'+plafCol;
  if(inSky&&room.skyKey!==skyKey){room.skyKey=skyKey;
-  loadImg(d.plafondImage).then(img=>{if(room.skyKey!==skyKey)return;room.skyA=img.width/img.height;const sm=room.skyM;
+  loadImg(d.plafondImage,TEXMAX).then(img=>{if(room.skyKey!==skyKey)return;room.skyA=img.width/img.height;const sm=room.skyM;
    const t=veilTex(img,d.voile*.6,'#0c0a12');if(sm.map)sm.map.dispose();sm.map=t;sm.color.set(0xffffff);sm.needsUpdate=true;placeAll(room.d||d)}).catch(()=>{})}
  if(!inSky&&room.skyKey!==skyKey){room.skyKey=skyKey;const sm=room.skyM;if(sm.map){sm.map.dispose();sm.map=null}
   if(d.plafond==='etoiles'){const t=new THREE.CanvasTexture(starTex());t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,room.LEN/8);sm.map=t;sm.color.set(0xffffff)}else sm.color.set(d.plafond==='sombre'?0x24202c:0xfff8ec);
   sm.needsUpdate=true}
  if(room.ceilKey!==ceilKey){room.ceilKey=ceilKey;const cm=room.ceilM;
-  if(inCeil)loadImg(d.plafondImage).then(img=>{if(room.ceilKey!==ceilKey)return;room.skyA=img.width/img.height;
+  if(inCeil)loadImg(d.plafondImage,TEXMAX).then(img=>{if(room.ceilKey!==ceilKey)return;room.skyA=img.width/img.height;
    // Le plafond est tourné vers le bas et reçoit peu de lumière : l'image s'éclaire elle-même, comme la verrière
    const t=veilTex(img,d.voile*.6,'#0c0a12');if(cm.map)cm.map.dispose();cm.map=t;cm.color.set(0xffffff);
    if('emissive' in cm){cm.emissive.set(0xffffff);cm.emissiveMap=t;cm.emissiveIntensity=.85}cm.needsUpdate=true;placeAll(room.d||d)}).catch(()=>{});
@@ -554,7 +556,7 @@ function sign(text,color,font,w,h){const [c,g]=cv(w,h);const t=new THREE.CanvasT
  draw();return [t,draw,setCol]}
 
 const loader=new THREE.TextureLoader();
-const maxAniso=Math.min(LOW?2:4,R.capabilities.getMaxAnisotropy());
+const maxAniso=Math.min(LOW?4:8,R.capabilities.getMaxAnisotropy());
 const frames=[],clickables=[],obstacles=[],benches=[],redraws=[],loads=[],hotspots=[];let L=40,floor;
 const UP=new THREE.PlaneGeometry(1,1),UB=new THREE.BoxGeometry(1,1,1);
 // Décalage de profondeur pour tout ce qui est plaqué sur un mur : il gagne toujours contre le mur, à toute distance
