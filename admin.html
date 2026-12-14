@@ -108,6 +108,13 @@ input[type=range]{padding:0;accent-color:var(--pink)}
 .habs img{width:48px;height:48px;object-fit:cover;border-radius:6px;background:#000}
 .place legend{padding:0 6px;font-size:14px;color:var(--cyan)}
 @media(max-width:560px){.art{grid-template-columns:1fr}.art img{width:100%;height:180px}}
+.tabbar{position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:10px 0;background:var(--bg,#0a0812);border-bottom:1px solid var(--line);margin-bottom:6px;overflow-x:auto}
+.tabbar button{min-height:40px;padding:0 16px;border-color:var(--line);white-space:nowrap;gap:8px}
+.tabbar button[aria-current=page]{background:var(--pink);color:#07060c;border-color:var(--pink);font-weight:600}
+.tabbar .cnt{background:#ff2d95;color:#07060c;border-radius:999px;font-size:12px;font-weight:700;padding:1px 7px}
+.tabbar button[aria-current=page] .cnt{background:#07060c;color:#ff2d95}
+.pane{display:flex;flex-direction:column;gap:18px}.pane[hidden]{display:none}
+.pl{margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -132,32 +139,34 @@ input[type=range]{padding:0;accent-color:var(--pink)}
 </div>
 
 <main id="app" hidden>
-  <section aria-labelledby="hPpl">
-    <h2 id="hPpl">Visiteurs venus</h2>
-    <p class="lead">Les comptes qui sont passés dans le musée, avec le portrait de leur avatar. Vous seule voyez cette liste ; les visites sans compte ne sont pas nominatives.</p>
-    <p class="stat" id="pplStat"></p>
-    <ul class="ppl" id="ppl"></ul>
-  </section>
 
-  <section aria-labelledby="hJr">
-    <h2 id="hJr">Journal des visites</h2>
-    <p class="lead">Chaque passage dans le musée, avec ou sans compte : l'heure d'arrivée, la durée, l'appareil, et le nom pour les visiteurs connectés. Vos propres visites n'y figurent pas.</p>
-    <div class="row">
-      <label>Période<select id="jrDays"><option value="1">Aujourd'hui et hier</option><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">3 derniers mois</option><option value="365">12 derniers mois</option></select></label>
-      <label>Visiteurs<select id="jrWho"><option value="all">Tous</option><option value="in">Connectés</option><option value="anon">Sans compte</option></select></label>
-      <button class="ghost" id="jrRe" type="button">Actualiser</button>
-    </div>
-    <div class="jstats" id="jrStats"></div>
-    <div class="scroll"><table class="jr"><thead><tr><th>Arrivée</th><th>Visiteur</th><th>Durée</th><th>Appareil</th></tr></thead><tbody id="jrBody"></tbody></table></div>
-    <p class="stat" id="jrMsg"></p>
+  <nav class="tabbar" aria-label="Rubriques de l'espace artiste">
+    <button type="button" data-pane="oeuvres" aria-controls="p-oeuvres">Œuvres<span class="cnt" id="c-oeuvres" hidden></span></button>
+    <button type="button" data-pane="scene" aria-controls="p-scene">Mise en scène<span class="cnt" id="c-scene" hidden></span></button>
+    <button type="button" data-pane="visiteurs" aria-controls="p-visiteurs">Visiteurs<span class="cnt" id="c-visiteurs" hidden></span></button>
+  </nav>
+  <div class="pane" id="p-oeuvres" data-pane="oeuvres" hidden>
+    <p class="lead pl">Ajoutez vos photos et dessins, rangez-les dans les salles.</p>
+    <section aria-labelledby="hAdd">
+    <h2 id="hAdd">Ajouter une œuvre</h2>
+    <p class="lead">L'image est redimensionnée si besoin (2400 px maximum) et le cadre s'adapte à son format.</p>
+    <form id="addF" class="grid">
+      <label class="drop full" id="drop"><input type="file" name="image" id="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" required><img id="prev" alt=""><span id="dropT">Choisir ou déposer une image</span></label>
+      <label>Titre<input name="title" maxlength="120" required></label>
+      <label>Type<select name="wing"><option>Photographie</option><option>Dessin</option></select></label>
+      <label>Salle<select name="salle" id="addSalle"></select></label>
+      <label class="full">Technique et année<input name="technique" maxlength="120" placeholder="Photo argentique, 2024"></label>
+      <label class="full">Texte du cartel<textarea name="description" maxlength="600"></textarea></label>
+      <div class="full row"><button class="main" type="submit" id="addB">Accrocher l'œuvre</button><p class="msg" id="addM" role="status"></p></div>
+    </form>
   </section>
-
-  <section aria-labelledby="hGb">
-    <h2 id="hGb">Livre d'or</h2>
-    <p class="lead">Les mots que les visiteurs vous ont laissés depuis le musée. Ils ne sont visibles que par vous.</p>
-    <div class="list" id="gb"></div>
+    <section aria-labelledby="hArt">
+    <h2 id="hArt">Œuvres accrochées</h2>
+    <p class="lead">Modifiez les cartels, changez l'ordre d'accrochage ou décrochez une œuvre.</p>
+    <label style="max-width:360px">Afficher<select id="artF"></select></label>
+    <ul class="list" id="arts"></ul>
   </section>
-  <section aria-labelledby="hSal">
+    <section aria-labelledby="hSal">
     <h2 id="hSal">Salles du musée</h2>
     <p class="lead">Le hall d'accueil a une porte néon par salle, dans cet ordre. Rangez ensuite chaque œuvre dans sa salle (liste « Œuvres accrochées ») et donnez à chaque salle son décor. Chaque porte peut aussi être habillée d'une image (une de vos œuvres ou une image importée). Une salle supprimée renvoie ses œuvres dans la première salle.</p>
     <ul class="links" id="salL"></ul>
@@ -167,19 +176,20 @@ input[type=range]{padding:0;accent-color:var(--pink)}
     </div>
     <p class="msg" id="salM" role="status"></p>
   </section>
-
-  <section aria-labelledby="hTx">
-    <h2 id="hTx">Textes dans les espaces</h2>
-    <p class="lead">Posez une phrase sur un emplacement prévu du hall ou d'une salle : à gauche, au centre ou à droite du mur du fond, ou de part et d'autre de l'entrée. Un texte par emplacement, 240 caractères au plus. La taille va de 50 à 150 % ; sur les côtés, un texte trop grand se réduit pour ne pas couvrir l'écran ou la porte. Le centre du fond du hall est pris par l'écran tant qu'il est affiché.</p>
-    <ul class="links" id="txL"></ul>
-    <div class="row" style="margin-top:12px">
-      <button class="ghost" id="txAdd" type="button">+ Ajouter un texte</button>
-      <button class="main" id="txSave" type="button">Enregistrer les textes</button>
+    <section aria-labelledby="hSize" hidden>
+    <h2 id="hSize">Agrandir le musée</h2>
+    <p class="lead">Nombre d'emplacements par aile. La salle s'allonge pour les accueillir ; elle s'agrandit aussi d'elle-même quand une aile a plus d'œuvres que d'emplacements.</p>
+    <div class="size">
+      <label>Emplacements par aile<input type="number" id="places" min="0" max="60" step="1" inputmode="numeric"></label>
+      <button class="main" id="savePlaces">Enregistrer</button>
+      <div class="meter" id="meter"></div>
     </div>
-    <p class="msg" id="txM" role="status"></p>
+    <p class="msg" id="sizeM" role="status"></p>
   </section>
-
-  <section aria-labelledby="hDeco">
+  </div>
+  <div class="pane" id="p-scene" data-pane="scene" hidden>
+    <p class="lead pl">Décor, textes sur les murs et écran de vos autres sites.</p>
+    <section aria-labelledby="hDeco">
     <h2 id="hDeco">Décor des espaces</h2>
     <label style="max-width:360px">Espace à décorer<select id="dSpace"></select></label>
     <p class="lead">Changez les murs, le sol, le plafond, la lumière et les néons, ou habillez les murs et le plafond avec une de vos œuvres ou une image importée. L'aperçu se met à jour tout de suite ; les visiteurs voient le nouveau décor une fois enregistré.</p>
@@ -228,10 +238,19 @@ input[type=range]{padding:0;accent-color:var(--pink)}
     </div>
     <p class="msg" id="decoM" role="status"></p>
   </section>
-
-  <section aria-labelledby="hScr">
+    <section aria-labelledby="hTx">
+    <h2 id="hTx">Textes dans les espaces</h2>
+    <p class="lead">Posez une phrase sur un emplacement prévu du hall ou d'une salle : à gauche, au centre ou à droite du mur du fond, ou de part et d'autre de l'entrée. Un texte par emplacement, 240 caractères au plus. La taille va de 50 à 150 % ; sur les côtés, un texte trop grand se réduit pour ne pas couvrir l'écran ou la porte. Le centre du fond du hall est pris par l'écran tant qu'il est affiché.</p>
+    <ul class="links" id="txL"></ul>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="txAdd" type="button">+ Ajouter un texte</button>
+      <button class="main" id="txSave" type="button">Enregistrer les textes</button>
+    </div>
+    <p class="msg" id="txM" role="status"></p>
+  </section>
+    <section aria-labelledby="hScr">
     <h2 id="hScr">Écran : mes autres sites</h2>
-    <p class="lead">Un grand écran au fond de la salle fait défiler ces liens. En le touchant, les visiteurs ouvrent la liste et peuvent aller sur vos sites (12 liens au plus).</p>
+    <p class="lead">Un grand écran au fond du hall fait défiler ces liens, chacun avec son visuel : un pictogramme néon choisi selon le site, ou l'image de votre choix. En le touchant, les visiteurs ouvrent la liste et peuvent aller sur vos sites (12 liens au plus).</p>
     <label>Titre de l'écran<input type="text" id="scT" maxlength="40"></label>
     <ul class="links" id="scL"></ul>
     <div class="row" style="margin-top:12px">
@@ -240,45 +259,39 @@ input[type=range]{padding:0;accent-color:var(--pink)}
     </div>
     <p class="msg" id="scM" role="status"></p>
   </section>
-
-  <section aria-labelledby="hSize" hidden>
-    <h2 id="hSize">Agrandir le musée</h2>
-    <p class="lead">Nombre d'emplacements par aile. La salle s'allonge pour les accueillir ; elle s'agrandit aussi d'elle-même quand une aile a plus d'œuvres que d'emplacements.</p>
-    <div class="size">
-      <label>Emplacements par aile<input type="number" id="places" min="0" max="60" step="1" inputmode="numeric"></label>
-      <button class="main" id="savePlaces">Enregistrer</button>
-      <div class="meter" id="meter"></div>
-    </div>
-    <p class="msg" id="sizeM" role="status"></p>
-  </section>
-
-  <section aria-labelledby="hAdd">
-    <h2 id="hAdd">Ajouter une œuvre</h2>
-    <p class="lead">L'image est redimensionnée si besoin (2400 px maximum) et le cadre s'adapte à son format.</p>
-    <form id="addF" class="grid">
-      <label class="drop full" id="drop"><input type="file" name="image" id="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" required><img id="prev" alt=""><span id="dropT">Choisir ou déposer une image</span></label>
-      <label>Titre<input name="title" maxlength="120" required></label>
-      <label>Type<select name="wing"><option>Photographie</option><option>Dessin</option></select></label>
-      <label>Salle<select name="salle" id="addSalle"></select></label>
-      <label class="full">Technique et année<input name="technique" maxlength="120" placeholder="Photo argentique, 2024"></label>
-      <label class="full">Texte du cartel<textarea name="description" maxlength="600"></textarea></label>
-      <div class="full row"><button class="main" type="submit" id="addB">Accrocher l'œuvre</button><p class="msg" id="addM" role="status"></p></div>
-    </form>
-  </section>
-
-  <section aria-labelledby="hArt">
-    <h2 id="hArt">Œuvres accrochées</h2>
-    <p class="lead">Modifiez les cartels, changez l'ordre d'accrochage ou décrochez une œuvre.</p>
-    <label style="max-width:360px">Afficher<select id="artF"></select></label>
-    <ul class="list" id="arts"></ul>
-  </section>
-
-  <section aria-labelledby="hCom">
+  </div>
+  <div class="pane" id="p-visiteurs" data-pane="visiteurs" hidden>
+    <p class="lead pl">Avis à valider, livre d'or et passages.</p>
+    <section aria-labelledby="hCom">
     <h2 id="hCom">Avis des visiteurs</h2>
     <p class="lead">Les avis n'apparaissent dans le musée qu'une fois approuvés.</p>
     <div class="tabs"><button class="sm" id="tPend" aria-pressed="true">En attente</button><button class="sm" id="tPub" aria-pressed="false">Publiés</button></div>
     <div class="list" id="coms"></div>
   </section>
+    <section aria-labelledby="hGb">
+    <h2 id="hGb">Livre d'or</h2>
+    <p class="lead">Les mots que les visiteurs vous ont laissés depuis le musée. Ils ne sont visibles que par vous.</p>
+    <div class="list" id="gb"></div>
+  </section>
+    <section aria-labelledby="hPpl">
+    <h2 id="hPpl">Visiteurs venus</h2>
+    <p class="lead">Les comptes qui sont passés dans le musée, avec le portrait de leur avatar. Vous seule voyez cette liste ; les visites sans compte ne sont pas nominatives.</p>
+    <p class="stat" id="pplStat"></p>
+    <ul class="ppl" id="ppl"></ul>
+  </section>
+    <section aria-labelledby="hJr">
+    <h2 id="hJr">Journal des visites</h2>
+    <p class="lead">Chaque passage dans le musée, avec ou sans compte : l'heure d'arrivée, la durée, l'appareil, et le nom pour les visiteurs connectés. Vos propres visites n'y figurent pas.</p>
+    <div class="row">
+      <label>Période<select id="jrDays"><option value="1">Aujourd'hui et hier</option><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">3 derniers mois</option><option value="365">12 derniers mois</option></select></label>
+      <label>Visiteurs<select id="jrWho"><option value="all">Tous</option><option value="in">Connectés</option><option value="anon">Sans compte</option></select></label>
+      <button class="ghost" id="jrRe" type="button">Actualiser</button>
+    </div>
+    <div class="jstats" id="jrStats"></div>
+    <div class="scroll"><table class="jr"><thead><tr><th>Arrivée</th><th>Visiteur</th><th>Durée</th><th>Appareil</th></tr></thead><tbody id="jrBody"></tbody></table></div>
+    <p class="stat" id="jrMsg"></p>
+  </section>
+  </div>
 </main>
 
 <script type="module">
@@ -496,7 +509,20 @@ function renderArts() {
 }
 
 // ---------- Avis ----------
+
+// ---------- Rubriques de l'espace artiste ----------
+function showPane(id) {
+  if (!document.getElementById('p-' + id)) id = 'oeuvres';
+  document.querySelectorAll('.pane').forEach(p => { p.hidden = p.dataset.pane !== id; });
+  document.querySelectorAll('.tabbar button').forEach(b => b.setAttribute('aria-current', b.dataset.pane === id ? 'page' : 'false'));
+  try { localStorage.setItem('admin-pane', id); } catch (e) {}
+  if (id === 'scene' && state) { try { pushDeco(); } catch (e) {} }
+}
+document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => { showPane(b.dataset.pane); window.scrollTo({ top: 0 }); });
+showPane((() => { try { return localStorage.getItem('admin-pane') || 'oeuvres'; } catch (e) { return 'oeuvres'; } })());
+function paneCounts() { const n = state && state.pending ? state.pending.length : 0, c = $('c-visiteurs'); c.hidden = !n; c.textContent = n; c.title = n + ' avis à valider'; }
 function renderComs() {
+  paneCounts();
   $('tPend').textContent = `En attente (${state.pending.length})`; $('tPub').textContent = `Publiés (${state.published.length})`;
   $('tPend').setAttribute('aria-pressed', tab === 'pending'); $('tPub').setAttribute('aria-pressed', tab === 'published');
   const box = $('coms'), list = state[tab]; box.replaceChildren();
@@ -520,12 +546,12 @@ $('tPub').onclick = () => { tab = 'published'; renderComs(); };
 let sals = [];
 const salList = () => (state.salles && state.salles.length ? state.salles : [{ id: 'galerie', nom: 'Galerie' }]);
 function salCount(id) { const sal = salList(); return state.artworks.filter(a => (sal.some(x => x.id === a.salle) ? a.salle : sal[0].id) === id).length; }
-function imgOptions(cur) {
+function imgOptions(cur, none = 'Porte néon simple', extra = []) {
   const habs = state.habillages || [];
   const g1 = el('optgroup', { label: 'Mes images d\'habillage' }, ...habs.map(h => el('option', { value: h.src, textContent: h.name })));
   const g2 = el('optgroup', { label: 'Œuvres du musée' }, ...state.artworks.map(w => el('option', { value: w.src, textContent: w.title })));
-  const known = habs.some(h => h.src === cur) || state.artworks.some(w => w.src === cur);
-  return [el('option', { value: '', textContent: 'Porte néon simple' }), ...(habs.length ? [g1] : []), g2, ...(cur && !known ? [el('option', { value: cur, textContent: 'Image retirée' })] : [])];
+  const known = !cur || cur.startsWith('picto:') || habs.some(h => h.src === cur) || state.artworks.some(w => w.src === cur);
+  return [el('option', { value: '', textContent: none }), ...extra, ...(habs.length ? [g1] : []), g2, ...(cur && !known ? [el('option', { value: cur, textContent: 'Image retirée' })] : [])];
 }
 function renderSalles() {
   $('salL').replaceChildren(...sals.map((x, i) => {
@@ -610,8 +636,13 @@ function renderLinks() {
   $('scL').replaceChildren(...liens.map((l, i) => {
     const inp = (k, ph, type, max) => { const x = el('input', { type, value: l[k] || '', placeholder: ph, maxLength: max, ariaLabel: ph }); x.oninput = () => { l[k] = x.value; }; return x; };
     const b = (t, lab, fn, dis) => { const x = el('button', { type: 'button', className: 'sm' + (t === '✕' ? ' danger' : ''), textContent: t, ariaLabel: lab, title: lab, disabled: !!dis }); x.onclick = fn; return x; };
+    const PIC = [['palette', 'Palette'], ['chateau', 'Château'], ['bouclier', 'Bouclier'], ['appareil', 'Appareil photo'], ['crayon', 'Crayon'], ['tasse', 'Tasse'], ['globe', 'Globe']];
+    const vis = el('select', { ariaLabel: 'Visuel sur l\'écran' });
+    vis.replaceChildren(...imgOptions(l.visuel || '', 'Pictogramme néon choisi selon le site', [el('optgroup', { label: 'Pictogrammes néon' }, ...PIC.map(([k, n]) => el('option', { value: 'picto:' + k, textContent: n })))]));
+    vis.value = l.visuel || ''; vis.onchange = () => { l.visuel = vis.value; };
     return el('li', {}, inp('titre', 'Nom du site', 'text', 40), inp('url', 'Adresse (https://…)', 'url', 300),
       (() => { const t = inp('texte', 'Phrase de présentation', 'text', 90); t.className = 't'; return t; })(),
+      el('label', { className: 't' }, 'Visuel affiché sur l\'écran', vis),
       el('div', { className: 'acts' },
         b('↑', 'Monter', () => { [liens[i - 1], liens[i]] = [liens[i], liens[i - 1]]; renderLinks(); }, i === 0),
         b('↓', 'Descendre', () => { [liens[i + 1], liens[i]] = [liens[i], liens[i + 1]]; renderLinks(); }, i === liens.length - 1),

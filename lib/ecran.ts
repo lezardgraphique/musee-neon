@@ -1,7 +1,10 @@
 // Écran du musée : les autres sites de l'artiste, présentés en diaporama au fond de la salle
 import { getStore } from "@netlify/blobs";
 
-export type Lien = { titre: string; url: string; texte: string };
+export type Lien = { titre: string; url: string; texte: string; visuel?: string };
+// Visuel d'un lien : vide (pictogramme néon choisi selon le site), « picto:<nom> », ou une image du musée
+export const PICTOS = ["palette", "chateau", "bouclier", "appareil", "crayon", "tasse", "globe"];
+const visuelOk = (v: unknown) => { const s = String(v ?? ""); return (s.startsWith("picto:") && PICTOS.includes(s.slice(6))) || /^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(s) ? s : ""; };
 export type Ecran = { titre: string; liens: Lien[] };
 
 export const ECRAN0: Ecran = {
@@ -29,7 +32,7 @@ const urlOk = (v: unknown) => {
 export function cleanEcran(e: any): Ecran {
   e = e && typeof e === "object" ? e : {};
   const liens = (Array.isArray(e.liens) ? e.liens : [])
-    .map((l: any) => ({ titre: clip(l?.titre, 40), url: urlOk(l?.url), texte: clip(l?.texte, 90) }))
+    .map((l: any) => ({ titre: clip(l?.titre, 40), url: urlOk(l?.url), texte: clip(l?.texte, 90), visuel: visuelOk(l?.visuel) }))
     .filter((l: Lien) => l.titre && l.url)
     .slice(0, 12);
   return { titre: clip(e.titre, 40) || ECRAN0.titre, liens };

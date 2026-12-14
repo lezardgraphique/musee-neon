@@ -10,6 +10,8 @@ export default async (_req: Request, context: Context) => {
     headers: {
       "content-type": String(res.metadata?.contentType || "image/jpeg"),
       "cache-control": "public, max-age=31536000, immutable",
+      // Mise en cache sur le réseau Netlify : l'image n'est lue dans le stockage qu'une fois par semaine au plus
+      "netlify-cdn-cache-control": "public, max-age=604800, durable",
       "x-content-type-options": "nosniff",
     },
   });
