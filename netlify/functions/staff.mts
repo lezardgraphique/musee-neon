@@ -11,6 +11,19 @@ const STAFF: Record<string, string> = {
   claire: "a fictional woman in her mid fifties with fair skin, short silver-grey hair and thin rectangular glasses",
   theo: "a fictional young man in his mid twenties with light skin, light freckles and short tousled light-brown hair",
 };
+// Visiteurs sans compte : 12 visages de personnes inventées, dessinés au crayon dans le style de l'artiste,
+// créés une seule fois puis attribués à chaque visiteur anonyme (toujours le même pour lui)
+const VISITEURS = [
+  "a young woman in her twenties with long straight dark hair", "an elderly man in his seventies with a white beard and a flat cap",
+  "a teenage-looking young man around twenty with curly hair", "a woman in her forties with a short bob haircut and earrings",
+  "a man in his thirties with a shaved head and round glasses", "a woman in her sixties with wavy grey hair tied up",
+  "a young man in his twenties with braided hair", "a woman in her thirties with freckles and a messy bun",
+  "a man in his fifties with short salt-and-pepper hair and a moustache", "a young woman in her twenties with a pixie cut",
+  "a man in his forties with long hair tied back and a short beard", "a woman in her fifties with short curly hair and glasses",
+];
+const visage = (who: string) => `The attached images are drawings by the artist Thomas. Use them ONLY as a reference for the drawing technique: graphite pencil, soft hatching and smudged shading, fine outlines. Do not copy their subjects.
+In exactly that hand-drawn pencil style, draw a tight close-up portrait of ${who}, an invented museum visitor: the face seen straight from the front, looking at the viewer, centred, filling the whole square frame from the top of the hair to the chin, calm friendly expression.
+Greyscale graphite only, on a plain soft warm light-grey paper background. No text, no signature, a single person only. This is an invented person, not a real or famous individual.`;
 const prompt = (who: string) => `Photorealistic close-up portrait photograph of ${who}, working as a friendly museum gallery attendant.
 Framing: tight close-up of the face only, seen straight from the front, looking at the camera, centred; the face fills the whole square frame from the top of the hair to the chin. Only a hint of a dark navy uniform collar at the very bottom.
 Lighting: soft natural gallery light, with a very subtle pink and cyan neon rim light on the edges of the face. Calm, kind, slight smile.
@@ -51,10 +64,11 @@ async function gen(parts: any[], ratio: string) {
 
 export default async (req: Request, context: Context) => {
   const id = context.params.id ?? "";
-  if (!STAFF[id]) return Response.json({ error: "Inconnu" }, { status: 404 });
+  const vis = /^visiteur-(\d{1,2})$/.exec(id), vi = vis ? Number(vis[1]) : 0;
+  if (!STAFF[id] && !(vi >= 1 && vi <= VISITEURS.length)) return Response.json({ error: "Inconnu" }, { status: 404 });
   const store = getStore({ name: "portraits", consistency: "strong" });
   const v = new URL(req.url).searchParams.get("v") ?? "";
-  if (v === "corps" || v === "salut" || v === "dessin-corps" || v === "dessin-salut") {
+  if (STAFF[id] && (v === "corps" || v === "salut" || v === "dessin-corps" || v === "dessin-salut")) {
     const key = `personnel-${id}-${v}.png`;
     if (await store.getMetadata(key)) return Response.json({ key }, { headers: { "cache-control": "public, max-age=300" } });
     const lk = `verrou-${id}-${v}`, lt = Number((await store.getMetadata(lk))?.metadata?.t ?? 0);
@@ -102,9 +116,14 @@ export default async (req: Request, context: Context) => {
       apiKey: process.env.NETLIFY_AI_GATEWAY_KEY,
       httpOptions: { baseUrl: process.env.NETLIFY_AI_GATEWAY_URL?.replace(/\/$/, "") },
     });
+    const refs: any[] = [];
+    if (vi) for (const k of STYLE_REFS) {
+      const r = await getStore("oeuvres").getWithMetadata(k, { type: "arrayBuffer" }).catch(() => null);
+      if (r) refs.push({ inlineData: { mimeType: String(r.metadata?.contentType || "image/jpeg"), data: Buffer.from(r.data as ArrayBuffer).toString("base64") } });
+    }
     const res = await ai.models.generateContent({
       model: MODEL,
-      contents: [{ role: "user", parts: [{ text: prompt(STAFF[id]) }] }],
+      contents: [{ role: "user", parts: vi ? [...refs, { text: visage(VISITEURS[vi - 1]) }] : [{ text: prompt(STAFF[id]) }] }],
       config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1" } },
     });
     const part = (res.candidates?.[0]?.content?.parts ?? []).find((x) => x.inlineData?.data);

@@ -1034,9 +1034,15 @@ let toastT=null;function toast(t){const el=$('toast');el.textContent=t;el.classL
 function nearArt(){if(curI<0||path)return -1;const f=frames[curI];return Math.hypot(me.x-f.view.x,me.z-f.view.z)<1.6?curI:-1}
 function watchers(){const el=$('cw');if(curI<0||!online){el.classList.remove('on');return}let n=0;others.forEach(o=>{if(o.art===curI)n++});
  el.textContent=n?`${n} autre${n>1?'s':''} visiteur${n>1?'s':''} devant cette œuvre`:'';el.classList.toggle('on',n>0)}
+// Visiteurs sans compte : un visage dessiné (personne inventée) pris dans un groupe de 12, toujours le même pour un visiteur
+const POOL=12,poolKeys=new Map(),poolAsk=new Set();
+function poolFace(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;const n=h%POOL+1;
+ if(poolKeys.has(n))return poolKeys.get(n);
+ if(!poolAsk.has(n)){poolAsk.add(n);let k=0;const ask=()=>fetch('/api/personnel/visiteur-'+n).then(r=>r.json()).then(d=>{if(d.key){poolKeys.set(n,d.key);others.forEach((v,oid)=>{if(!v.real&&poolFace(oid)===d.key)setFace(v,d.key)})}else if(d.pending&&++k<6)setTimeout(ask,30000);else poolAsk.delete(n)}).catch(()=>poolAsk.delete(n));ask()}
+ return null}
 function applyPresence(data){online=true;const seen=new Set();let arrived=0;
  for(const o of data.others||[]){seen.add(o.id);let v=others.get(o.id);if(!v){v=avatar(o.id,o.avatar);v.x=v.tx=o.x;v.z=v.tz=o.z;v.yaw=v.tyaw=o.yaw;others.set(o.id,v);if(!firstPoll)arrived++}
-  v.tx=o.x;v.tz=o.z;v.tyaw=v.yaw+angD(o.yaw-v.yaw);v.art=o.art;v.ts=1;setFace(v,o.avatar)}
+  v.tx=o.x;v.tz=o.z;v.tyaw=v.yaw+angD(o.yaw-v.yaw);v.art=o.art;v.ts=1;v.real=!!o.avatar;setFace(v,o.avatar||poolFace(o.id))}
  let left=0;others.forEach((v,id)=>{if(!seen.has(id)&&v.ts){v.ts=0;left++}});
  const n=(data.others||[]).length+1;$('nNow').textContent=n;$('nNowL').textContent=n>1?'visiteurs':'visiteur';
  if(data.rooms){const rc=JSON.stringify(data.rooms);if(rc!==JSON.stringify(roomCount)){roomCount=data.rooms;doors.forEach(d=>d.userData.draw())}}
