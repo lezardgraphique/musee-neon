@@ -748,10 +748,13 @@ function build(list){
  if(nx&&!textes.some(t=>(t.espace||'')===SALLE.id&&t.place==='fond-centre')){door(nx.nom,'Suite de l’exposition',nx.id,0,-L+.012,0,'#22e4ff',nx.porte||'');const g=doors[doors.length-1].parent;g.scale.setScalar(.7)}
  // Agent de salle, près de l'entrée
  // Personnel : un agent par salle, une hôtesse d'accueil dans le hall
- staff.length=0;{const k=SALLE?['ines','malik','theo','claire'][Math.max(0,si)%4]:'claire';try{staff.push(staffMember(k,SALLE?W/2-.9:-W/2+.9,ZS-1.4,SALLE?-Math.PI*.75:Math.PI*.75))}catch(e){}}
+ staff.length=0;{const k=SALLE?['ines','malik','theo','claire'][Math.max(0,si)%4]:'claire',shop=!SALLE&&accueil.boutique&&accueil.boutique.length;
+  // Hall : l'hôtesse tient la boutique, derrière le comptoir ; salles : l'agent près de l'entrée
+  try{staff.push(shop?staffMember(k,W/2-.45,1.2,-Math.PI/2):staffMember(k,SALLE?W/2-.9:-W/2+.9,ZS-1.4,SALLE?-Math.PI*.75:Math.PI*.75))}catch(e){}}
  // Boutique du hall : comptoir et enseigne, ouvre la liste des articles
  if(!SALLE&&accueil.boutique&&accueil.boutique.length){const deskM=std({color:0x1c1724,roughness:.5,metalness:.3});
-  const dk=box(deskM,W/2-.45,.5,1.2,.7,1,1.6);box(room.pinkM,W/2-.79,1.0,1.2,.03,.03,1.6);dk.userData.shop=true;hotspots.push(dk);obstacles.push({x0:W/2-.85,x1:W/2,z0:.35,z1:2.05});
+  // Comptoir écarté du mur : l'hôtesse se tient derrière, entre le comptoir et le mur
+  const dk=box(deskM,W/2-1.15,.5,1.2,.7,1,1.6);box(room.pinkM,W/2-1.51,1.0,1.2,.03,.03,1.6);dk.userData.shop=true;hotspots.push(dk);obstacles.push({x0:W/2-1.55,x1:W/2,z0:.3,z1:2.1});
   const [st]=sign('BOUTIQUE','#ffc94d','64px Monoton, sans-serif',700,140);const sm=flat(po(new THREE.MeshBasicMaterial({map:st,transparent:true,depthWrite:false})),W/2-.02,2.35,1.2,1.9,.38,-Math.PI/2);sm.userData.shop=true;hotspots.push(sm)}
  // Cordons devant les œuvres (poteaux laiton, corde de velours) et détails réalistes (sortie, extincteur, prises)
  const cordGrp=new THREE.Group(),detGrp=new THREE.Group();S.add(cordGrp);S.add(detGrp);const cordObs=[];
