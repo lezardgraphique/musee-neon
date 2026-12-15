@@ -296,7 +296,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
 
   <section aria-labelledby="hTx">
     <h2 id="hTx">Textes dans les espaces</h2>
-    <p class="lead">Posez une phrase sur un emplacement prévu du hall ou d'une salle : à gauche, au centre ou à droite du mur du fond, ou de part et d'autre de l'entrée. Un texte par emplacement, 240 caractères au plus. La taille va de 50 à 150 % ; sur les côtés, un texte trop grand se réduit pour ne pas couvrir l'écran ou la porte. Le centre du fond du hall est pris par l'écran tant qu'il est affiché.</p>
+    <p class="lead">Posez une phrase sur un emplacement prévu du hall ou d'une salle : à gauche, au centre ou à droite du mur du fond, de part et d'autre de l'entrée, ou sur les murs de côté (près de l'entrée ou près du fond). Un texte par emplacement, 240 caractères au plus. La taille va de 50 à 150 % ; sur les côtés, un texte trop grand se réduit pour ne pas couvrir l'écran ou la porte. Le centre du fond du hall est pris par l'écran tant qu'il est affiché.</p>
     <ul class="links" id="txL"></ul>
     <div class="row" style="margin-top:12px">
       <button class="ghost" id="txAdd" type="button">+ Ajouter un texte</button>
@@ -845,7 +845,7 @@ $('acSave').onclick = async () => {
 
 // ---------- Textes dans les espaces ----------
 let txs = [];
-const PLACES = [['fond-gauche', 'Mur du fond, à gauche'], ['fond-centre', 'Mur du fond, au centre'], ['fond-droite', 'Mur du fond, à droite'], ['entree-gauche', 'Mur d\'entrée, à gauche'], ['entree-droite', 'Mur d\'entrée, à droite']];
+const PLACES = [['fond-gauche', 'Mur du fond, à gauche'], ['fond-centre', 'Mur du fond, au centre'], ['fond-droite', 'Mur du fond, à droite'], ['entree-gauche', 'Mur d\'entrée, à gauche'], ['entree-droite', 'Mur d\'entrée, à droite'], ['cote-gauche-entree', 'Mur de gauche, près de l\'entrée'], ['cote-droite-entree', 'Mur de droite, près de l\'entrée'], ['cote-gauche-fond', 'Mur de gauche, près du fond'], ['cote-droite-fond', 'Mur de droite, près du fond']];
 const STYLES = [['neon', 'Néon lumineux'], ['peint', 'Peint sur le mur'], ['grave', 'Gravé dans le mur']];
 const TCOULS = [['', 'Couleur des néons'], ['#ff2d95', 'Rose néon'], ['#22e4ff', 'Cyan'], ['#b36bff', 'Violet'], ['#ffd23f', 'Or'], ['#f4ede2', 'Blanc cassé'], ['#1a1622', 'Noir']];
 function renderTextes() {

@@ -788,6 +788,13 @@ function build(list){
  // Textes de l'artiste : panneaux sur les emplacements prévus de cet espace
  const here=SALLE?SALLE.id:'',neonC=(NEONS[(decor&&decor.neon)||'rose-cyan']||NEONS['rose-cyan']);
  textes.filter(t=>(t.espace||'')===here&&!(t.place==='fond-centre'&&!SALLE&&ecran.liens.length)).forEach(t=>{
+  // Murs latéraux : près de l'entrée ou près du fond, sans empiéter sur les œuvres, les portes ni le texte de salle
+  if(t.place.startsWith('cote-')){const sd=t.place.includes('gauche')?-1:1,fondL=t.place.endsWith('fond'),k=Math.min(1.5,Math.max(.5,+t.taille||1)),intro=SALLE&&SALLE.intro&&(SALLE.intro.titre||SALLE.intro.texte)&&sd<0&&!fondL;
+   const pw=Math.min(intro?1.7:2.4,2.2*k),ph=Math.min(1.9,pw*.72),z=fondL?-L+1.55:intro?ZS-1.05:ZS-2.1;
+   const [tc,tg]=cv(1024,Math.round(1024*ph/pw)),tx=new THREE.CanvasTexture(tc);tx.anisotropy=maxAniso;
+   const draw=()=>{drawTexte(tg,tc.width,tc.height,t,neonC);tx.needsUpdate=true;dirty=true};draw();redraws.push(draw);if(t.signature&&!sigImg.complete)sigImg.addEventListener('load',draw,{once:true});
+   const mat=t.style!=='neon'?new THREE.MeshStandardMaterial({map:tx,transparent:true,roughness:.85,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}):new THREE.MeshBasicMaterial({map:tx,transparent:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
+   const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),mat);m.position.set(sd*(W/2-.015),Math.max(1.7,ph/2+.55),z);m.rotation.y=sd<0?Math.PI/2:-Math.PI/2;S.add(m);return}
   const fond=t.place.startsWith('fond'),centre=t.place==='fond-centre',side=t.place.endsWith('gauche')?-1:1;
   const k=Math.min(1.5,Math.max(.5,+t.taille||1));let pw=(centre?4.4:3.1)*k,ph=(centre?2.1:1.9)*k;
   // Un texte de côté ne déborde jamais sur l'écran, la porte ou le texte du centre : il se réduit à la place libre
@@ -874,6 +881,14 @@ function build(list){
   // Comptoir écarté du mur : l'hôtesse se tient derrière, entre le comptoir et le mur
   const dk=box(deskM,W/2-1.15,.5,1.2,.7,1,1.6);box(room.pinkM,W/2-1.51,1.0,1.2,.03,.03,1.6);dk.userData.shop=true;hotspots.push(dk);obstacles.push({x0:W/2-1.55,x1:W/2,z0:.3,z1:2.1});
   const [st]=sign('BOUTIQUE','#ffc94d','64px Monoton, sans-serif',700,140);const sm=flat(po(new THREE.MeshBasicMaterial({map:st,transparent:true,depthWrite:false})),W/2-.02,2.35,1.2,1.9,.38,-Math.PI/2);sm.userData.shop=true;hotspots.push(sm)}
+ // Logo LZG en relief, posé au sol au milieu du hall : plusieurs couches empilées donnent l'épaisseur, la couche du dessus brille
+ if(!SALLE){const lg=new THREE.Group();lg.position.set(0,0,-.4);S.add(lg);const lw=3.0;
+  // servi allégé par le service d'images de Netlify (WebP avec transparence), sinon le PNG d'origine
+  const TL=new THREE.TextureLoader(),onLogo=t=>{t.anisotropy=maxAniso;const lh=lw*t.image.height/t.image.width,geo=new THREE.PlaneGeometry(lw,lh);
+   const glow=new THREE.Mesh(new THREE.PlaneGeometry(lw*1.5,lh*1.5),po(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xffc46b,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.5}),1));glow.rotation.x=-Math.PI/2;glow.position.y=.003;lg.add(glow);
+   for(let k=0;k<6;k++){const top=k===5,m=new THREE.MeshBasicMaterial({map:t,alphaTest:.5,color:top?0xffffff:new THREE.Color().setScalar(.18+k*.06)});
+    const o=new THREE.Mesh(geo,m);o.rotation.x=-Math.PI/2;o.position.y=.006+k*.008;lg.add(o)}
+   dirty=true};TL.load('/.netlify/images?url=%2Flogo-lzg.png&w=1024&fm=webp',onLogo,undefined,()=>TL.load('/logo-lzg.png',onLogo))}
  // Espace recrutement : comptoir près de l'entrée (côté gauche), enseigne néon, ouvre le CV
  if(!SALLE&&salles.some(x=>x.cv)){const deskM=std({color:0x1c1724,roughness:.5,metalness:.3});
   const dk=box(deskM,-W/2+1.15,.5,1.2,.7,1,1.6);box(room.cyanM,-W/2+1.51,1.0,1.2,.03,.03,1.6);dk.userData.recru=true;hotspots.push(dk);obstacles.push({x0:-W/2,x1:-W/2+1.55,z0:.3,z1:2.1});

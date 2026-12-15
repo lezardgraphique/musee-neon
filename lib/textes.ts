@@ -1,7 +1,7 @@
 // Textes de l'artiste, posés sur des emplacements prévus du hall ou d'une salle (murs du fond et d'entrée)
 import { getStore } from "@netlify/blobs";
 
-export const PLACES = ["fond-gauche", "fond-centre", "fond-droite", "entree-gauche", "entree-droite"] as const;
+export const PLACES = ["fond-gauche", "fond-centre", "fond-droite", "entree-gauche", "entree-droite", "cote-gauche-entree", "cote-droite-entree", "cote-gauche-fond", "cote-droite-fond"] as const;
 export const STYLES = ["neon", "peint", "grave"] as const;
 const OLD: Record<string, string> = { plaque: "grave", elegant: "peint" };
 export type Texte = { id: string; espace: string; place: string; texte: string; style: string; couleur: string; taille: number; signature: boolean };
