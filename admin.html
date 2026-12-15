@@ -120,6 +120,8 @@ details.mv{border:1px solid rgba(255,45,149,.3);border-radius:10px;padding:8px 1
 details.mv[open]{padding-bottom:12px}details.mv summary{cursor:pointer;font-weight:600;color:#ffd6ec;min-height:32px;display:flex;align-items:center}
 details.mv .f{margin-top:4px}
 ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex-wrap:wrap;gap:8px;align-items:center}ol.pl li input{flex:1 1 180px}
+.cvhelp{font-size:13px;margin:6px 0 10px}.cvhelp code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:5px}
+#p-cv textarea{font:13px/1.5 ui-monospace,Menlo,monospace}
 </style>
 </head>
 <body>
@@ -148,6 +150,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
   <nav class="tabbar" aria-label="Rubriques de l'espace artiste">
     <button type="button" data-pane="oeuvres" aria-controls="p-oeuvres">Œuvres<span class="cnt" id="c-oeuvres" hidden></span></button>
     <button type="button" data-pane="scene" aria-controls="p-scene">Mise en scène<span class="cnt" id="c-scene" hidden></span></button>
+    <button type="button" data-pane="cv" aria-controls="p-cv">CV</button>
     <button type="button" data-pane="visiteurs" aria-controls="p-visiteurs">Visiteurs<span class="cnt" id="c-visiteurs" hidden></span></button>
   </nav>
   <div class="pane" id="p-oeuvres" data-pane="oeuvres" hidden>
@@ -312,7 +315,39 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
     <p class="msg" id="scM" role="status"></p>
   </section>
   </div>
+  <div class="pane" id="p-cv" data-pane="cv" hidden>
+    <p class="lead pl">Votre CV à parcourir, salle par salle : Parcours, Compétences, Projets, Contact. Les portes s'ajoutent dans le hall, après vos salles d'art.</p>
+  <section aria-labelledby="hCv">
+    <h2 id="hCv">Aile CV</h2>
+    <label class="chk"><input type="checkbox" id="cvOn"> <span><b>Afficher l'aile CV</b> dans le musée</span></label>
+    <div class="f">
+      <label>Nom<input id="cvNom" maxlength="80"></label>
+      <label>Accroche<input id="cvAcc" maxlength="140" placeholder="Assistant marketing · emailings, webinaires…"></label>
+    </div>
+    <div class="cvhelp lead">Une section = des blocs séparés par une <b>ligne vide</b>. Première ligne d'un bloc : <code>Titre | Sous-titre | Dates | objet ou lien</code>, puis le texte ; une ligne qui commence par <code>-</code> devient une puce.<br>
+      Objets du Parcours (posés sur socle près du panneau) : <code>emailing</code>, <code>webinaire</code>, <code>salon</code>, <code>signaletique</code>, <code>campagne</code>, <code>badge</code>, <code>diplome</code>. Dans Projets, mettez le lien du site à la place de l'objet. Vous pouvez coller ici le contenu de votre profil LinkedIn et le découper en blocs.</div>
+    <label>Parcours (une étape par bloc, de la plus récente à la plus ancienne)<textarea id="cvPar" rows="14" maxlength="6000"></textarea></label>
+    <label>Formation (s'ajoute à la fin du Parcours, objet conseillé : diplome)<textarea id="cvFor" rows="4" maxlength="3000" placeholder="BTS Communication | Lycée … | 2012 | diplome"></textarea></label>
+    <label>Compétences (un groupe par bloc)<textarea id="cvCom" rows="10" maxlength="4000"></textarea></label>
+    <label>Projets (un projet par bloc ; lien du site en 4e position)<textarea id="cvPro" rows="10" maxlength="4000"></textarea></label>
+    <h3 style="margin:14px 0 6px;font-size:16px">Contact</h3>
+    <div class="f">
+      <label>E-mail affiché (facultatif)<input id="cvMail" type="email" maxlength="190" placeholder="Laisser vide pour n'afficher que le formulaire"></label>
+      <label>LinkedIn<input id="cvLi" type="url" maxlength="300"></label>
+      <label>Instagram<input id="cvIg" type="url" maxlength="300"></label>
+      <label>Portfolio<input id="cvSite" type="url" maxlength="300"></label>
+      <label>Ko-fi<input id="cvKo" type="url" maxlength="300"></label>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="main" id="cvSave" type="button">Enregistrer le CV</button><a class="btn ghost" href="/#salle-cv-parcours" target="_blank">Voir l'aile CV ↗</a></div>
+    <p class="msg" id="cvM" role="status"></p>
+  </section>
+  </div>
   <div class="pane" id="p-visiteurs" data-pane="visiteurs" hidden>
+  <section aria-labelledby="hMsg">
+    <h2 id="hMsg">Messages reçus (salle Contact)</h2>
+    <ul class="links" id="msgL"></ul>
+    <p class="lead" id="msgE">Aucun message pour le moment.</p>
+  </section>
     <p class="lead pl">Avis à valider, livre d'or et passages.</p>
     <section aria-labelledby="hCom">
     <h2 id="hCom">Avis des visiteurs</h2>
@@ -401,7 +436,7 @@ async function enter() {
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests(); loadJournal();
   liens = ((state.ecran && state.ecran.liens) || []).map(l => ({ ...l })); $('scT').value = (state.ecran && state.ecran.titre) || ''; renderLinks();
-  sals = salList().map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })); renderSalles(); txs = (state.textes || []).map(t => ({ ...t })); renderTextes(); renderAccueil();
+  sals = salList().map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })); renderSalles(); txs = (state.textes || []).map(t => ({ ...t })); renderTextes(); renderAccueil(); renderCV(); renderMsgs();
   saved = { ...DECOR0, ...spaceDecor($('dSpace').value) }; deco = { ...saved }; renderDeco(); pushDeco();
 }
 
@@ -652,7 +687,7 @@ function showPane(id) {
 }
 document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => { showPane(b.dataset.pane); window.scrollTo({ top: 0 }); });
 showPane((() => { try { return localStorage.getItem('admin-pane') || 'oeuvres'; } catch (e) { return 'oeuvres'; } })());
-function paneCounts() { const n = state && state.pending ? state.pending.length : 0, c = $('c-visiteurs'); c.hidden = !n; c.textContent = n; c.title = n + ' avis à valider'; }
+function paneCounts() { const n = (state && state.pending ? state.pending.length : 0) + (state && state.messages ? state.messages.length : 0), c = $('c-visiteurs'); c.hidden = !n; c.textContent = n; c.title = n + ' avis ou messages en attente'; }
 function renderComs() {
   paneCounts();
   $('tPend').textContent = `En attente (${state.pending.length})`; $('tPub').textContent = `Publiés (${state.published.length})`;
@@ -725,6 +760,32 @@ $('salSave').onclick = async () => {
 // Décor : l'espace choisi (hall ou salle) s'affiche dans l'aperçu
 const spaceDecor = sp => sp ? ((salList().find(x => x.id === sp) || {}).decor || {}) : (state.decor || {});
 $('dSpace').onchange = () => { const sp = $('dSpace').value; saved = { ...DECOR0, ...spaceDecor(sp) }; deco = { ...saved }; renderDeco(); $('apercu').src = '/?apercu=1#' + (sp ? 'salle-' + sp : 'hall'); say($('decoM'), ''); };
+
+// ---------- Aile CV ----------
+function renderCV() {
+  const c = state.cv || {}, k = c.contact || {};
+  $('cvOn').checked = c.actif !== false; $('cvNom').value = c.nom || ''; $('cvAcc').value = c.accroche || '';
+  $('cvPar').value = c.parcours || ''; $('cvFor').value = c.formation || ''; $('cvCom').value = c.competences || ''; $('cvPro').value = c.projets || '';
+  $('cvMail').value = k.email || ''; $('cvLi').value = k.linkedin || ''; $('cvIg').value = k.instagram || ''; $('cvSite').value = k.site || ''; $('cvKo').value = k.kofi || '';
+}
+$('cvSave').onclick = async () => {
+  const m = $('cvM');
+  try { const r = await send('cv', 'PUT', { actif: $('cvOn').checked, nom: $('cvNom').value, accroche: $('cvAcc').value, parcours: $('cvPar').value, formation: $('cvFor').value, competences: $('cvCom').value, projets: $('cvPro').value,
+      contact: { email: $('cvMail').value.trim(), linkedin: $('cvLi').value.trim(), instagram: $('cvIg').value.trim(), site: $('cvSite').value.trim(), kofi: $('cvKo').value.trim() } });
+    state.cv = r; renderCV(); say(m, 'CV enregistré : il est à jour dans le musée.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+};
+// Messages de la salle Contact
+function renderMsgs() {
+  const L = state.messages || [];
+  $('msgE').hidden = !!L.length;
+  $('msgL').replaceChildren(...L.map(x => {
+    const d = new Date(x.date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+    const rep = el('a', { className: 'btn sm ghost', href: 'mailto:' + x.email + '?subject=' + encodeURIComponent('Votre message sur le Musée néon'), textContent: 'Répondre' });
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Supprimer' });
+    del.onclick = async () => { if (!confirm('Supprimer ce message ?')) return; try { await api('messages/' + x.id, { method: 'DELETE' }); state.messages = L.filter(y => y.id !== x.id); renderMsgs(); } catch (e) { alert(e.message); } };
+    return el('li', {}, el('b', { textContent: x.nom + ' · ' + x.email }), el('p', { className: 'lead', style: 'margin:4px 0', textContent: d }), el('p', { style: 'white-space:pre-wrap;margin:4px 0', textContent: x.texte }), el('div', { className: 'acts' }, rep, del));
+  }));
+}
 
 // ---------- Accueil : vernissage et boutique ----------
 let bq = [];

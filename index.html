@@ -72,6 +72,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   <div class="acts">
     <a id="toHall" class="btn" href="#hall" hidden><span aria-hidden="true">‹</span> Hall d'accueil</a>
     <a id="depot" class="btn" href="/admin" hidden>＋ Accrocher un tableau</a>
+    <button id="xpB" type="button" hidden title="Visite express du CV, environ 2 minutes">⚡ CV express</button>
     <button id="sonB" type="button" aria-pressed="false" title="Ambiance sonore"><span aria-hidden="true">♪</span> <span id="sonL">Son</span></button>
     <button id="plB" type="button" aria-expanded="false" aria-controls="plP" hidden><span aria-hidden="true">🎧</span> Playlist</button>
     <button id="loBtn" type="button" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Livre d'or</button>
@@ -157,7 +158,7 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
 @media(min-width:900px) and (hover:hover){#joy{display:none}}
 </style>
 <div id="bar">
-  <div id="card" aria-live="polite"><h2 id="ct"></h2><p id="cm"></p><p id="cd"></p><p id="cw"></p><p id="cr"><span id="crs"></span><button id="ecouter" type="button" aria-pressed="false">▶ Écouter</button><button id="zoomB" type="button">⌕ Regarder de près</button><button id="openAvis" type="button">Avis et commentaires</button><button id="fav" type="button" aria-pressed="false">♡ Favori</button></p></div>
+  <div id="card" aria-live="polite"><h2 id="ct"></h2><p id="cm"></p><p id="cd"></p><p id="cl" hidden></p><p id="cw"></p><p id="cr"><span id="crs"></span><button id="ecouter" type="button" aria-pressed="false">▶ Écouter</button><button id="zoomB" type="button">⌕ Regarder de près</button><button id="openAvis" type="button">Avis et commentaires</button><button id="fav" type="button" aria-pressed="false">♡ Favori</button></p></div>
   <div class="row">
     <button id="prev" aria-label="Œuvre précédente">‹ Précédente</button>
     <button id="tour">Visite guidée</button>
@@ -200,6 +201,25 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
 #sonB[aria-pressed=true]{background:rgba(34,228,255,.16);border-color:var(--cyan)}
 #ecouter[aria-pressed=true]{background:rgba(255,45,149,.18);border-color:var(--pink)}
 @media(prefers-reduced-motion:reduce){#vern.live{animation:none}}
+</style>
+<dialog id="contact" aria-labelledby="coT">
+  <form class="in" id="coF" novalidate><div class="top"><h2 id="coT">Laisser un message</h2><button class="x" type="button" id="coX" aria-label="Fermer">×</button></div>
+  <label>Votre nom<input id="coN" maxlength="80" autocomplete="name" required></label>
+  <label>Votre e-mail (pour vous répondre)<input id="coE" type="email" maxlength="190" autocomplete="email" required></label>
+  <label>Message<textarea id="coM" maxlength="2000" rows="5" required></textarea></label>
+  <input id="coS" name="site" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+  <p class="co-n">Votre message est transmis à Thomas uniquement ; votre adresse ne sert qu'à vous répondre.</p>
+  <button class="main" type="submit" id="coB">Envoyer</button><p class="msg" id="coR" role="status"></p></form>
+</dialog>
+<style>
+#contact{width:min(480px,calc(100% - 24px));padding:0;border:1px solid rgba(255,45,149,.6);border-radius:18px;background:#0e0c18;color:var(--ink)}
+#contact::backdrop{background:rgba(4,3,8,.7)}#contact .in{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+#contact .top{display:flex;justify-content:space-between;align-items:center}#contact h2{margin:0;font:600 22px Outfit,sans-serif}
+#contact label{display:flex;flex-direction:column;gap:6px;font-size:14px}#contact input,#contact textarea{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:#07060c;color:var(--ink)}
+#contact .x{min-height:40px;width:40px;padding:0;justify-content:center}.co-n{margin:0;font-size:13px;color:#a99fce}
+#cl{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 0}#cl a,#cl button{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(34,228,255,.6);color:#bff6ff;text-decoration:none;background:rgba(7,6,12,.4);font:500 14px Outfit,sans-serif}
+#cl a:hover,#cl a:focus-visible,#cl button:hover{background:rgba(34,228,255,.15)}
+#xpB{border-color:rgba(255,201,77,.6)}
 </style>
 <dialog id="avis" aria-labelledby="avT">
   <div class="in">
@@ -258,11 +278,70 @@ let ecran={titre:'Mes autres univers',liens:[
 // Salles : le hall d'accueil mène à chaque salle par une porte ; #salle-<id> ouvre une salle, sans rien le hall
 let salles=[],SALLE=null,doors=[],roomCount={};
 // Textes de l'artiste sur des emplacements prévus (murs du fond et d'entrée), avec sa signature TC
+let CVD=null;
 let accueil={vernissage:null,boutique:[{titre:'Soutenir l\'artiste',prix:'Pourboire libre',lien:'https://ko-fi.com/thomaslzg75',image:''}]};
 let textes=[{id:'t1',espace:'',place:'fond-gauche',texte:'Les bons prompts font les bons amis',style:'neon',signature:true}];
 const sigImg=new Image();sigImg.src='/signature-tc.png';
 const RID=()=>{const m=location.hash.match(/^#salle-([a-z0-9-]{1,40})$/);return m?m[1]:''};
 addEventListener('hashchange',()=>{if(/invite_token=|recovery_token=|confirmation_token=/.test(location.hash))return;if(window.__switch)window.__switch();else location.reload()});
+// ---------- Aile CV : Parcours, Compétences, Projets, Contact ----------
+// Le CV est lu dans le contenu rédigé par l'artiste : blocs séparés par une ligne vide,
+// 1re ligne « Titre | Sous-titre | Dates | objet ou lien », puis le texte (« - » = puce)
+const CV_ROOMS=[['parcours','CV · Parcours','Étape'],['competences','CV · Compétences','Compétence'],['projets','CV · Projets','Projet'],['contact','CV · Contact','Contact']];
+function cvBlocks(t){return String(t||'').split(/\n\s*\n/).map(b=>b.split('\n').filter(x=>x.trim())).filter(b=>b.length).map(b=>{const [ti,so,da,ob]=b[0].split('|').map(x=>(x||'').trim());return {t:ti||'',sous:so||'',dates:da||'',obj:ob||'',lignes:b.slice(1).map(x=>x.trim())}})}
+function cvSalles(){if(!CVD||!CVD.actif)return [];const out=[];
+ for(const [k,nom] of CV_ROOMS){if(k==='parcours'&&!cvBlocks(CVD.parcours).length)continue;if(k==='competences'&&!cvBlocks(CVD.competences).length)continue;if(k==='projets'&&!cvBlocks(CVD.projets).length)continue;
+  out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:{pistes:[],lien:'',aleatoire:false}}),porte:''})}return out}
+// Panneau du CV dessiné sur toile : titre, sous-titre, dates, texte à puces
+function cvPanel(b,kind,i){const W2=1360,H2=800,[c,g]=cv2(W2,H2);
+ const bg=g.createLinearGradient(0,0,W2,H2);bg.addColorStop(0,'#0d0b17');bg.addColorStop(1,'#1c1030');g.fillStyle=bg;g.fillRect(0,0,W2,H2);
+ g.strokeStyle='rgba(34,228,255,.10)';for(let y=0;y<H2;y+=5){g.beginPath();g.moveTo(0,y+.5);g.lineTo(W2,y+.5);g.stroke()}
+ g.strokeStyle='#ff2d95';g.lineWidth=6;g.shadowColor='#ff2d95';g.shadowBlur=18;g.strokeRect(20,20,W2-40,H2-40);g.shadowBlur=0;
+ const pic=kind==='projets'?pictoOf({titre:b.t,url:b.obj,texte:b.sous}):kind==='contact'?'globe':null;
+ const tx=pic?400:72;if(pic){g.save();drawPicto(g,pic,215,H2/2-20,120);g.restore()}
+ g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle='#ffe3f2';g.shadowColor='#ff2d95';g.shadowBlur=20;
+ fitText(g,b.t,'700 @ Outfit, sans-serif',86,W2-tx-80);g.fillText(b.t,tx,150);g.shadowBlur=0;
+ let y=205;if(b.sous){g.fillStyle='#22e4ff';fitText(g,b.sous,'500 @ Outfit, sans-serif',40,W2-tx-80);g.fillText(b.sous,tx,y);y+=56}
+ if(b.dates){g.font='600 30px Outfit, sans-serif';const w=g.measureText(b.dates).width+40;g.fillStyle='#ff2d95';g.beginPath();g.roundRect(tx,y-34,w,48,24);g.fill();g.fillStyle='#07060c';g.fillText(b.dates,tx+20,y);y+=64}
+ if(kind==='projets'&&/^https:/.test(b.obj)){let h='';try{h=new URL(b.obj).hostname.replace(/^www\./,'')}catch(e){}g.fillStyle='#bff6ff';g.font='500 32px Outfit, sans-serif';g.fillText('↗ '+h,tx,y);y+=56}
+ y+=10;g.font='400 36px Outfit, sans-serif';
+ for(const l of b.lignes){if(y>H2-60)break;const bul=l.startsWith('-');const txt=bul?l.replace(/^-\s*/,''):l;const x0=tx+(bul?40:0);
+  if(bul){g.fillStyle='#ff2d95';g.beginPath();g.arc(tx+14,y-12,7,0,7);g.fill()}g.fillStyle='#e9e4ff';
+  const n=wrap(g,txt,x0,y,W2-x0-80,46,Math.max(1,Math.floor((H2-60-y)/46)));y+=n*46+12}
+ return c}
+const cv2=(w,h)=>cv(w,h);
+// Œuvres virtuelles d'une salle du CV : chaque bloc devient un panneau encadré, avec cartel, fiche et visite guidée
+function cvWorks(kind){const blocks=kind==='contact'?cvContactBlocks():cvBlocks(kind==='parcours'?CVD.parcours+(CVD.formation?'\n\n'+CVD.formation:''):CVD[kind]);
+ const label=(CV_ROOMS.find(r=>r[0]===kind)||[])[2]||'CV';
+ return blocks.map((b,i)=>{const desc=[b.sous,b.dates].filter(Boolean).join(' · ')+(b.lignes.length?'\n'+b.lignes.map(l=>l.replace(/^-\s*/,'• ')).join('\n'):'');
+  const liens=[];if(kind==='projets'&&/^https:/.test(b.obj))liens.push({label:'Ouvrir « '+b.t+' » ↗',url:b.obj});if(b.liens)liens.push(...b.liens);
+  return {key:'cv-'+kind+'-'+i,t:b.t,tech:'',desc,wing:PH,label,a:1.7,src:'',pos:i,cv:kind,obj:kind==='parcours'?(b.obj||(CVD.formation&&i>=cvBlocks(CVD.parcours).length?'diplome':'')):'',dates:b.dates,panel:()=>cvPanel(b,kind,i),liens}})}
+function cvParcours(box){const lineM=new THREE.MeshBasicMaterial({color:0xff2d95}),dotM=new THREE.MeshBasicMaterial({color:0x22e4ff});
+ const z0=ZS-2.2,z1=frames.length?frames[frames.length-1].z-1.5:-8;const ln=new THREE.Mesh(UB,lineM);ln.scale.set(.06,.01,z0-z1);ln.position.set(0,.006,(z0+z1)/2);S.add(ln);
+ frames.forEach((f,k)=>{const d=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.014,24),dotM);d.position.set(0,.008,f.z);S.add(d);
+  const st=new THREE.Mesh(UB,lineM);st.scale.set(Math.abs(f.x)-.6,.01,.04);st.position.set(f.x/2,.006,f.z);S.add(st);
+  // date (ou numéro d'étape) peinte au sol, lisible en avançant
+  const [c,g]=cv(512,160);g.textAlign='center';g.textBaseline='middle';g.font='700 92px Outfit, sans-serif';g.fillStyle='#ffe3f2';g.shadowColor='#ff2d95';g.shadowBlur=18;g.fillText(f.w.dates||('Étape '+(k+1)),256,82);
+  const lab=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.44),po(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}),1));lab.rotation.x=-Math.PI/2;lab.rotation.z=Math.PI;lab.position.set(0,.01,f.z+.75);S.add(lab);
+  // objet sur socle, posé contre le mur à côté du panneau
+  const {iw}=dims(f.w.wing,f.a),side=f.left?1:-1,ox=f.left?-W/2+.45:W/2-.45,oz=f.z+iw/2+.85;
+  const plM=std({color:0xf1ede6,roughness:.7});box(plM,ox,.5,oz,.5,1,.5);obstacles.push({x0:ox-.3,x1:ox+.3,z0:oz-.3,z1:oz+.3});
+  const o=cvObjet(f.w.obj||'');o.position.set(ox,1,oz);o.rotation.y=side*Math.PI/2;S.add(o)})}
+// Petits objets symboliques de chaque expérience (emailing, webinaire, salon, signalétique, campagne, badge, diplôme)
+function cvObjet(k){const g=new THREE.Group(),m=(c,r=.5,mt=0)=>std({color:c,roughness:r,metalness:mt}),add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);g.add(o);return o};
+ const neon=c=>new THREE.MeshBasicMaterial({color:c});
+ if(k==='emailing'){add(new THREE.BoxGeometry(.34,.22,.02),m(0xf6f3ee),0,.13,0,-.25);const fl=new THREE.Shape();fl.moveTo(-.17,0);fl.lineTo(.17,0);fl.lineTo(0,-.11);fl.lineTo(-.17,0);add(new THREE.ShapeGeometry(fl),neon(0xff2d95),0,.24,.017,-.25);add(new THREE.TorusGeometry(.04,.008,8,24),neon(0x22e4ff),.11,.06,.02,-.25)}
+ else if(k==='webinaire'){add(new THREE.BoxGeometry(.36,.015,.24),m(0x2a2a30,.35,.6),0,.01,0);const sc=add(new THREE.BoxGeometry(.36,.23,.012),m(0x2a2a30,.35,.6),0,.125,-.12,-.2);add(new THREE.PlaneGeometry(.32,.19),neon(0x22e4ff),0,.125,-.112,-.2);add(new THREE.SphereGeometry(.03,12,10),neon(0xff2d95),0,.14,-.105,-.2)}
+ else if(k==='salon'){add(new THREE.BoxGeometry(.3,.03,.08),m(0x222226,.4,.6),0,.015,0);add(new THREE.PlaneGeometry(.26,.62),neon(0xff2d95),0,.34,0);add(new THREE.PlaneGeometry(.2,.06),neon(0xffffff),0,.5,.002);add(new THREE.PlaneGeometry(.2,.03),neon(0x22e4ff),0,.2,.002)}
+ else if(k==='signaletique'){add(new THREE.CylinderGeometry(.012,.012,.4,10),m(0x888890,.3,.8),0,.2,0);add(new THREE.BoxGeometry(.3,.11,.015),neon(0x22e4ff),.06,.36,0);const ar=new THREE.Shape();ar.moveTo(0,0);ar.lineTo(.06,.045);ar.lineTo(.06,-.045);add(new THREE.ShapeGeometry(ar),neon(0x07060c),.19,.36,.009,0,0,Math.PI)}
+ else if(k==='campagne'){add(new THREE.ConeGeometry(.09,.26,24,1,true),m(0xff2d95,.4),0,.13,0,0,0,-Math.PI/2).material.side=THREE.DoubleSide;add(new THREE.CylinderGeometry(.03,.03,.08,12),m(0x222226),-.15,.13,0,0,0,Math.PI/2);[.05,.09,.13].forEach(r=>add(new THREE.TorusGeometry(r,.005,6,24,1.6),neon(0x22e4ff),.2,.13,0,0,Math.PI/2,-.8))}
+ else if(k==='diplome'){add(new THREE.CylinderGeometry(.04,.04,.34,18),m(0xf6f1e4,.8),0,.05,0,0,0,Math.PI/2);add(new THREE.TorusGeometry(.043,.01,8,20),neon(0xff2d95),0,.05,0,0,Math.PI/2)}
+ else if(k==='badge'){add(new THREE.BoxGeometry(.16,.22,.01),m(0xf7f4ee,.6),0,.15,0,-.15);add(new THREE.PlaneGeometry(.16,.04),neon(0xff2d95),0,.24,.006,-.15);add(new THREE.TorusGeometry(.11,.006,6,30,Math.PI),neon(0xff2d95),0,.26,-.02,-.15)}
+ else add(new THREE.BoxGeometry(.2,.2,.2),neon(0x22e4ff),0,.12,0,0,.6);
+ return g}
+function cvContactBlocks(){const c=CVD.contact||{},L=[];if(c.email)L.push({label:'✉ '+c.email,url:'mailto:'+c.email});if(c.linkedin)L.push({label:'LinkedIn ↗',url:c.linkedin});if(c.instagram)L.push({label:'Instagram ↗',url:c.instagram});if(c.site)L.push({label:'Portfolio ↗',url:c.site});if(c.kofi)L.push({label:'Ko-fi ↗',url:c.kofi});
+ return [{t:CVD.nom||'Thomas Champeau',sous:CVD.accroche||'',dates:'',obj:'',lignes:['Merci de votre visite !','Touchez ce panneau pour me contacter ou laisser un message.'],liens:[...L,{label:'✍ Laisser un message',action:()=>openContact()}]}]}
+
 // Expositions temporaires : dates de début et de fin (AAAA-MM-JJ, heure de Paris)
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'});
 const frDate=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
@@ -276,7 +355,7 @@ function enter(id){const sl=salles.find(x=>x.id===id),e=expo(sl);
 // Aperçu dans l'espace artiste : pas de présence, pas d'interface
 const APERCU=new URLSearchParams(location.search).has('apercu');
 async function manifest(){const out=[];
- try{const r=await fetch('/api/museum',{cache:'no-store'});if(r.ok){const d=await r.json();places=d.places||0;if(Array.isArray(d.salles))salles=d.salles;if(Array.isArray(d.textes))textes=d.textes;if(d.accueil)accueil=d.accueil;ratings=d.ratings||{};if(d.ecran&&Array.isArray(d.ecran.liens))ecran=d.ecran;decor=d.decor||{};imported=new Set(d.imported||[]);
+ try{const r=await fetch('/api/museum',{cache:'no-store'});if(r.ok){const d=await r.json();places=d.places||0;if(Array.isArray(d.salles))salles=d.salles;if(Array.isArray(d.textes))textes=d.textes;if(d.accueil)accueil=d.accueil;if(d.cv)CVD=d.cv;ratings=d.ratings||{};if(d.ecran&&Array.isArray(d.ecran.liens))ecran=d.ecran;decor=d.decor||{};imported=new Set(d.imported||[]);
   (d.artworks||[]).forEach(o=>out.push({key:o.key,t:o.t,wing:o.wing===DR?DR:PH,tech:o.tech||'',desc:o.desc||'',src:o.src,a:o.a||1,salle:o.salle||'',pos:o.pos||0,phare:!!o.phare,vitrine:!!o.vitrine,esquisse:o.esquisse||'',audio:o.audio||''}))}}catch(e){}
  try{const r=await fetch('oeuvres.json',{cache:'no-cache'});if(r.ok){const a=await r.json();if(Array.isArray(a))a.filter(o=>!imported.has(String(o.fichier||''))).forEach((o,ji)=>out.push({salle:'',pos:1000+ji,key:'j:'+String(o.fichier||o.titre||'').slice(0,190),t:String(o.titre||'Sans titre'),wing:o.aile===DR?DR:PH,tech:String(o.technique||''),desc:String(o.texte||''),src:String(o.fichier||''),a:Number(o.ratio)||(o.aile===DR?1/R2:3/2)}))}}catch(e){}
  return out.length?out:null}
@@ -668,7 +747,7 @@ function build(list){
   p.userData.door=id===null?'':id;p.userData.draw=draw;p.userData.slot=slot;p.userData.setCol=c=>{if(c&&c!==col){col=c;nm.color.set(c);draw()}};doors.push(p)};
  if(SALLE){door("Hall d'accueil",'Toutes les salles',null,0,ZS-.012,Math.PI,'#22e4ff')}
  else salles.forEach((sl,j)=>{const left=j%2===0,k=Math.floor(j/2),z=-4-k*STEP;
- door(sl.nom,expo(sl).txt||((sl.n||0)+' œuvre'+((sl.n||0)>1?'s':'')),sl.id,left?-W/2+.012:W/2-.012,z,left?Math.PI/2:-Math.PI/2,left?'#ff2d95':'#22e4ff',sl.porte||'')});
+ door(sl.nom,sl.cv?{parcours:'Mon parcours',competences:'Mes compétences',projets:'Mes projets',contact:'Me contacter'}[sl.cv]:expo(sl).txt||((sl.n||0)+' œuvre'+((sl.n||0)>1?'s':'')),sl.id,left?-W/2+.012:W/2-.012,z,left?Math.PI/2:-Math.PI/2,left?'#ff2d95':'#22e4ff',sl.porte||'')});
  // Textes de l'artiste : panneaux sur les emplacements prévus de cet espace
  const here=SALLE?SALLE.id:'',neonC=(NEONS[(decor&&decor.neon)||'rose-cyan']||NEONS['rose-cyan']);
  textes.filter(t=>(t.espace||'')===here&&!(t.place==='fond-centre'&&!SALLE&&ecran.liens.length)).forEach(t=>{
@@ -706,7 +785,7 @@ function build(list){
   else{grp.position.set(x,CENTER,z);grp.rotation.y=left?Math.PI/2:-Math.PI/2}S.add(grp);
   const mk=(m,zz)=>{const o=new THREE.Mesh(UP,m);o.position.z=zz;grp.add(o);return o};
   const pool=mk(poolM,.002),shadow=mk(shadowM,.003),mat=mk(isPh?matPh:matDr,.02),lip=mk(lipM,.021);
-  const orig=new THREE.CanvasTexture(isPh?photo(i,w.a):drawing(i,w.a));orig.anisotropy=maxAniso;
+  const orig=new THREE.CanvasTexture(w.panel?w.panel():isPh?photo(i,w.a):drawing(i,w.a));orig.anisotropy=maxAniso;
   // L'œuvre réelle apparaît en fondu une fois chargée ; en attendant, seul le passe-partout est visible (pas de fausse image)
   const art=mk(po(new THREE.MeshBasicMaterial({map:orig}),2),.022);if(w.src)art.visible=false;
   const bars=[0,1,2,3].map(()=>{const o=new THREE.Mesh(UB,isPh?framePh:frameDr);grp.add(o);return o});
@@ -746,6 +825,8 @@ function build(list){
  // Porte « Suite de l'exposition » au fond d'une salle, vers la salle suivante
  const si=SALLE?salles.findIndex(x=>x.id===SALLE.id):-1,nx=si>=0?salles.slice(si+1).find(x=>expo(x).open):null;
  if(nx&&!textes.some(t=>(t.espace||'')===SALLE.id&&t.place==='fond-centre')){door(nx.nom,'Suite de l’exposition',nx.id,0,-L+.012,0,'#22e4ff',nx.porte||'');const g=doors[doors.length-1].parent;g.scale.setScalar(.7)}
+ // Aile CV, salle Parcours : frise lumineuse au sol et un objet sur socle à côté de chaque étape
+ if(SALLE&&SALLE.cv==='parcours')cvParcours(box);
  // Agent de salle, près de l'entrée
  // Personnel : un agent par salle, une hôtesse d'accueil dans le hall
  staff.length=0;{const k=SALLE?['ines','malik','theo','claire'][Math.max(0,si)%4]:'claire',shop=!SALLE&&accueil.boutique&&accueil.boutique.length;
@@ -832,8 +913,9 @@ function faceTo(p){tYaw=me.yaw+angD(Math.atan2(p.x-me.x,p.z-me.z)-me.yaw);tPitch
 let curI=-1,auto=null;
 function upd(){frames.forEach((f,i)=>f.btn&&f.btn.classList.toggle('act',i===curI))}
 function show(i,keep){if(!frames.length)return;curI=(i+frames.length)%frames.length;const f=frames[curI];if(!keep)go(f.view.x,f.view.z,f.look);else if(goal)goal=f.look;
- $('ct').textContent=f.w.t;const s=document.createElement('span');s.className='wing';s.textContent=f.w.wing+' n° '+f.num;$('cm').replaceChildren(s,(f.w.tech?' · '+f.w.tech:'')+' · '+f.dimTxt);
- $('cd').textContent=f.w.desc;showRating(f);$('card').classList.add('on');upd();watchers();document.dispatchEvent(new CustomEvent('oeuvre',{detail:{key:f.w.key,title:f.w.t}}))}
+ $('ct').textContent=f.w.t;const s=document.createElement('span');s.className='wing';s.textContent=(f.w.label||f.w.wing)+' n° '+f.num;$('cm').replaceChildren(s,(f.w.tech?' · '+f.w.tech:'')+' · '+f.dimTxt);
+ $('cd').textContent=f.w.desc;{const cl=$('cl');cl.replaceChildren(...(f.w.liens||[]).map(l=>{const a=document.createElement(l.action?'button':'a');a.textContent=l.label;if(l.action){a.type='button';a.onclick=l.action}else{a.href=l.url;a.target='_blank';a.rel='noopener'}return a}));cl.hidden=!cl.children.length}
+ $('crs').hidden=!!f.w.cv;if(!f.w.cv)showRating(f);$('card').classList.add('on');upd();watchers();document.dispatchEvent(new CustomEvent('oeuvre',{detail:{key:f.w.key,title:f.w.t}}))}
 function hide(){curI=-1;$('card').classList.remove('on');upd()}
 function hall(){hide();go(0,3,new THREE.Vector3(0,1.9,-L))}
 const stopAuto=()=>{if(auto){clearInterval(auto);auto=null;$('tour').textContent='Visite guidée'}};
@@ -1132,7 +1214,7 @@ function playGuide(){if(curI<0)return;const f=frames[curI],w=f.w;if(ecB.getAttri
  if(!('speechSynthesis' in window)){toast('La lecture vocale n\'est pas disponible sur ce navigateur');return}
  const u=new SpeechSynthesisUtterance([w.t,w.tech,w.desc].filter(Boolean).join('. ')+'.');u.lang='fr-FR';u.rate=.95;
  const v=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang));if(v)u.voice=v;u.onend=stopGuide;speechSynthesis.speak(u);on()}
-ecB.onclick=playGuide;document.addEventListener('oeuvre',()=>{stopGuide();if(curI>=0){const w=frames[curI].w;ecB.hidden=!w.audio&&!w.desc&&!('speechSynthesis' in window);$('zoomB').hidden=!w.src}});
+ecB.onclick=playGuide;document.addEventListener('oeuvre',e=>{$('openAvis').hidden=/^cv-/.test(e.detail&&e.detail.key||'');stopGuide();if(curI>=0){const w=frames[curI].w;ecB.hidden=!w.audio&&!w.desc&&!('speechSynthesis' in window);$('zoomB').hidden=!w.src}});
 const _hide=hide;hide=function(){stopGuide();_hide()};
 
 // ---------- Regarder de près : l'œuvre en plein écran, zoom et déplacement ; esquisse à côté si l'artiste l'a liée ----------
@@ -1159,6 +1241,29 @@ const _hide=hide;hide=function(){stopGuide();_hide()};
  addEventListener('resize',()=>{if(dz.open)reset()})}
 // Un double-clic sur une œuvre l'ouvre de près
 canvas.addEventListener('dblclick',e=>{const h=cast(e);if(h&&h.art!==undefined){show(h.art,true);openZoom()}});
+
+// ---------- Contact : un visiteur écrit à l'artiste ----------
+function openContact(){$('coR').textContent='';$('contact').showModal();setTimeout(()=>$('coN').focus(),50)}
+$('coX').onclick=()=>$('contact').close();
+$('coF').onsubmit=async e=>{e.preventDefault();const b=$('coB'),r=$('coR');b.disabled=true;r.textContent='Envoi…';
+ try{const res=await fetch('/api/contact',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({nom:$('coN').value,email:$('coE').value,texte:$('coM').value,site:$('coS').value})});const d=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(d.error||'Envoi impossible');r.textContent='Merci ! Votre message a bien été envoyé.';$('coM').value='';setTimeout(()=>$('contact').close(),1800)}
+ catch(err){r.textContent=err.message}finally{b.disabled=false}};
+
+// ---------- Visite express du CV : les salles du CV s'enchaînent, chaque panneau quelques secondes ----------
+const XP_MS=6500;let xpT=null;
+function xpOn(){try{return sessionStorage.getItem('mn-xp')==='1'}catch(e){return false}}
+function xpSet(v){try{v?sessionStorage.setItem('mn-xp','1'):sessionStorage.removeItem('mn-xp')}catch(e){}$('xpB').textContent=v?'■ Arrêter l\u2019express':'⚡ CV express'}
+function xpStop(){clearInterval(xpT);xpT=null;xpSet(false)}
+function xpRun(){clearInterval(xpT);if(!xpOn())return;if(!SALLE||!SALLE.cv){const f=salles.find(x=>x.cv);if(f)enter(f.id);else xpStop();return}
+ toast('Visite express · '+SALLE.nom);setTimeout(()=>{if(xpOn())show(0)},900);
+ xpT=setInterval(()=>{if(path)return;if(curI<frames.length-1){show(curI+1);return}
+  const cvs=salles.filter(x=>x.cv),i=cvs.findIndex(x=>x.id===SALLE.id);clearInterval(xpT);
+  if(i>=0&&i<cvs.length-1)enter(cvs[i+1].id);else{xpStop();toast('Fin de la visite express. Merci !');setTimeout(()=>enter(''),1500)}},XP_MS)}
+$('xpB').onclick=()=>{if(xpOn()){xpStop();return}xpSet(true);xpRun()};
+document.addEventListener('musee-pret',()=>{$('xpB').hidden=APERCU||!salles.some(x=>x.cv);if(xpOn()){xpSet(true);xpRun()}});
+// Toute action du visiteur (fiche suivante, plan, clic) interrompt l'express
+['prev','next','hall','tour'].forEach(id=>$(id).addEventListener('click',()=>{if(xpOn())xpStop()}));
 
 // ---------- Boutique ----------
 function openShop(){const d=$('shop');$('shL').replaceChildren(...(accueil.boutique||[]).map(a=>{const li=document.createElement('li'),l=document.createElement('a');l.href=a.lien;l.target='_blank';l.rel='noopener';
@@ -1279,7 +1384,7 @@ function setupSpace(){
  document.documentElement.classList.toggle('hall',!SALLE);$('toHall').hidden=!SALLE;$('nWhere').textContent=SALLE?'dans la salle':'dans le hall';
  $('sub').textContent=SALLE?SALLE.nom+' · '+SALLE.n+' œuvre'+(SALLE.n>1?'s':''):"Hall d'accueil · "+salles.length+' salle'+(salles.length>1?'s':'');
  $('hint').textContent=SALLE?"Touchez le sol pour y marcher · touchez une œuvre pour l'approcher · glissez pour regarder · la porte d'entrée ramène au hall":HINT_HALL;
- const ord=ALL.filter(w=>SALLE&&ofS(w)===SALLE.id).sort((x,y)=>(x.pos||0)-(y.pos||0)||(x.wing===PH?0:1)-(y.wing===PH?0:1));
+ const ord=SALLE&&SALLE.cv?cvWorks(SALLE.cv):ALL.filter(w=>SALLE&&ofS(w)===SALLE.id).sort((x,y)=>(x.pos||0)-(y.pos||0)||(x.wing===PH?0:1)-(y.wing===PH?0:1));
  loads.length=0;build(ord);applyDecor(decor);drawPlan();
  // Les matériaux sont préparés avant l'affichage : pas d'à-coup à la première image
  try{R.compile(S,C)}catch(e){}}
@@ -1303,8 +1408,9 @@ window.__switch=async()=>{if(switching){again=true;return}switching=true;
 let HINT_HALL="Touchez une porte pour entrer dans une salle · touchez un écran pour voir mes autres sites · glissez pour regarder";
 manifest().then(list=>{const real=!!list,all=list||SAMPLES;
  if(!salles.length)salles=[{id:'galerie',nom:'Galerie',decor}];
+ HALL_DECOR=decor;salles=[...salles.filter(x=>!x.cv),...cvSalles()];
  const first=salles[0].id;ofS=w=>salles.some(s=>s.id===w.salle)?w.salle:first;ALL=all;HALL_DECOR=decor;
- salles.forEach(sl=>{sl.n=all.filter(w=>ofS(w)===sl.id).length});
+ salles.forEach(sl=>{sl.n=sl.cv?cvWorks(sl.cv).length:all.filter(w=>ofS(w)===sl.id).length});
  // Expositions temporaires en cours ou à venir : annoncées en tête du diaporama de l'écran du hall
  const ex=salles.filter(sl=>(sl.debut||sl.fin)&&expo(sl).txt!=='Exposition terminée').map(sl=>({titre:sl.nom,url:location.origin+'/#salle-'+sl.id,texte:'Exposition temporaire · '+expo(sl).txt,visuel:sl.porte||'picto:palette',interne:true}));
  if(ex.length)ecran={...ecran,liens:[...ex,...ecran.liens].slice(0,12)};

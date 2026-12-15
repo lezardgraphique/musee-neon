@@ -7,6 +7,7 @@ import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
 import { getDecor, getHabillages, setDecor, setHabillages } from "../../lib/decor.js";
 import { getEcran, setEcran } from "../../lib/ecran.js";
 import { cleanDate, cleanIntro, getSalles, MAX_SALLES, PORTE_OK, SALLE_ID, setSalles, slug } from "../../lib/salles.js";
+import { deleteMessage, getCV, listMessages, setCV } from "../../lib/cv.js";
 import { ART_KEY, AUDIO_KEY, getAccueil, getExtras, IMG_OK, setAccueil, setExtra } from "../../lib/accueil.js";
 import { getTextes, setTextes } from "../../lib/textes.js";
 import { cleanDecor as cleanDecorSrv } from "../../lib/decor.js";
@@ -108,7 +109,7 @@ export default async (req: Request) => {
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
     const depotLeft = await importDepot(url.origin).catch(() => 0);
-    const [art, places, pending, published, decor, habillages, ecran, salles, textes, extras, accueil] = await Promise.all([
+    const [art, places, pending, published, decor, habillages, ecran, salles, textes, extras, accueil, cv, messages] = await Promise.all([
       listArtworks(),
       getPlaces(),
       db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
@@ -120,8 +121,12 @@ export default async (req: Request) => {
       getTextes(),
       getExtras(),
       getAccueil(),
+      getCV(),
+      listMessages().catch(() => []),
     ]);
     return json({
+      cv,
+      messages,
       salles,
       textes,
       extras,
@@ -216,7 +221,18 @@ export default async (req: Request) => {
     }
   }
 
-  // Accueil : vernissage en direct et boutique
+  // Aile CV
+  if (res === "cv" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json(await setCV(b));
+  }
+  // Messages reçus dans la salle Contact
+  if (res === "messages" && idStr && m === "DELETE") {
+    await deleteMessage(idStr);
+    return new Response(null, { status: 204 });
+  }
+
+  // Accueil : vernissage et boutique
   if (res === "accueil" && m === "PUT") {
     const b = await req.json().catch(() => ({}));
     return json(await setAccueil(b));
