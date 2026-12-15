@@ -28,6 +28,9 @@ button.main{background:var(--pink);color:#07060c;border-color:var(--pink);font-w
 button.ghost{border-color:var(--line)}
 button.danger{border-color:rgba(255,110,110,.6);color:#ffb3b3}
 button.sm{min-height:36px;padding:0 12px;font-size:14px}
+.dgrp[hidden]{display:none}
+.savebar{position:sticky;bottom:0;z-index:5;margin-top:14px;padding:10px 0;background:linear-gradient(transparent,var(--bg,#07060c) 30%);align-items:center}
+#decoDirty{color:var(--pink)}
 label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#c9c0e8}
 input,select,textarea{font:inherit;color:var(--ink);background:#15121f;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px 12px;width:100%}
 textarea{min-height:80px;resize:vertical}
@@ -202,7 +205,11 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
     <label style="max-width:360px">Espace à décorer<select id="dSpace"></select></label>
     <p class="lead">Changez les murs, le sol, le plafond, la lumière et les néons, ou habillez les murs et le plafond avec une de vos œuvres ou une image importée. L'aperçu se met à jour tout de suite ; les visiteurs voient le nouveau décor une fois enregistré.</p>
     <iframe id="apercu" title="Aperçu de l'espace" src="/?apercu=1#hall" loading="lazy"></iframe>
-    <div class="deco">
+    <div class="row" id="dPresets" style="margin-top:12px;gap:8px;align-items:center"><span class="lead" style="margin:0">Préréglages :</span>
+      <button type="button" class="ghost sm" data-preset="reel">Musée réaliste</button><button type="button" class="ghost sm" data-preset="nuit">Néon de nuit</button><button type="button" class="ghost sm" data-preset="galerie">Galerie blanche</button><button type="button" class="ghost sm" data-preset="vernissage">Soir de vernissage</button></div>
+    <div class="tabs" id="dTabs" role="tablist" style="margin-top:12px">
+      <button class="sm" data-g="murs" aria-pressed="true">Murs, sol, plafond</button><button class="sm" data-g="lum" aria-pressed="false">Lumière et néons</button><button class="sm" data-g="esprit" aria-pressed="false">Esprit musée</button><button class="sm" data-g="son" aria-pressed="false">Son et musique</button><button class="sm" data-g="logo" aria-pressed="false">Logo et porte</button></div>
+    <div class="deco dgrp" data-g="murs">
       <div class="full"><label id="lMur">Couleur des murs</label>
         <div class="sw" id="murs" role="group" aria-labelledby="lMur"></div></div>
       <label>Décor mural<select id="dMotif">
@@ -214,9 +221,6 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <option value="verriere">Verrière (lumière du jour)</option><option value="sombre">Sombre</option><option value="etoiles">Ciel étoilé</option></select></label>
       <div class="full"><label id="lPlafC">Couleur du plafond (autour de la verrière, qui reste inchangée)</label>
         <div class="sw" id="plafC" role="group" aria-labelledby="lPlafC"></div></div>
-      <label>Couleur des néons<select id="dNeon">
-        <option value="rose-cyan">Rose et cyan</option><option value="violet-vert">Violet et vert</option><option value="orange-bleu">Orange et bleu</option>
-        <option value="rouge-or">Rouge et or</option><option value="blanc">Blanc</option></select></label>
       <div class="full row" id="habRow">
         <label class="btn" for="habFile" style="flex-direction:row">Importer une image d'habillage<input type="file" id="habFile" accept="image/*" hidden></label>
         <span class="lead" style="margin:0">Une image qui ne fait pas partie du musée (texture, motif, photo d'ambiance). Elle s'ajoute aux choix des murs et du plafond.</span>
@@ -238,16 +242,22 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <p class="lead full" id="hPlafE" hidden style="margin:0">« Étirer » pose une seule image sur toute la longueur de la salle : elle devient méconnaissable. Pour voir l'œuvre, choisissez « Répéter ».</p>
       </fieldset>
       <label>Voile sur l'habillage : <span class="val" id="vVoile"></span><input type="range" id="dVoile" min="0" max="90" step="5"></label>
+    </div>
+    <div class="deco dgrp" data-g="lum" hidden>
       <label>Luminosité générale : <span class="val" id="vLum"></span><input type="range" id="dLum" min="30" max="160" step="5"></label>
       <label>Intensité des néons : <span class="val" id="vNeon"></span><input type="range" id="dNeonF" min="0" max="150" step="5"></label>
       <div class="full"><label id="lNeonP">Néons du plafond (les deux lignes lumineuses le long des murs)</label><div class="sw" id="neonP" role="group" aria-labelledby="lNeonP"></div></div>
       <div class="full"><label id="lNeonD">Néons des portes (cadre lumineux, nom de la salle et « Entrer »)</label><div class="sw" id="neonD" role="group" aria-labelledby="lNeonD"></div></div>
-      <label class="full" id="lPorteD" hidden>Habillage de la porte de cette salle (dans le hall)<select id="dPorte"></select></label>
+      <label>Couleur des néons<select id="dNeon">
+        <option value="rose-cyan">Rose et cyan</option><option value="violet-vert">Violet et vert</option><option value="orange-bleu">Orange et bleu</option>
+        <option value="rouge-or">Rouge et or</option><option value="blanc">Blanc</option></select></label>
       <fieldset class="place" style="display:grid"><legend>Enseigne au mur du fond (nom de l'espace)</legend>
         <div class="full"><label id="lEnsN">Couleur du nom</label><div class="sw" id="ensN" role="group" aria-labelledby="lEnsN"></div></div>
         <div class="full"><label id="lEnsT">Couleur des traits sous le nom</label><div class="sw" id="ensT" role="group" aria-labelledby="lEnsT"></div></div>
         <p class="lead full" style="margin:0">Indépendantes des néons du plafond et des murs. « Comme les néons » reprend leurs couleurs.</p>
       </fieldset>
+    </div>
+    <div class="deco dgrp" data-g="esprit" hidden>
       <fieldset class="place" style="display:grid">
         <legend>Esprit musée</legend>
         <label class="chk full"><input type="checkbox" id="dReel"> <span><b>Rendu musée réaliste</b> : lumière plus naturelle, comme photographiée, sans cônes de lumière visibles, avec des ombres plus marquées sous les cadres et un léger vignettage. Vos œuvres, néons et portes gardent leurs vraies couleurs.</span></label>
@@ -256,19 +266,20 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <label class="chk full"><input type="checkbox" id="dCire"> <span><b>Sol ciré</b> : reflets de la verrière, des néons et des œuvres dans le sol</span></label>
         <label class="chk full"><input type="checkbox" id="dCord"> <span><b>Cordons</b> devant les œuvres (poteaux laiton, corde de velours)</span></label>
         <label class="chk full"><input type="checkbox" id="dDet"> <span><b>Détails de sécurité</b> : panneau Sortie, extincteurs, prises</span></label>
-        <label>Ambiance sonore<select id="dAmb"><option value="aucune">Aucune</option><option value="musee">Rumeur de musée et pas</option><option value="pluie">Pluie sur la verrière</option><option value="musique">Musique douce</option><option value="nuit">Ville la nuit</option></select></label>
-        <p class="lead full" style="margin:0">Pour une salle très réaliste : rendu réaliste, néons à 20 % ou moins, sol parquet ou marbre, plafond verrière. Ces réglages ne touchent que l'espace choisi.</p>
+        <p class="lead full" style="margin:0">Astuce : le préréglage « Musée réaliste » en haut règle tout cela d'un coup.</p>
       </fieldset>
-      <fieldset class="place" style="display:grid"><legend>Logo LZG en relief</legend>
-        <label class="chk full"><input type="checkbox" id="lgOn"> <span><b>Afficher le logo</b> debout contre un mur de cet espace</span></label>
-        <label>Mur<select id="lgMur"><option value="gauche">Mur de gauche</option><option value="droite">Mur de droite</option><option value="fond">Mur du fond</option><option value="entree">Mur d'entrée</option></select></label>
-        <label>Position le long du mur : <span class="val" id="lgPosV"></span><input type="range" id="lgPos" min="0" max="100" step="1"></label>
-        <label>Rotation : <span class="val" id="lgRotV"></span><input type="range" id="lgRot" min="-180" max="180" step="5"></label>
-        <label>Taille : <span class="val" id="lgTaV"></span><input type="range" id="lgTa" min="40" max="250" step="5"></label>
-        <p class="lead full" style="margin:0">Glissez les curseurs : l'aperçu bouge en direct. Position 0 % = côté entrée (ou gauche pour les murs du fond et d'entrée).</p>
+    </div>
+    <div class="deco dgrp" data-g="son" hidden>
+      <fieldset class="place" style="display:grid"><legend>Ambiance et acoustique</legend>
+        <label class="full">Ambiance sonore<select id="dAmb"><option value="aucune">Aucune</option><option value="musee">Rumeur de musée (murmures, pas, porte au loin)</option><option value="galerie">Galerie feutrée (calme, pas lointains)</option><option value="vernissage">Vernissage (foule, verres qui tintent)</option><option value="pluie">Pluie sur la verrière (et orage au loin)</option><option value="nuit">Ville la nuit (voitures qui passent)</option><option value="musique">Musique douce (nappes)</option></select></label>
+        <label>Volume de l'ambiance : <span class="val" id="vAmbV"></span><input type="range" id="dAmbV" min="0" max="100" step="5"></label>
+        <label class="full">Acoustique de la salle (réverbération)<select id="dAcou"><option value="seche">Sèche (petite pièce, moquette)</option><option value="naturelle">Naturelle (musée)</option><option value="grande">Grande salle (résonance ample)</option><option value="cathedrale">Cathédrale (très longue résonance)</option></select></label>
+        <label class="chk full"><input type="checkbox" id="dAmbMix"> <span><b>Garder l'ambiance sous la musique</b> : la rumeur de la salle reste en fond, plus discrète, quand vos morceaux jouent</span></label>
+        <p class="lead full" style="margin:0">La réverbération s'applique à l'ambiance, aux pas des visiteurs et à <b>vos morceaux importés</b>. Les playlists Spotify, Deezer, YouTube ou SoundCloud jouent dans leur propre lecteur : le navigateur interdit d'y ajouter un effet.</p>
+        <div class="row full"><button type="button" class="ghost" id="dEcoute" aria-pressed="false">▶ Écouter dans l'aperçu</button></div>
       </fieldset>
-      <fieldset class="place" style="display:grid"><legend>Playlist de l'espace</legend>
-        <p class="lead full" style="margin:0">Vos morceaux jouent à la suite quand le visiteur active « ♪ Son » ; ils remplacent alors l'ambiance sonore. Importez uniquement de la musique dont vous avez les droits (la vôtre, ou libre de droits). 5,5 Mo par morceau au plus, environ 5 minutes en MP3.</p>
+      <fieldset class="place" style="display:grid"><legend>Playlist</legend>
+        <p class="lead full" style="margin:0">Vos morceaux jouent à la suite quand le visiteur active « ♪ Son » ; l'ambiance sonore s'efface (ou reste en fond si vous cochez « Garder l'ambiance sous la musique »). Importez uniquement de la musique dont vous avez les droits (la vôtre, ou libre de droits). 5,5 Mo par morceau au plus, environ 5 minutes en MP3.</p>
         <ol class="pl full" id="plL"></ol>
         <div class="row full"><button type="button" class="ghost" id="plAdd">+ Importer des morceaux</button><input type="file" id="plFile" accept="audio/*" multiple hidden>
           <label class="chk"><input type="checkbox" id="plRnd"> <span>Lecture aléatoire</span></label></div>
@@ -277,10 +288,22 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <p class="msg full" id="plM" role="status"></p>
       </fieldset>
     </div>
-    <div class="row" style="margin-top:14px">
+    <div class="deco dgrp" data-g="logo" hidden>
+      <fieldset class="place" style="display:grid"><legend>Logo LZG en relief</legend>
+        <label class="chk full"><input type="checkbox" id="lgOn"> <span><b>Afficher le logo</b> debout contre un mur de cet espace</span></label>
+        <label>Mur<select id="lgMur"><option value="gauche">Mur de gauche</option><option value="droite">Mur de droite</option><option value="fond">Mur du fond</option><option value="entree">Mur d'entrée</option></select></label>
+        <label>Position le long du mur : <span class="val" id="lgPosV"></span><input type="range" id="lgPos" min="0" max="100" step="1"></label>
+        <label>Rotation : <span class="val" id="lgRotV"></span><input type="range" id="lgRot" min="-180" max="180" step="5"></label>
+        <label>Taille : <span class="val" id="lgTaV"></span><input type="range" id="lgTa" min="40" max="250" step="5"></label>
+        <p class="lead full" style="margin:0">Glissez les curseurs : l'aperçu bouge en direct. Position 0 % = côté entrée (ou gauche pour les murs du fond et d'entrée).</p>
+      </fieldset>
+      <label class="full" id="lPorteD" hidden>Habillage de la porte de cette salle (dans le hall)<select id="dPorte"></select></label>
+    </div>
+    <div class="row savebar" id="decoBar">
       <button class="main" id="saveDeco">Enregistrer le décor</button>
       <button class="ghost" id="undoDeco">Annuler les changements</button>
       <button class="ghost" id="resetDeco">Décor d'origine</button>
+      <span class="lead" id="decoDirty" style="margin:0" hidden>● Modifications non enregistrées</span>
     </div>
     <p class="msg" id="decoM" role="status"></p>
   </section>
@@ -460,10 +483,10 @@ async function enter() {
 }
 
 // ---------- Décor de la salle ----------
-const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', solCire: false, cordons: false, details: false, logo: { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100 }, playlist: { pistes: [], lien: '', aleatoire: false } };
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', acoustique: 'naturelle', ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100 }, playlist: { pistes: [], lien: '', aleatoire: false } };
 const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
 let deco = { ...DECOR0 }, saved = { ...DECOR0 };
-function pushDeco() { try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
+function pushDeco() { dirtyMark(); try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
 function renderDeco() {
   const sw = $('murs');
   sw.replaceChildren(...MURS.map(([c, n]) => { const b = el('button', { type: 'button', title: n, ariaLabel: n }); b.style.background = c; b.setAttribute('aria-pressed', String(deco.mur === c)); b.onclick = () => { deco.mur = c; renderDeco(); pushDeco(); }; return b; }),
@@ -499,12 +522,29 @@ function renderDeco() {
   { const sp = $('dSpace').value, x = sals.find(y => y.id === sp), dp = $('dPorte'); $('lPorteD').hidden = !x;
     if (x) { dp.replaceChildren(...imgOptions(x.porte || '', 'Porte néon simple')); dp.value = x.porte || '';
       dp.onchange = async () => { x.porte = dp.value; renderSalles(); await $('salSave').onclick(); say($('decoM'), 'Porte enregistrée.', 'ok'); }; } }
+  $('dAcou').value = deco.acoustique || 'naturelle'; { const v = Math.round((deco.ambVol == null ? .7 : deco.ambVol) * 100); $('dAmbV').value = v; $('vAmbV').textContent = v ? v + ' %' : 'coupée'; } $('dAmbMix').checked = !!deco.ambMix; dirtyMark();
   $('dReel').checked = !!deco.realiste; $('dCire').checked = !!deco.solCire; $('dCord').checked = !!deco.cordons; $('dDet').checked = !!deco.details; $('dAmb').value = deco.ambiance || 'aucune'; $('dCadre').value = deco.cadre || 'auto';
   $('dMotif').value = deco.motif; $('dSol').value = deco.sol; $('dPlafond').value = deco.plafond; $('dNeon').value = deco.neon;
   $('dLum').value = Math.round(deco.lumiere * 100); $('vLum').textContent = Math.round(deco.lumiere * 100) + ' %';
   $('dNeonF').value = Math.round(deco.neonForce * 100); $('vNeon').textContent = deco.neonForce ? Math.round(deco.neonForce * 100) + ' %' : 'éteints';
 }
-[['dMotif', 'motif'], ['dSol', 'sol'], ['dPlafond', 'plafond'], ['dNeon', 'neon'], ['dCadre', 'cadre'], ['dAmb', 'ambiance']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.value; pushDeco(); });
+[['dMotif', 'motif'], ['dSol', 'sol'], ['dPlafond', 'plafond'], ['dNeon', 'neon'], ['dCadre', 'cadre'], ['dAmb', 'ambiance'], ['dAcou', 'acoustique']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.value; pushDeco(); });
+// Décor rangé en onglets : un thème à la fois, l'aperçu reste au-dessus
+document.querySelectorAll('#dTabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#dTabs button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); document.querySelectorAll('.dgrp').forEach(g => g.hidden = g.dataset.g !== b.dataset.g); });
+// Repère « non enregistré » dans la barre d'enregistrement, toujours visible en bas
+function dirtyMark() { const d = $('decoDirty'); if (d) d.hidden = JSON.stringify(deco) === JSON.stringify(saved); }
+$('dAmbV').oninput = e => { const v = +e.target.value; deco.ambVol = v / 100; $('vAmbV').textContent = v ? v + ' %' : 'coupée'; pushDeco(); };
+$('dAmbMix').onchange = e => { deco.ambMix = e.target.checked; pushDeco(); };
+$('dEcoute').onclick = () => { const b = $('dEcoute'), on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '■ Couper le son de l\'aperçu' : '▶ Écouter dans l\'aperçu';
+  try { $('apercu').contentWindow.postMessage({ type: 'son', on }, location.origin); } catch (e) {} };
+// Préréglages : règlent d'un coup lumière, néons, sol, esprit musée et son (images d'habillage et playlist conservées)
+const PRESETS = {
+  reel: { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neonForce: .2, realiste: true, cadre: 'auto', solCire: true, cordons: true, details: true, ambiance: 'musee', acoustique: 'naturelle', ambMix: false },
+  nuit: { mur: '#24213a', motif: 'neon', sol: 'damier', plafond: 'etoiles', lumiere: .55, neonForce: 1.3, realiste: false, solCire: true, cordons: false, details: false, ambiance: 'nuit', acoustique: 'grande', ambMix: true },
+  galerie: { mur: '#f2f0eb', motif: 'uni', sol: 'beton', plafond: 'verriere', lumiere: 1.25, neonForce: .1, realiste: true, cadre: 'blanc', solCire: false, cordons: false, details: true, ambiance: 'galerie', acoustique: 'naturelle', ambMix: false },
+  vernissage: { lumiere: .9, neonForce: .8, realiste: true, solCire: true, cordons: true, details: true, ambiance: 'vernissage', acoustique: 'grande', ambMix: true }
+};
+document.querySelectorAll('#dPresets button').forEach(b => b.onclick = () => { deco = { ...deco, ...PRESETS[b.dataset.preset] }; renderDeco(); pushDeco(); say($('decoM'), 'Préréglage « ' + b.textContent + ' » appliqué à l\'aperçu : enregistrez pour le garder, ou « Annuler les changements ».'); });
 // Images d'habillage : import et suppression
 $('habFile').onchange = async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
@@ -545,7 +585,7 @@ $('dNeonF').oninput = e => { deco.neonForce = e.target.value / 100; $('vNeon').t
 addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'apercu-pret') pushDeco(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pushDeco(); });
 $('saveDeco').onclick = async () => {
-  const m = $('decoM'), sp = $('dSpace').value; try { const d = await send(sp ? 'salles/' + sp + '/decor' : 'decor', 'PUT', deco); saved = { ...d.decor }; deco = { ...d.decor };
+  const m = $('decoM'), sp = $('dSpace').value; try { const d = await send(sp ? 'salles/' + sp + '/decor' : 'decor', 'PUT', deco); saved = { ...d.decor }; deco = { ...d.decor }; dirtyMark();
     if (sp) { const x = (state.salles || []).find(y => y.id === sp); if (x) x.decor = { ...d.decor }; } else state.decor = { ...d.decor }; renderDeco(); say(m, 'Décor enregistré : les visiteurs le voient dès leur prochaine visite.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
 };
 $('undoDeco').onclick = () => { deco = { ...saved }; renderDeco(); pushDeco(); say($('decoM'), 'Retour au décor enregistré.'); };

@@ -6,7 +6,7 @@ const SOLS = ["parquet", "beton", "marbre", "damier"];
 const PLAFONDS = ["verriere", "sombre", "etoiles"];
 const NEONS = ["rose-cyan", "violet-vert", "orange-bleu", "rouge-or", "blanc"];
 export const DECOR0 = { mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1, murImage: "", plafondImage: "", voile: 0.55,
-  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", solCire: false, cordons: false, details: false, logo: { on: false, mur: "gauche", pos: 50, rot: 0, taille: 100 }, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false } };
+  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", acoustique: "naturelle", ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: "gauche", pos: 50, rot: 0, taille: 100 }, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false } };
 const MODES = ["repeter", "miroir", "etirer"];
 // Habillage : une œuvre du musée (image servie par le site), jamais une adresse extérieure
 const IMG_OK = (v: unknown) => typeof v === "string" && /^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
@@ -52,7 +52,10 @@ export function cleanDecor(d: any): Decor {
     plafDec: bound(d.plafDec, 0, 1, 0),
     plafZone: ["verriere", "autour", "tout"].includes(d.plafZone) ? d.plafZone : DECOR0.plafZone,
     realiste: d.realiste === true,
-    ambiance: ["aucune", "musee", "pluie", "musique", "nuit"].includes(d.ambiance) ? d.ambiance : "aucune",
+    ambiance: ["aucune", "musee", "galerie", "vernissage", "pluie", "musique", "nuit"].includes(d.ambiance) ? d.ambiance : "aucune",
+    acoustique: ["seche", "naturelle", "grande", "cathedrale"].includes(d.acoustique) ? d.acoustique : "naturelle",
+    ambVol: Number.isFinite(Number(d.ambVol)) && d.ambVol !== null && d.ambVol !== "" ? Math.max(0, Math.min(1, Number(d.ambVol))) : 0.7,
+    ambMix: d.ambMix === true,
     solCire: d.solCire === true,
     cordons: d.cordons === true,
     details: d.details === true,
