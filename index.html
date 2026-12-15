@@ -589,6 +589,8 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
   if(l.mur==='gauche'||l.mur==='droite'){const sd=l.mur==='gauche'?-1:1;x=sd*(W/2-off);z=(ZS-1)+(-RL+1-(ZS-1))*p;ry=sd<0?Math.PI/2:-Math.PI/2}
   else if(l.mur==='fond'){x=-W/2+1+(W-2)*p;z=-RL+off;ry=0}else{x=W/2-1-(W-2)*p;z=ZS-off;ry=Math.PI}
   lg.position.set(x,0,z);lg.rotation.y=ry+l.rot*Math.PI/180;lg.scale.setScalar(l.taille/100);
+  // Reflet sur le sol ciré : copie inversée qui suit le logo
+  const rl=room.logoR;if(rl){rl.visible=l.on;rl.position.set(x,0,z);rl.rotation.y=lg.rotation.y;const sc=l.taille/100;rl.scale.set(sc,-sc,sc)}room.logoTone&&room.logoTone(d);
   for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].logo)obstacles.splice(k,1);if(l.on){const r=.6*l.taille/100;obstacles.push({x0:x-r,x1:x+r,z0:z-r,z1:z+r,logo:true})}}
  if(window.__ambiance)window.__ambiance(d.ambiance,d.playlist);
  room.d=d;placeAll(d);dirty=true}
@@ -890,13 +892,15 @@ function build(list){
   const [st]=sign('BOUTIQUE','#ffc94d','64px Monoton, sans-serif',700,140);const sm=flat(po(new THREE.MeshBasicMaterial({map:st,transparent:true,depthWrite:false})),W/2-.02,2.35,1.2,1.9,.38,-Math.PI/2);sm.userData.shop=true;hotspots.push(sm)}
  // Logo LZG en relief, debout contre un mur : couches empilées pour l'épaisseur, face avant lumineuse, halo chaud derrière.
  // Sa place (mur, position, rotation, taille) vient du décor de l'espace, réglable dans l'admin avec aperçu en direct.
- {const lg=new THREE.Group(),inner=new THREE.Group();lg.add(inner);lg.visible=false;S.add(lg);room.logoG=lg;
+ {const lg=new THREE.Group(),inner=new THREE.Group();lg.add(inner);lg.visible=false;S.add(lg);room.logoG=lg;const rl=new THREE.Group();rl.visible=false;reflGrp.add(rl);room.logoR=rl;const sides=[];let glowM=null;
+  // Teinte du logo selon la salle : corps éclairé par la lumière ambiante, halo selon la force des néons
+  room.logoTone=d=>{const li=Math.max(.35,Math.min(1.3,d.lumiere*(d.plafond==='verriere'?1:.62)));sides.forEach(([m,v])=>m.color.setScalar(Math.min(1,v*li*1.25)));if(glowM)glowM.opacity=.55*Math.min(1.2,d.neonForce);dirty=true};
   const sh=new THREE.Mesh(new THREE.CircleGeometry(.6,32),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.004;sh.scale.set(1,.35,1);lg.add(sh);
   const TL=new THREE.TextureLoader(),onLogo=t=>{t.anisotropy=maxAniso;const lw=1.1,lh=lw*t.image.height/t.image.width,geo=new THREE.PlaneGeometry(lw,lh);
-   const glow=new THREE.Mesh(new THREE.PlaneGeometry(lw*1.7,lh*1.7),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xffc46b,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.55}));glow.position.set(0,lh/2,-.07);inner.add(glow);
-   for(let k=0;k<7;k++){const top=k===6,m=new THREE.MeshBasicMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide,color:top?0xffffff:new THREE.Color().setScalar(.14+k*.05)});
+   const glow=new THREE.Mesh(new THREE.PlaneGeometry(lw*1.7,lh*1.7),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xffc46b,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.55}));glowM=glow.material;glow.position.set(0,lh/2,-.07);inner.add(glow);
+   for(let k=0;k<7;k++){const top=k===6,m=new THREE.MeshBasicMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide,color:top?0xffffff:new THREE.Color().setScalar(.14+k*.05)});if(!top)sides.push([m,.14+k*.05]);
     const o=new THREE.Mesh(geo,m);o.position.set(0,lh/2,-.06+k*.01);inner.add(o)}
-   lg.userData.h=lh;dirty=true};
+   lg.userData.h=lh;rl.add(inner.clone());if(room.d)room.logoTone(room.d);dirty=true};
   TL.load('/.netlify/images?url=%2Flogo-lzg.png&w=1024&fm=webp',onLogo,undefined,()=>TL.load('/logo-lzg.png',onLogo))}
  // Espace recrutement : comptoir près de l'entrée (côté gauche), enseigne néon, ouvre le CV
  if(!SALLE&&salles.some(x=>x.cv)){const deskM=std({color:0x1c1724,roughness:.5,metalness:.3});
