@@ -283,6 +283,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
       <label>Titre du vernissage<input id="vT" maxlength="80" placeholder="Vernissage « Paris néon »"></label>
       <label>Date et heure (heure de Paris)<input id="vD" type="datetime-local"></label>
       <label>Durée (heures)<input id="vH" type="number" min="0.5" max="12" step="0.5" value="2"></label>
+      <label>Style du personnel (hôtesse et agents de salle)<select id="vPers"><option value="photo">Photo réaliste (personnes qui n'existent pas)</option><option value="illustre">Illustré néon</option><option value="dessin">Dessin au crayon (mon style)</option></select></label>
     </div>
     <h3 style="margin:16px 0 6px;font-size:16px">Articles de la boutique</h3>
     <ul class="links" id="bqL"></ul>
@@ -793,6 +794,7 @@ const parisLocal = iso => { if (!iso) return ''; const d = new Date(iso), p = Ob
 const fromParis = v => { if (!v) return ''; const guess = new Date(v + ':00Z'); const off = new Date(guess.toLocaleString('en-US', { timeZone: 'Europe/Paris' })) - new Date(guess.toLocaleString('en-US', { timeZone: 'UTC' })); return new Date(guess - off).toISOString(); };
 function renderAccueil() {
   const ac = state.accueil || { vernissage: null, boutique: [] }, v = ac.vernissage;
+  $('vPers').value = ac.personnel || 'photo';
   $('vT').value = v ? v.titre : ''; $('vD').value = v ? parisLocal(v.debut) : ''; $('vH').value = v ? v.duree : 2;
   bq = (ac.boutique || []).map(x => ({ ...x })); renderBq();
 }
@@ -808,7 +810,7 @@ function renderBq() {
 $('bqAdd').onclick = () => { bq.push({ titre: '', prix: '', lien: 'https://ko-fi.com/thomaslzg75', image: '' }); renderBq(); };
 $('acSave').onclick = async () => {
   const m = $('acM'), d = $('vD').value;
-  try { const r = await send('accueil', 'PUT', { vernissage: d ? { titre: $('vT').value, debut: fromParis(d), duree: +$('vH').value } : null, boutique: bq });
+  try { const r = await send('accueil', 'PUT', { vernissage: d ? { titre: $('vT').value, debut: fromParis(d), duree: +$('vH').value } : null, boutique: bq, personnel: $('vPers').value });
     state.accueil = r; renderAccueil(); say(m, 'Accueil enregistré.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
 };
 

@@ -33,10 +33,13 @@ export async function setExtra(key: string, patch: Partial<Extra>) {
 }
 
 export type Article = { titre: string; prix: string; lien: string; image: string };
-export type Accueil = { vernissage: { titre: string; debut: string; duree: number } | null; boutique: Article[] };
+export type Accueil = { vernissage: { titre: string; debut: string; duree: number } | null; boutique: Article[]; personnel: string };
+// Style du personnel : photo réaliste (personnes qui n'existent pas), illustré néon, ou dessiné au crayon
+export const PERSONNEL = ["photo", "illustre", "dessin"];
 export const ACCUEIL0: Accueil = {
   vernissage: null,
   boutique: [{ titre: "Soutenir l'artiste", prix: "Pourboire libre", lien: "https://ko-fi.com/thomaslzg75", image: "" }],
+  personnel: "photo",
 };
 const urlOk = (v: unknown) => {
   try {
@@ -55,6 +58,7 @@ export function cleanAccueil(b: any): Accueil {
       .slice(0, 12)
       .map((a: any) => ({ titre: clip(a?.titre, 60), prix: clip(a?.prix, 30), lien: urlOk(a?.lien), image: IMG_OK(a?.image) ? String(a.image) : "" }))
       .filter((a: Article) => a.titre && a.lien),
+    personnel: PERSONNEL.includes(b?.personnel) ? b.personnel : "photo",
   };
 }
 export async function getAccueil(): Promise<Accueil> {
