@@ -582,7 +582,7 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  const cd=CADRES[d.cadre];setF(room.framePh,cd||CADRES.noir);setF(room.frameDr,cd||CADRES.bois);
  frames.forEach(f=>f.bars.forEach(b=>b.visible=d.cadre!=='aucun'));
  // Sol ciré : le sol laisse voir les reflets (copies inversées), un peu plus brillant
- room.reflGrp.visible=d.solCire;if(floor){floor.material.transparent=d.solCire;floor.material.opacity=d.solCire?.66:1;if('roughness' in floor.material)floor.material.roughness=d.solCire?.25:.42;floor.material.needsUpdate=true}
+ room.reflGrp.visible=d.solCire;if(floor){floor.material.transparent=d.solCire;floor.material.opacity=d.solCire?({marbre:.66,damier:.68,beton:.8,parquet:.85}[d.sol]||.75):1;if('roughness' in floor.material)floor.material.roughness=d.solCire?.25:.42;floor.material.needsUpdate=true}
  // Cordons : visibles et infranchissables ; détails de sécurité (sortie, extincteurs, prises)
  if(room.cordGrp){room.cordGrp.visible=d.cordons;for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].cord)obstacles.splice(k,1);if(d.cordons)obstacles.push(...room.cordObs);room.detGrp.visible=d.details}
  // Logo debout : mur choisi, position le long du mur, rotation et taille
@@ -827,8 +827,8 @@ function build(list){
  // Reflets naturels : rendus avant le sol ; des voiles sombres sous le sol les estompent avec la profondeur,
  // comme sur un vrai sol ciré (le pied des objets se reflète net, le haut s'efface)
  const toRefl=o=>{o.traverse(c=>c.renderOrder=-2);reflGrp.add(o)};
- {const fm=new THREE.MeshBasicMaterial({color:0x07060a,transparent:true,opacity:.16,depthWrite:false});
-  for(const y of [-.5,-1.3,-2.3]){const v=new THREE.Mesh(new THREE.PlaneGeometry(W,LEN),fm);v.rotation.x=-Math.PI/2;v.position.set(0,y,MZ);v.renderOrder=-1;reflGrp.add(v)}}
+ {const fm=new THREE.MeshBasicMaterial({color:0x07060a,transparent:true,opacity:.22,depthWrite:false});
+  for(const y of [-.4,-1,-1.7]){const v=new THREE.Mesh(new THREE.PlaneGeometry(W,LEN),fm);v.rotation.x=-Math.PI/2;v.position.set(0,y,MZ);v.renderOrder=-1;reflGrp.add(v)}}
  const mirrorArt=f=>{const r=f.grp.clone();r.position.y=-f.grp.position.y;r.scale.y=-f.grp.scale.y;if(f.vit)r.visible=false;toRefl(r);f.refl=r;layout(f)};
  const mirror=o=>{const c=o.clone();c.position.y=-o.position.y;c.scale.y=-o.scale.y;toRefl(c)};
  const framePh=std({color:0x151515,roughness:.35,metalness:.5}),frameDr=std({color:0x8a6237,roughness:.55});
