@@ -767,9 +767,26 @@ function build(list){
    g.lineWidth=12;g.strokeStyle='#fff';g.lineCap='round';g.beginPath();g.arc(92,48,16,0,7);g.fill();g.beginPath();g.moveTo(88,70);g.lineTo(78,120);g.lineTo(108,150);g.moveTo(78,120);g.lineTo(50,160);g.moveTo(86,84);g.lineTo(118,100);g.moveTo(86,84);g.lineTo(58,98);g.stroke();return new THREE.CanvasTexture(c)})();
   const ex=new THREE.Mesh(new THREE.PlaneGeometry(.62,.24),new THREE.MeshBasicMaterial({map:exitT}));ex.position.set(SALLE?0:-3.2,3.48,ZS-.03);ex.rotation.y=Math.PI;detGrp.add(ex);
   const redM=std({color:0xc4161c,roughness:.35,metalness:.2}),blackM=std({color:0x111111,roughness:.5});
-  for(const sx of [-1,1]){const fx=sx*(W/2-.12),fz=ZS-.7;const c1=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.5,14),redM);c1.position.set(fx,.45,fz);detGrp.add(c1);
-   const c2=new THREE.Mesh(new THREE.CylinderGeometry(.03,.05,.09,10),blackM);c2.position.set(fx,.74,fz);detGrp.add(c2);
-   const pl=new THREE.Mesh(new THREE.PlaneGeometry(.22,.22),new THREE.MeshBasicMaterial({color:0xc4161c}));pl.position.set(sx*(W/2-.01),1.25,fz);pl.rotation.y=-sx*Math.PI/2;detGrp.add(pl)}
+  // Extincteurs : corps arrondi rouge laqué, tête de valve, poignée, manomètre, tuyau, étiquette, support mural, panneau
+  const exB=new THREE.LatheGeometry([[0,0],[.07,0],[.082,.02],[.085,.06],[.085,.42],[.08,.47],[.06,.5],[.032,.515],[.022,.53],[0,.53]].map(p=>new THREE.Vector2(p[0],p[1])),28);
+  const redGl=std({color:0xc8141c,roughness:.22,metalness:.15}),metal=std({color:0x2a2a2e,roughness:.35,metalness:.8}),hoseM=std({color:0x111112,roughness:.6});
+  const labT=(()=>{const [c,g]=cv(256,128);g.fillStyle='#f4f1ea';g.fillRect(0,0,256,128);g.fillStyle='#c8141c';g.fillRect(0,0,256,22);g.fillStyle='#1b1712';g.font='700 26px Outfit, sans-serif';g.fillText('EXTINCTEUR',18,58);g.font='500 18px Outfit, sans-serif';g.fillText('Eau + additif · 6 L',18,86);g.fillText('Classes A B',18,110);return new THREE.CanvasTexture(c)})();
+  const signT=(()=>{const [c,g]=cv(256,256);g.fillStyle='#c8141c';g.fillRect(0,0,256,256);g.fillStyle='#fff';g.strokeStyle='#fff';g.lineWidth=10;g.lineCap='round';
+   g.beginPath();g.roundRect(92,92,58,120,24);g.fill();g.fillRect(108,62,26,34);g.beginPath();g.moveTo(134,70);g.lineTo(176,62);g.stroke();g.beginPath();g.moveTo(118,64);g.quadraticCurveTo(64,70,70,140);g.stroke();
+   g.beginPath();g.moveTo(196,222);g.bezierCurveTo(168,206,176,176,192,160);g.bezierCurveTo(190,180,204,182,206,168);g.bezierCurveTo(226,186,226,214,196,222);g.fill();return new THREE.CanvasTexture(c)})();
+  for(const sx of [-1,1]){const fx=sx*(W/2-.13),fz=ZS-.7,ex=new THREE.Group();ex.position.set(fx,.22,fz);ex.rotation.y=-sx*Math.PI/2;detGrp.add(ex);
+   const body=new THREE.Mesh(exB,redGl);ex.add(body);
+   const lab=new THREE.Mesh(new THREE.CylinderGeometry(.0865,.0865,.16,28,1,true,-.9,1.8),std({map:labT,roughness:.6}));lab.position.y=.26;ex.add(lab);
+   const head=new THREE.Mesh(new THREE.CylinderGeometry(.026,.03,.06,14),metal);head.position.y=.56;ex.add(head);
+   const lever=new THREE.Mesh(new THREE.BoxGeometry(.16,.012,.03),metal);lever.position.set(.04,.6,0);lever.rotation.z=-.18;ex.add(lever);
+   const grip=new THREE.Mesh(new THREE.BoxGeometry(.13,.012,.03),metal);grip.position.set(.03,.575,0);grip.rotation.z=.08;ex.add(grip);
+   const gauge=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.012,16),new THREE.MeshBasicMaterial({color:0xf4f1ea}));gauge.rotation.x=Math.PI/2;gauge.position.set(0,.56,.032);ex.add(gauge);
+   const needle=new THREE.Mesh(new THREE.BoxGeometry(.002,.013,.002),new THREE.MeshBasicMaterial({color:0x2aa84a}));needle.position.set(.003,.563,.039);needle.rotation.z=-.6;ex.add(needle);
+   const hose=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.02,.56,0],[-.08,.52,.02],[-.11,.38,.04],[-.1,.18,.05],[-.075,.1,.06]].map(p=>new THREE.Vector3(...p))),24,.009,8),hoseM);ex.add(hose);
+   const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(.012,.016,.06,10),hoseM);nozzle.position.set(-.073,.07,.06);ex.add(nozzle);
+   // support mural (crochet métallique) et panneau de signalisation
+   const br=new THREE.Mesh(new THREE.BoxGeometry(.06,.14,.02),metal);br.position.set(0,.46,-.1);ex.add(br);const st=new THREE.Mesh(new THREE.BoxGeometry(.03,.02,.1),metal);st.position.set(0,.5,-.05);ex.add(st);
+   const pl=new THREE.Mesh(new THREE.PlaneGeometry(.24,.24),po(new THREE.MeshBasicMaterial({map:signT}),1));pl.position.set(sx*(W/2-.012),1.32,fz);pl.rotation.y=-sx*Math.PI/2;detGrp.add(pl)}
   const sockM=std({color:0xf4f1ea,roughness:.6});for(let z=-1;z>-L+1;z-=STEP)for(const sx of [-1,1]){const o=new THREE.Mesh(UB,sockM);o.scale.set(.012,.08,.08);o.position.set(sx*(W/2-.006),.3,z);detGrp.add(o)}}
  // Reflets : verrière, néons du plafond, portes, enseigne et textes, copiés sous le sol
  {const sky=S.children.find(o=>o.material===skyM);if(sky){const c=sky.clone();c.position.y=-sky.position.y;c.rotation.x=-Math.PI/2;reflGrp.add(c)}
