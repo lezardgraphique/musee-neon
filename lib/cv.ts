@@ -37,7 +37,7 @@ Signalétique d'agences | Inaugurations d'agences M2I et SKOLAE Formation | | si
 - Commandes spécifiques avec les directeurs d'agence
 
 Campagnes multi-marques | O2I, 2I Academy, Adiict | | campagne
-- Campagnes menées pour les autres marques du groupe M2i Formation`,
+- Campagnes emailing menées pour les marques O2I, 2I Academy et Adiict, du temps de M2i Formation`,
   competences: `Emailing et CRM | Outils
 - HubSpot, HubL
 - ClickDimensions, Ediware
