@@ -6,7 +6,7 @@ const SOLS = ["parquet", "beton", "marbre", "damier"];
 const PLAFONDS = ["verriere", "sombre", "etoiles"];
 const NEONS = ["rose-cyan", "violet-vert", "orange-bleu", "rouge-or", "blanc"];
 export const DECOR0 = { mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1, murImage: "", plafondImage: "", voile: 0.55,
-  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", solCire: false, cordons: false, details: false, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false } };
+  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", solCire: false, cordons: false, details: false, logo: { on: false, mur: "gauche", pos: 50, rot: 0, taille: 100 }, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false } };
 const MODES = ["repeter", "miroir", "etirer"];
 // Habillage : une œuvre du musée (image servie par le site), jamais une adresse extérieure
 const IMG_OK = (v: unknown) => typeof v === "string" && /^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
@@ -56,6 +56,14 @@ export function cleanDecor(d: any): Decor {
     solCire: d.solCire === true,
     cordons: d.cordons === true,
     details: d.details === true,
+    // Logo LZG en relief, debout contre un mur : mur, position le long du mur (%), rotation (°), taille (%)
+    logo: {
+      on: d.logo?.on === true,
+      mur: ["gauche", "droite", "fond", "entree"].includes(d.logo?.mur) ? d.logo.mur : "gauche",
+      pos: Math.max(0, Math.min(100, Math.round(Number(d.logo?.pos ?? 50)) || 0)),
+      rot: Math.max(-180, Math.min(180, Math.round(Number(d.logo?.rot ?? 0)) || 0)),
+      taille: Math.max(40, Math.min(250, Math.round(Number(d.logo?.taille ?? 100)) || 100)),
+    },
     playlist: cleanPlaylist(d.playlist),
     neonPorte: /^#[0-9a-f]{6}$/i.test(String(d.neonPorte ?? "")) ? String(d.neonPorte).toLowerCase() : "",
     neonPlafond: /^#[0-9a-f]{6}$/i.test(String(d.neonPlafond ?? "")) ? String(d.neonPlafond).toLowerCase() : "",

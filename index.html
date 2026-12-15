@@ -448,7 +448,7 @@ function parquet(){const [c,g]=cv(1024,1024),r=rnd(11);
 // Cadres proposés à l'artiste : couleur, rugosité, reflet métallique
 const CADRES={noir:[0x151515,.35,.5],bois:[0x8a6237,.55,0],chene:[0xb98b5a,.6,0],dore:[0xb08a3e,.3,.85],blanc:[0xefece6,.6,0],auto:null};
 const NEONS={'rose-cyan':['#ff2d95','#22e4ff'],'violet-vert':['#b44dff','#3dff9a'],'orange-bleu':['#ff8a1f','#2d7bff'],'rouge-or':['#ff3b3b','#ffc94d'],'blanc':['#f4f0ff','#f4f0ff']};
-const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0,plafZone:'verriere',plafCouleur:'',realiste:false,cadre:'auto',enseigne:'',enseigneTrait:'',neonPlafond:'',neonPorte:'',ambiance:'aucune',solCire:false,cordons:false,details:false,playlist:{pistes:[],lien:'',aleatoire:false}};
+const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0,plafZone:'verriere',plafCouleur:'',realiste:false,cadre:'auto',enseigne:'',enseigneTrait:'',neonPlafond:'',neonPorte:'',ambiance:'aucune',solCire:false,cordons:false,details:false,logo:{on:false,mur:'gauche',pos:50,rot:0,taille:100},playlist:{pistes:[],lien:'',aleatoire:false}};
 const IMG_OK=v=>typeof v==='string'&&/^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
 function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(/^#[0-9a-f]{6}$/i.test(d.mur||''))o.mur=d.mur;
@@ -456,6 +456,7 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(['parquet','beton','marbre','damier'].includes(d.sol))o.sol=d.sol;
  if(['verriere','sombre','etoiles'].includes(d.plafond))o.plafond=d.plafond;
  if(/^#[0-9a-f]{6}$/i.test(d.plafCouleur||''))o.plafCouleur=d.plafCouleur;
+ {const l=d.logo||{};o.logo={on:l.on===true,mur:['gauche','droite','fond','entree'].includes(l.mur)?l.mur:'gauche',pos:l.pos==null?50:Math.max(0,Math.min(100,+l.pos||0)),rot:Math.max(-180,Math.min(180,+l.rot||0)),taille:Math.max(40,Math.min(250,+l.taille||100))}}
  o.realiste=d.realiste===true;o.solCire=d.solCire===true;o.cordons=d.cordons===true;o.details=d.details===true;
  if(['aucune','musee','pluie','musique','nuit'].includes(d.ambiance))o.ambiance=d.ambiance;
  {const p=d.playlist||{};o.playlist={pistes:(Array.isArray(p.pistes)?p.pistes:[]).filter(x=>x&&/^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/.test(x.key)).slice(0,30).map(x=>({key:x.key,titre:String(x.titre||'Morceau').slice(0,80)})),
@@ -583,6 +584,12 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  room.reflGrp.visible=d.solCire;if(floor){floor.material.transparent=d.solCire;floor.material.opacity=d.solCire?.8:1;if('roughness' in floor.material)floor.material.roughness=d.solCire?.25:.42;floor.material.needsUpdate=true}
  // Cordons : visibles et infranchissables ; détails de sécurité (sortie, extincteurs, prises)
  if(room.cordGrp){room.cordGrp.visible=d.cordons;for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].cord)obstacles.splice(k,1);if(d.cordons)obstacles.push(...room.cordObs);room.detGrp.visible=d.details}
+ // Logo debout : mur choisi, position le long du mur, rotation et taille
+ if(room.logoG){const lg=room.logoG,l=d.logo,p=l.pos/100,off=.38,RL=room.LEN-ZS;lg.visible=l.on;let x,z,ry;
+  if(l.mur==='gauche'||l.mur==='droite'){const sd=l.mur==='gauche'?-1:1;x=sd*(W/2-off);z=(ZS-1)+(-RL+1-(ZS-1))*p;ry=sd<0?Math.PI/2:-Math.PI/2}
+  else if(l.mur==='fond'){x=-W/2+1+(W-2)*p;z=-RL+off;ry=0}else{x=W/2-1-(W-2)*p;z=ZS-off;ry=Math.PI}
+  lg.position.set(x,0,z);lg.rotation.y=ry+l.rot*Math.PI/180;lg.scale.setScalar(l.taille/100);
+  for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].logo)obstacles.splice(k,1);if(l.on){const r=.6*l.taille/100;obstacles.push({x0:x-r,x1:x+r,z0:z-r,z1:z+r,logo:true})}}
  if(window.__ambiance)window.__ambiance(d.ambiance,d.playlist);
  room.d=d;placeAll(d);dirty=true}
 addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='decor')applyDecor(e.data.decor)});
@@ -881,14 +888,16 @@ function build(list){
   // Comptoir écarté du mur : l'hôtesse se tient derrière, entre le comptoir et le mur
   const dk=box(deskM,W/2-1.15,.5,1.2,.7,1,1.6);box(room.pinkM,W/2-1.51,1.0,1.2,.03,.03,1.6);dk.userData.shop=true;hotspots.push(dk);obstacles.push({x0:W/2-1.55,x1:W/2,z0:.3,z1:2.1});
   const [st]=sign('BOUTIQUE','#ffc94d','64px Monoton, sans-serif',700,140);const sm=flat(po(new THREE.MeshBasicMaterial({map:st,transparent:true,depthWrite:false})),W/2-.02,2.35,1.2,1.9,.38,-Math.PI/2);sm.userData.shop=true;hotspots.push(sm)}
- // Logo LZG en relief, posé au sol au milieu du hall : plusieurs couches empilées donnent l'épaisseur, la couche du dessus brille
- if(!SALLE){const lg=new THREE.Group();lg.position.set(0,0,-.4);S.add(lg);const lw=3.0;
-  // servi allégé par le service d'images de Netlify (WebP avec transparence), sinon le PNG d'origine
-  const TL=new THREE.TextureLoader(),onLogo=t=>{t.anisotropy=maxAniso;const lh=lw*t.image.height/t.image.width,geo=new THREE.PlaneGeometry(lw,lh);
-   const glow=new THREE.Mesh(new THREE.PlaneGeometry(lw*1.5,lh*1.5),po(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xffc46b,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.5}),1));glow.rotation.x=-Math.PI/2;glow.position.y=.003;lg.add(glow);
-   for(let k=0;k<6;k++){const top=k===5,m=new THREE.MeshBasicMaterial({map:t,alphaTest:.5,color:top?0xffffff:new THREE.Color().setScalar(.18+k*.06)});
-    const o=new THREE.Mesh(geo,m);o.rotation.x=-Math.PI/2;o.position.y=.006+k*.008;lg.add(o)}
-   dirty=true};TL.load('/.netlify/images?url=%2Flogo-lzg.png&w=1024&fm=webp',onLogo,undefined,()=>TL.load('/logo-lzg.png',onLogo))}
+ // Logo LZG en relief, debout contre un mur : couches empilées pour l'épaisseur, face avant lumineuse, halo chaud derrière.
+ // Sa place (mur, position, rotation, taille) vient du décor de l'espace, réglable dans l'admin avec aperçu en direct.
+ {const lg=new THREE.Group(),inner=new THREE.Group();lg.add(inner);lg.visible=false;S.add(lg);room.logoG=lg;
+  const sh=new THREE.Mesh(new THREE.CircleGeometry(.6,32),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.004;sh.scale.set(1,.35,1);lg.add(sh);
+  const TL=new THREE.TextureLoader(),onLogo=t=>{t.anisotropy=maxAniso;const lw=1.1,lh=lw*t.image.height/t.image.width,geo=new THREE.PlaneGeometry(lw,lh);
+   const glow=new THREE.Mesh(new THREE.PlaneGeometry(lw*1.7,lh*1.7),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xffc46b,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.55}));glow.position.set(0,lh/2,-.07);inner.add(glow);
+   for(let k=0;k<7;k++){const top=k===6,m=new THREE.MeshBasicMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide,color:top?0xffffff:new THREE.Color().setScalar(.14+k*.05)});
+    const o=new THREE.Mesh(geo,m);o.position.set(0,lh/2,-.06+k*.01);inner.add(o)}
+   lg.userData.h=lh;dirty=true};
+  TL.load('/.netlify/images?url=%2Flogo-lzg.png&w=1024&fm=webp',onLogo,undefined,()=>TL.load('/logo-lzg.png',onLogo))}
  // Espace recrutement : comptoir près de l'entrée (côté gauche), enseigne néon, ouvre le CV
  if(!SALLE&&salles.some(x=>x.cv)){const deskM=std({color:0x1c1724,roughness:.5,metalness:.3});
   const dk=box(deskM,-W/2+1.15,.5,1.2,.7,1,1.6);box(room.cyanM,-W/2+1.51,1.0,1.2,.03,.03,1.6);dk.userData.recru=true;hotspots.push(dk);obstacles.push({x0:-W/2,x1:-W/2+1.55,z0:.3,z1:2.1});

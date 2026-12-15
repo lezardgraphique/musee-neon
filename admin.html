@@ -259,6 +259,14 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <label>Ambiance sonore<select id="dAmb"><option value="aucune">Aucune</option><option value="musee">Rumeur de musée et pas</option><option value="pluie">Pluie sur la verrière</option><option value="musique">Musique douce</option><option value="nuit">Ville la nuit</option></select></label>
         <p class="lead full" style="margin:0">Pour une salle très réaliste : rendu réaliste, néons à 20 % ou moins, sol parquet ou marbre, plafond verrière. Ces réglages ne touchent que l'espace choisi.</p>
       </fieldset>
+      <fieldset class="place" style="display:grid"><legend>Logo LZG en relief</legend>
+        <label class="chk full"><input type="checkbox" id="lgOn"> <span><b>Afficher le logo</b> debout contre un mur de cet espace</span></label>
+        <label>Mur<select id="lgMur"><option value="gauche">Mur de gauche</option><option value="droite">Mur de droite</option><option value="fond">Mur du fond</option><option value="entree">Mur d'entrée</option></select></label>
+        <label>Position le long du mur : <span class="val" id="lgPosV"></span><input type="range" id="lgPos" min="0" max="100" step="1"></label>
+        <label>Rotation : <span class="val" id="lgRotV"></span><input type="range" id="lgRot" min="-180" max="180" step="5"></label>
+        <label>Taille : <span class="val" id="lgTaV"></span><input type="range" id="lgTa" min="40" max="250" step="5"></label>
+        <p class="lead full" style="margin:0">Glissez les curseurs : l'aperçu bouge en direct. Position 0 % = côté entrée (ou gauche pour les murs du fond et d'entrée).</p>
+      </fieldset>
       <fieldset class="place" style="display:grid"><legend>Playlist de l'espace</legend>
         <p class="lead full" style="margin:0">Vos morceaux jouent à la suite quand le visiteur active « ♪ Son » ; ils remplacent alors l'ambiance sonore. Importez uniquement de la musique dont vous avez les droits (la vôtre, ou libre de droits). 5,5 Mo par morceau au plus, environ 5 minutes en MP3.</p>
         <ol class="pl full" id="plL"></ol>
@@ -452,7 +460,7 @@ async function enter() {
 }
 
 // ---------- Décor de la salle ----------
-const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', solCire: false, cordons: false, details: false, playlist: { pistes: [], lien: '', aleatoire: false } };
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', solCire: false, cordons: false, details: false, logo: { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100 }, playlist: { pistes: [], lien: '', aleatoire: false } };
 const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
 let deco = { ...DECOR0 }, saved = { ...DECOR0 };
 function pushDeco() { try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
@@ -485,6 +493,9 @@ function renderDeco() {
   $('dMotif').disabled = !!deco.murImage;
   renderPlace();
   renderPl();
+  { const l = deco.logo = { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, ...(deco.logo || {}) };
+    $('lgOn').checked = l.on; $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille;
+    $('lgPosV').textContent = l.pos + ' %'; $('lgRotV').textContent = l.rot + '°'; $('lgTaV').textContent = l.taille + ' %'; }
   { const sp = $('dSpace').value, x = sals.find(y => y.id === sp), dp = $('dPorte'); $('lPorteD').hidden = !x;
     if (x) { dp.replaceChildren(...imgOptions(x.porte || '', 'Porte néon simple')); dp.value = x.porte || '';
       dp.onchange = async () => { x.porte = dp.value; renderSalles(); await $('salSave').onclick(); say($('decoM'), 'Porte enregistrée.', 'ok'); }; } }
@@ -539,6 +550,12 @@ $('saveDeco').onclick = async () => {
 };
 $('undoDeco').onclick = () => { deco = { ...saved }; renderDeco(); pushDeco(); say($('decoM'), 'Retour au décor enregistré.'); };
 $('resetDeco').onclick = () => { deco = { ...DECOR0 }; renderDeco(); pushDeco(); say($('decoM'), 'Décor d\'origine affiché : enregistrez pour le garder.'); };
+
+// ---------- Logo LZG en relief : réglages avec aperçu en direct ----------
+const lgSet = (k, v) => { deco.logo = { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, ...(deco.logo || {}), [k]: v };
+  $('lgPosV').textContent = deco.logo.pos + ' %'; $('lgRotV').textContent = deco.logo.rot + '°'; $('lgTaV').textContent = deco.logo.taille + ' %'; pushDeco(); };
+$('lgOn').onchange = e => lgSet('on', e.target.checked); $('lgMur').onchange = e => lgSet('mur', e.target.value);
+$('lgPos').oninput = e => lgSet('pos', +e.target.value); $('lgRot').oninput = e => lgSet('rot', +e.target.value); $('lgTa').oninput = e => lgSet('taille', +e.target.value);
 
 // ---------- Playlist de l'espace ----------
 const plOf = () => (deco.playlist = { pistes: [], lien: '', aleatoire: false, ...(deco.playlist || {}) });
