@@ -52,22 +52,26 @@ async function gen(parts: any[], ratio: string) {
 export default async (req: Request, context: Context) => {
   const id = context.params.id ?? "";
   if (!STAFF[id]) return Response.json({ error: "Inconnu" }, { status: 404 });
-  const store = getStore("portraits");
+  const store = getStore({ name: "portraits", consistency: "strong" });
   const v = new URL(req.url).searchParams.get("v") ?? "";
   if (v === "corps" || v === "salut" || v === "dessin-corps" || v === "dessin-salut") {
     const key = `personnel-${id}-${v}.png`;
     if (await store.getMetadata(key)) return Response.json({ key }, { headers: { "cache-control": "public, max-age=300" } });
     const lk = `verrou-${id}-${v}`, lt = Number((await store.getMetadata(lk))?.metadata?.t ?? 0);
     if (Date.now() - lt < 180_000) return Response.json({ pending: true }, { status: 202 });
-    let base: ArrayBuffer | null = null;
+    let base: string | null = null;
     if (v === "salut" || v === "dessin-salut") {
-      base = (await store.get(`personnel-${id}-${v === "salut" ? "corps" : "dessin-corps"}.png`, { type: "arrayBuffer" })) as ArrayBuffer | null;
-      if (!base) return Response.json({ pending: true }, { status: 202 });
+      const src = `personnel-${id}-${v === "salut" ? "corps" : "dessin-corps"}.png`;
+      if (!(await store.getMetadata(src))) return Response.json({ pending: true }, { status: 202 });
+      // L'image de départ est envoyée réduite (JPEG 640 px) : la taille d'une requête à l'IA est limitée
+      const r = await fetch(new URL(`/.netlify/images?url=${encodeURIComponent("/api/portrait/" + src)}&w=640&fm=jpg&q=82`, req.url));
+      if (!r.ok) return Response.json({ pending: true }, { status: 202 });
+      base = Buffer.from(await r.arrayBuffer()).toString("base64");
     }
     await store.set(lk, "1", { metadata: { t: Date.now() } });
     try {
       let img;
-      if (base) img = await gen([{ inlineData: { mimeType: "image/png", data: Buffer.from(base).toString("base64") } }, { text: v === "salut" ? SALUT : DESSIN_SALUT }], "9:16");
+      if (base) img = await gen([{ inlineData: { mimeType: "image/jpeg", data: base } }, { text: v === "salut" ? SALUT : DESSIN_SALUT }], "9:16");
       else if (v === "dessin-corps") {
         const refs = [];
         for (const k of STYLE_REFS) {
