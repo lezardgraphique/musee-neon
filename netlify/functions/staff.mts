@@ -25,6 +25,15 @@ Background: perfectly flat, uniform pure green (#00FF00) studio background, even
 Soft natural lighting. No text, no logo, a single person only. This is an invented person, not a real or famous individual.`;
 const SALUT = `Same person, same outfit, same framing, same lighting and the same flat pure green (#00FF00) background: now raising one hand to shoulder height in a small friendly welcoming wave, with a warm smile. Keep the whole body visible from head to shoes. No text.`;
 
+// Version « dessin » : le personnel redessiné dans le style de l'artiste (crayon graphite), d'après ses dessins sans visage
+const STYLE_REFS = ["48812bdd-f9cd-4264-9453-78d5b47ef157.jpg", "f977f30b-8aea-4fbb-88ed-240ae0e474fd.jpg"]; // « La main », « Dans le TER »
+const dessin = (who: string) => `The attached images are drawings by the artist Thomas. Use them ONLY as a reference for the drawing technique: graphite pencil, soft hatching and smudged shading, fine confident outlines, light paper texture. Do not copy their subjects.
+Draw, in exactly that hand-drawn pencil style, a full-body portrait of ${who}, an invented museum gallery attendant: tailored blazer and trousers, shirt, shoes, a lanyard with a small badge. Standing upright, facing the viewer, arms relaxed, friendly calm expression. Whole body visible from the top of the head to the shoes, centred.
+The figure is a finished pencil drawing in greyscale graphite tones, with only a very light touch of navy on the blazer and pink on the lanyard. The figure is drawn fully opaque on white paper tones inside its outline.
+Background: perfectly flat, uniform pure green (#00FF00) everywhere outside the figure, no paper texture, no shadow, no floor line.
+No text, no signature, no letters, a single person only. This is an invented person, not a real or famous individual.`;
+const DESSIN_SALUT = `Same drawing, same person, same pencil style, same framing and the same flat pure green (#00FF00) background: now the person raises one hand to shoulder height in a small friendly welcoming wave, with a warm smile. Whole body visible from head to shoes. No text, no signature.`;
+
 async function gen(parts: any[], ratio: string) {
   const ai = new GoogleGenAI({
     apiKey: process.env.NETLIFY_AI_GATEWAY_KEY,
@@ -45,21 +54,28 @@ export default async (req: Request, context: Context) => {
   if (!STAFF[id]) return Response.json({ error: "Inconnu" }, { status: 404 });
   const store = getStore("portraits");
   const v = new URL(req.url).searchParams.get("v") ?? "";
-  if (v === "corps" || v === "salut") {
+  if (v === "corps" || v === "salut" || v === "dessin-corps" || v === "dessin-salut") {
     const key = `personnel-${id}-${v}.png`;
     if (await store.getMetadata(key)) return Response.json({ key }, { headers: { "cache-control": "public, max-age=300" } });
     const lk = `verrou-${id}-${v}`, lt = Number((await store.getMetadata(lk))?.metadata?.t ?? 0);
     if (Date.now() - lt < 180_000) return Response.json({ pending: true }, { status: 202 });
     let base: ArrayBuffer | null = null;
-    if (v === "salut") {
-      base = (await store.get(`personnel-${id}-corps.png`, { type: "arrayBuffer" })) as ArrayBuffer | null;
+    if (v === "salut" || v === "dessin-salut") {
+      base = (await store.get(`personnel-${id}-${v === "salut" ? "corps" : "dessin-corps"}.png`, { type: "arrayBuffer" })) as ArrayBuffer | null;
       if (!base) return Response.json({ pending: true }, { status: 202 });
     }
     await store.set(lk, "1", { metadata: { t: Date.now() } });
     try {
-      const img = base
-        ? await gen([{ inlineData: { mimeType: "image/png", data: Buffer.from(base).toString("base64") } }, { text: SALUT }], "9:16")
-        : await gen([{ text: corps(STAFF[id]) }], "9:16");
+      let img;
+      if (base) img = await gen([{ inlineData: { mimeType: "image/png", data: Buffer.from(base).toString("base64") } }, { text: v === "salut" ? SALUT : DESSIN_SALUT }], "9:16");
+      else if (v === "dessin-corps") {
+        const refs = [];
+        for (const k of STYLE_REFS) {
+          const r = await getStore("oeuvres").getWithMetadata(k, { type: "arrayBuffer" }).catch(() => null);
+          if (r) refs.push({ inlineData: { mimeType: String(r.metadata?.contentType || "image/jpeg"), data: Buffer.from(r.data as ArrayBuffer).toString("base64") } });
+        }
+        img = await gen([...refs, { text: dessin(STAFF[id]) }], "9:16");
+      } else img = await gen([{ text: corps(STAFF[id]) }], "9:16");
       const bytes = Buffer.from(img.data, "base64");
       await store.set(key, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, { metadata: { contentType: img.mime } });
       return Response.json({ key });

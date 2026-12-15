@@ -955,13 +955,13 @@ function staffMember(k,x,z,yaw){const s=STAFF[k],v=avatar('personnel-'+k,null,{t
  // Visage créé par IA (une seule fois, côté serveur) ; en attendant, l'avatar garde ses traits dessinés
  let tries=0;const ask=()=>fetch('/api/personnel/'+k).then(r=>r.json()).then(d=>{if(d.key)setFace(v,d.key);else if(d.pending&&++tries<8&&v.g.parent)setTimeout(ask,25000)}).catch(()=>{});ask();
  // Photo en pied créée par IA, détourée : elle remplace la silhouette dès qu'elle est prête
- const want=(kind,n=0)=>fetch('/api/personnel/'+k+'?v='+kind).then(r=>r.json()).then(d=>{if(!v.g.parent)return;if(d.key)cutout(d.key).then(c=>photoStaff(v,kind,c)).catch(()=>{});else if(d.pending&&n<10)setTimeout(()=>want(kind,n+1),30000)}).catch(()=>{});
- want('corps');setTimeout(()=>want('salut'),4000);
+ const want=(kind,n=0)=>fetch('/api/personnel/'+k+'?v='+kind).then(r=>r.json()).then(d=>{if(!v.g.parent)return;if(d.key)cutout(d.key,true).then(c=>photoStaff(v,kind.replace('dessin-',''),c)).catch(()=>{});else if(d.pending&&n<10)setTimeout(()=>want(kind,n+1),30000)}).catch(()=>{});
+ want('dessin-corps');setTimeout(()=>want('dessin-salut'),4000);
  return v}
 // Détourage : on retire le fond uni (couleur des coins), on adoucit le bord et on supprime le reflet vert ;
 // puis on recadre sur la personne et on repère le milieu des pieds pour la poser au sol
 const cutouts=new Map();
-function cutout(key){if(cutouts.has(key))return cutouts.get(key);const p=loadImg('/api/portrait/'+key,720).then(im=>{
+function cutout(key,drawn){if(cutouts.has(key))return cutouts.get(key);const p=loadImg('/api/portrait/'+key,720).then(im=>{
  const w=im.width,h=im.height,[c,g]=cv(w,h);g.drawImage(im,0,0);const id=g.getImageData(0,0,w,h),d=id.data;
  let br=0,bg=0,bb=0,n=0;for(const [x0,y0] of [[0,0],[w-12,0],[0,h-12],[w-12,h-12]])for(let y=y0;y<y0+12;y++)for(let x=x0;x<x0+12;x++){const i=(y*w+x)*4;br+=d[i];bg+=d[i+1];bb+=d[i+2];n++}
  br/=n;bg/=n;bb/=n;let x0=w,x1=0,y0=h,y1=0;
@@ -976,9 +976,9 @@ function cutout(key){if(cutouts.has(key))return cutouts.get(key);const p=loadImg
  // milieu des pieds : centre des pixels opaques des dernières lignes
  let sx=0,sn=0;const od=og.getImageData(0,Math.floor(ch*.93),cw,ch-Math.floor(ch*.93)).data;for(let i=3,p=0;i<od.length;i+=4,p++)if(od[i]>128){sx+=p%cw;sn++}
  // Style illustré (pas une vraie photo) : détails adoucis, couleurs en aplats, liseré néon autour de la silhouette
- const P=16,[st,sg]=cv(cw+2*P,ch+2*P),[f,fg]=cv(cw,ch);fg.filter='blur(1.8px) saturate(1.25) contrast(1.08)';fg.drawImage(o,0,0);fg.filter='none';
+ const P=16,[st,sg]=cv(cw+2*P,ch+2*P),[f,fg]=cv(cw,ch);fg.filter=drawn?'contrast(1.06)':'blur(1.8px) saturate(1.25) contrast(1.08)';fg.drawImage(o,0,0);fg.filter='none';
  const fd=fg.getImageData(0,0,cw,ch),q=fd.data,L=5,step=255/(L-1);
- for(let i=0;i<q.length;i+=4){if(q[i+3]<10)continue;const lum=(q[i]+q[i+1]+q[i+2])/765;for(let c=0;c<3;c++){const v=q[i+c],pv=Math.round(v/step)*step;q[i+c]=v*.22+pv*.78}
+ for(let i=0;i<q.length;i+=4){if(q[i+3]<10)continue;if(drawn){q[i+3]=q[i+3]>110?255:q[i+3];continue}const lum=(q[i]+q[i+1]+q[i+2])/765;for(let c=0;c<3;c++){const v=q[i+c],pv=Math.round(v/step)*step;q[i+c]=v*.22+pv*.78}
   // ombres teintées violet, comme sous les néons
   if(lum<.35){const k=(.35-lum)/.35*.35;q[i]=q[i]+(70-q[i])*k;q[i+1]=q[i+1]+(30-q[i+1])*k;q[i+2]=q[i+2]+(90-q[i+2])*k}q[i+3]=q[i+3]>110?255:q[i+3]}
  fg.putImageData(fd,0,0);
