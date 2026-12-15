@@ -581,7 +581,7 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  const cd=CADRES[d.cadre];setF(room.framePh,cd||CADRES.noir);setF(room.frameDr,cd||CADRES.bois);
  frames.forEach(f=>f.bars.forEach(b=>b.visible=d.cadre!=='aucun'));
  // Sol ciré : le sol laisse voir les reflets (copies inversées), un peu plus brillant
- room.reflGrp.visible=d.solCire;if(floor){floor.material.transparent=d.solCire;floor.material.opacity=d.solCire?.8:1;if('roughness' in floor.material)floor.material.roughness=d.solCire?.25:.42;floor.material.needsUpdate=true}
+ room.reflGrp.visible=d.solCire;if(floor){floor.material.transparent=d.solCire;floor.material.opacity=d.solCire?.66:1;if('roughness' in floor.material)floor.material.roughness=d.solCire?.25:.42;floor.material.needsUpdate=true}
  // Cordons : visibles et infranchissables ; détails de sécurité (sortie, extincteurs, prises)
  if(room.cordGrp){room.cordGrp.visible=d.cordons;for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].cord)obstacles.splice(k,1);if(d.cordons)obstacles.push(...room.cordObs);room.detGrp.visible=d.details}
  // Logo debout : mur choisi, position le long du mur, rotation et taille
@@ -823,8 +823,13 @@ function build(list){
  const caseM=std({color:0xf1ede6,roughness:.7}),glassM=new THREE.MeshBasicMaterial({color:0xcfe6ff,transparent:true,opacity:.13,depthWrite:false}),cimM=po(std({color:0x5a1430,roughness:.95}),1);
  // Reflets du sol ciré : copies inversées sous le sol, vues à travers un sol légèrement transparent
  const reflGrp=new THREE.Group();reflGrp.visible=false;S.add(reflGrp);
- const mirrorArt=f=>{const r=f.grp.clone();r.position.y=-f.grp.position.y;r.scale.y=-f.grp.scale.y;if(f.vit)r.visible=false;reflGrp.add(r);f.refl=r;layout(f)};
- const mirror=o=>{const c=o.clone();c.position.y=-o.position.y;c.scale.y=-o.scale.y;reflGrp.add(c)};
+ // Reflets naturels : rendus avant le sol ; des voiles sombres sous le sol les estompent avec la profondeur,
+ // comme sur un vrai sol ciré (le pied des objets se reflète net, le haut s'efface)
+ const toRefl=o=>{o.traverse(c=>c.renderOrder=-2);reflGrp.add(o)};
+ {const fm=new THREE.MeshBasicMaterial({color:0x07060a,transparent:true,opacity:.16,depthWrite:false});
+  for(const y of [-.5,-1.3,-2.3]){const v=new THREE.Mesh(new THREE.PlaneGeometry(W,LEN),fm);v.rotation.x=-Math.PI/2;v.position.set(0,y,MZ);v.renderOrder=-1;reflGrp.add(v)}}
+ const mirrorArt=f=>{const r=f.grp.clone();r.position.y=-f.grp.position.y;r.scale.y=-f.grp.scale.y;if(f.vit)r.visible=false;toRefl(r);f.refl=r;layout(f)};
+ const mirror=o=>{const c=o.clone();c.position.y=-o.position.y;c.scale.y=-o.scale.y;toRefl(c)};
  const framePh=std({color:0x151515,roughness:.35,metalness:.5}),frameDr=std({color:0x8a6237,roughness:.55});
  const spotG=new THREE.CylinderGeometry(.05,.07,.2,12),spotM=std({color:0x111111,roughness:.4,metalness:.6}),lensM=new THREE.MeshBasicMaterial({color:0xfff2dc});
  const beamG=new THREE.CylinderGeometry(.04,.75,1,LOW?10:20,1,true),beamMat=new THREE.MeshBasicMaterial({color:0xffe9c8,transparent:true,opacity:.045,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
@@ -900,7 +905,7 @@ function build(list){
    const glow=new THREE.Mesh(new THREE.PlaneGeometry(lw*1.7,lh*1.7),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xffc46b,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.55}));glowM=glow.material;glow.position.set(0,lh/2,-.07);inner.add(glow);
    for(let k=0;k<7;k++){const top=k===6,m=new THREE.MeshBasicMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide,color:top?0xffffff:new THREE.Color().setScalar(.14+k*.05)});if(!top)sides.push([m,.14+k*.05]);
     const o=new THREE.Mesh(geo,m);o.position.set(0,lh/2,-.06+k*.01);inner.add(o)}
-   lg.userData.h=lh;rl.add(inner.clone());if(room.d)room.logoTone(room.d);dirty=true};
+   lg.userData.h=lh;rl.add(inner.clone());rl.traverse(c=>c.renderOrder=-2);if(room.d)room.logoTone(room.d);dirty=true};
   TL.load('/.netlify/images?url=%2Flogo-lzg.png&w=1024&fm=webp',onLogo,undefined,()=>TL.load('/logo-lzg.png',onLogo))}
  // Espace recrutement : comptoir près de l'entrée (côté gauche), enseigne néon, ouvre le CV
  if(!SALLE&&salles.some(x=>x.cv)){const deskM=std({color:0x1c1724,roughness:.5,metalness:.3});
@@ -940,7 +945,7 @@ function build(list){
    const pl=new THREE.Mesh(new THREE.PlaneGeometry(.24,.24),po(new THREE.MeshBasicMaterial({map:signT}),1));pl.position.set(sx*(W/2-.012),1.32,fz);pl.rotation.y=-sx*Math.PI/2;detGrp.add(pl)}
   const sockM=std({color:0xf4f1ea,roughness:.6});for(let z=-1;z>-L+1;z-=STEP)for(const sx of [-1,1]){const o=new THREE.Mesh(UB,sockM);o.scale.set(.012,.08,.08);o.position.set(sx*(W/2-.006),.3,z);detGrp.add(o)}}
  // Reflets : verrière, néons du plafond, portes, enseigne et textes, copiés sous le sol
- {const sky=S.children.find(o=>o.material===skyM);if(sky){const c=sky.clone();c.position.y=-sky.position.y;c.rotation.x=-Math.PI/2;reflGrp.add(c)}
+ {const sky=S.children.find(o=>o.material===skyM);if(sky){const c=sky.clone();c.position.y=-sky.position.y;c.rotation.x=-Math.PI/2;toRefl(c)}
   S.children.filter(o=>o.isMesh&&(o.material===ceilA||o.material===ceilB||o.material===sgA||o.material===sgB)).forEach(mirror);
   doors.forEach(p=>mirror(p.parent));S.children.filter(o=>o.isMesh&&o.material&&o.material.map&&o.position.y>1&&o.position.y<4&&o.material.transparent&&!o.userData.shop).forEach(mirror)}
  Object.assign(room,{cordGrp,detGrp,cordObs});
