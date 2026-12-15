@@ -202,6 +202,22 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
 #ecouter[aria-pressed=true]{background:rgba(255,45,149,.18);border-color:var(--pink)}
 @media(prefers-reduced-motion:reduce){#vern.live{animation:none}}
 </style>
+<dialog id="recru" aria-labelledby="reT">
+  <div class="in"><div class="top"><h2 id="reT">Espace recrutement</h2><button class="x" type="button" id="reX" aria-label="Fermer">×</button></div>
+  <p id="reA" class="re-a"></p>
+  <button class="main" type="button" id="reXp">⚡ Visite express du CV (2 min)</button>
+  <div class="re-g" id="reS"></div>
+  <div class="re-g" id="reL"></div>
+  <p class="re-n">Lien direct à partager : <a id="reU" href="#cv"></a></p></div>
+</dialog>
+<style>
+#recru{width:min(520px,calc(100% - 24px));padding:0;border:1px solid rgba(34,228,255,.6);border-radius:18px;background:#0e0c18;color:var(--ink)}
+#recru::backdrop{background:rgba(4,3,8,.7)}#recru .in{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+#recru .top{display:flex;justify-content:space-between;align-items:center}#recru h2{margin:0;font:400 24px Monoton,sans-serif;color:#bff6ff;text-shadow:0 0 8px #22e4ff}
+#recru .x{min-height:40px;width:40px;padding:0;justify-content:center}.re-a{margin:0;color:#e9e4ff}.re-g{display:flex;flex-wrap:wrap;gap:8px}
+.re-g a,.re-g button{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(34,228,255,.6);color:#bff6ff;text-decoration:none;background:rgba(7,6,12,.4);font:500 15px Outfit,sans-serif;cursor:pointer}
+.re-n{margin:0;font-size:13px;color:#a99fce;word-break:break-all}.re-n a{color:#bff6ff}
+</style>
 <dialog id="contact" aria-labelledby="coT">
   <form class="in" id="coF" novalidate><div class="top"><h2 id="coT">Laisser un message</h2><button class="x" type="button" id="coX" aria-label="Fermer">×</button></div>
   <label>Votre nom<input id="coN" maxlength="80" autocomplete="name" required></label>
@@ -284,45 +300,58 @@ let textes=[{id:'t1',espace:'',place:'fond-gauche',texte:'Les bons prompts font 
 const sigImg=new Image();sigImg.src='/signature-tc.png';
 const RID=()=>{const m=location.hash.match(/^#salle-([a-z0-9-]{1,40})$/);return m?m[1]:''};
 addEventListener('hashchange',()=>{if(/invite_token=|recovery_token=|confirmation_token=/.test(location.hash))return;if(window.__switch)window.__switch();else location.reload()});
-// ---------- Aile CV : Parcours, Compétences, Projets, Contact ----------
+// ---------- Aile CV : Parcours, Missions, Projets (+ comptoir « Espace recrutement » dans le hall) ----------
 // Le CV est lu dans le contenu rédigé par l'artiste : blocs séparés par une ligne vide,
-// 1re ligne « Titre | Sous-titre | Dates | objet ou lien », puis le texte (« - » = puce)
-const CV_ROOMS=[['parcours','CV · Parcours','Étape'],['competences','CV · Compétences','Compétence'],['projets','CV · Projets','Projet'],['contact','CV · Contact','Contact']];
-function cvBlocks(t){return String(t||'').split(/\n\s*\n/).map(b=>b.split('\n').filter(x=>x.trim())).filter(b=>b.length).map(b=>{const [ti,so,da,ob]=b[0].split('|').map(x=>(x||'').trim());return {t:ti||'',sous:so||'',dates:da||'',obj:ob||'',lignes:b.slice(1).map(x=>x.trim())}})}
+// 1re ligne « Titre | Sous-titre | Dates | objet ou lien | Chiffre clé | mots-clés | image », puis le texte (« - » = puce)
+const CV_ROOMS=[['parcours','CV · Parcours','Étape'],['missions','CV · Missions','Mission'],['projets','CV · Projets','Projet']];
+function cvBlocks(t){return String(t||'').split(/\n\s*\n/).map(b=>b.split('\n').filter(x=>x.trim())).filter(b=>b.length).map(b=>{const [ti,so,da,ob,ch,tg,im]=b[0].split('|').map(x=>(x||'').trim());
+ return {t:ti||'',sous:so||'',dates:da||'',obj:ob||'',chiffre:ch||'',tags:(tg||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,4),image:/^(\/api\/image\/|oeuvres\/)/.test(im||'')?im:'',lignes:b.slice(1).map(x=>x.trim())}})}
+function cvGroupes(){return cvBlocks(CVD.competences).map(b=>({...b,obj:'',tags:b.lignes.join(',').replace(/^-\s*/gm,'').split(',').map(x=>x.replace(/^-\s*/,'').trim()).filter(Boolean).slice(0,6),lignes:[]}))}
 function cvSalles(){if(!CVD||!CVD.actif)return [];const out=[];
- for(const [k,nom] of CV_ROOMS){if(k==='parcours'&&!cvBlocks(CVD.parcours).length)continue;if(k==='competences'&&!cvBlocks(CVD.competences).length)continue;if(k==='projets'&&!cvBlocks(CVD.projets).length)continue;
+ for(const [k,nom] of CV_ROOMS){const has=k==='missions'?(cvBlocks(CVD.missions).length||cvGroupes().length):cvBlocks(k==='parcours'?CVD.parcours+'\n\n'+(CVD.formation||''):CVD[k]).length;if(!has)continue;
   out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:{pistes:[],lien:'',aleatoire:false}}),porte:''})}return out}
-// Panneau du CV dessiné sur toile : titre, sous-titre, dates, texte à puces
-function cvPanel(b,kind,i){const W2=1360,H2=800,[c,g]=cv2(W2,H2);
+// Panneau « un coup d'œil » : titre en grand, chiffre clé en néon, étiquettes ; le détail est dans la fiche
+function cvPanel(b,kind,label,c,img){const W2=1360,H2=800;let g;if(!c){[c,g]=cv(W2,H2)}else g=c.getContext('2d');
  const bg=g.createLinearGradient(0,0,W2,H2);bg.addColorStop(0,'#0d0b17');bg.addColorStop(1,'#1c1030');g.fillStyle=bg;g.fillRect(0,0,W2,H2);
- g.strokeStyle='rgba(34,228,255,.10)';for(let y=0;y<H2;y+=5){g.beginPath();g.moveTo(0,y+.5);g.lineTo(W2,y+.5);g.stroke()}
+ g.strokeStyle='rgba(34,228,255,.08)';g.lineWidth=1;for(let y=0;y<H2;y+=5){g.beginPath();g.moveTo(0,y+.5);g.lineTo(W2,y+.5);g.stroke()}
  g.strokeStyle='#ff2d95';g.lineWidth=6;g.shadowColor='#ff2d95';g.shadowBlur=18;g.strokeRect(20,20,W2-40,H2-40);g.shadowBlur=0;
- const pic=kind==='projets'?pictoOf({titre:b.t,url:b.obj,texte:b.sous}):kind==='contact'?'globe':null;
- const tx=pic?400:72;if(pic){g.save();drawPicto(g,pic,215,H2/2-20,120);g.restore()}
- g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle='#ffe3f2';g.shadowColor='#ff2d95';g.shadowBlur=20;
- fitText(g,b.t,'700 @ Outfit, sans-serif',86,W2-tx-80);g.fillText(b.t,tx,150);g.shadowBlur=0;
- let y=205;if(b.sous){g.fillStyle='#22e4ff';fitText(g,b.sous,'500 @ Outfit, sans-serif',40,W2-tx-80);g.fillText(b.sous,tx,y);y+=56}
- if(b.dates){g.font='600 30px Outfit, sans-serif';const w=g.measureText(b.dates).width+40;g.fillStyle='#ff2d95';g.beginPath();g.roundRect(tx,y-34,w,48,24);g.fill();g.fillStyle='#07060c';g.fillText(b.dates,tx+20,y);y+=64}
- if(kind==='projets'&&/^https:/.test(b.obj)){let h='';try{h=new URL(b.obj).hostname.replace(/^www\./,'')}catch(e){}g.fillStyle='#bff6ff';g.font='500 32px Outfit, sans-serif';g.fillText('↗ '+h,tx,y);y+=56}
- y+=10;g.font='400 36px Outfit, sans-serif';
- for(const l of b.lignes){if(y>H2-60)break;const bul=l.startsWith('-');const txt=bul?l.replace(/^-\s*/,''):l;const x0=tx+(bul?40:0);
-  if(bul){g.fillStyle='#ff2d95';g.beginPath();g.arc(tx+14,y-12,7,0,7);g.fill()}g.fillStyle='#e9e4ff';
-  const n=wrap(g,txt,x0,y,W2-x0-80,46,Math.max(1,Math.floor((H2-60-y)/46)));y+=n*46+12}
+ let tx=80;const right=W2-80;
+ // visuel à gauche : capture du projet, ou pictogramme
+ if(img){const vw=520,vh=H2-200,k=Math.max(vw/img.width,vh/img.height);g.save();g.beginPath();g.roundRect(70,100,vw,vh,18);g.clip();g.drawImage(img,70+(vw-img.width*k)/2,100+(vh-img.height*k)/2,img.width*k,img.height*k);g.restore();
+  g.strokeStyle='#22e4ff';g.lineWidth=4;g.shadowColor='#22e4ff';g.shadowBlur=14;g.beginPath();g.roundRect(70,100,vw,vh,18);g.stroke();g.shadowBlur=0;tx=650}
+ else if(kind==='projets'){drawPicto(g,pictoOf({titre:b.t,url:b.obj,texte:b.sous}),250,H2/2,130);tx=470}
+ g.textAlign='left';g.textBaseline='alphabetic';
+ g.fillStyle='#ff6fb5';g.font='600 30px Outfit, sans-serif';g.fillText(label.toUpperCase(),tx,110);
+ if(b.dates){g.font='700 34px Outfit, sans-serif';const w=g.measureText(b.dates).width+44;g.fillStyle='#ff2d95';g.beginPath();g.roundRect(right-w,74,w,52,26);g.fill();g.fillStyle='#07060c';g.textAlign='right';g.fillText(b.dates,right-22,112);g.textAlign='left'}
+ g.fillStyle='#fff1f8';g.shadowColor='#ff2d95';g.shadowBlur=22;fitText(g,b.t,'700 @ Outfit, sans-serif',104,right-tx);g.fillText(b.t,tx,225);g.shadowBlur=0;
+ let y=290;
+ if(b.chiffre){g.fillStyle='#22e4ff';g.shadowColor='#22e4ff';g.shadowBlur=26;fitText(g,b.chiffre,'800 @ Outfit, sans-serif',170,right-tx);g.fillText(b.chiffre,tx,y+150);g.shadowBlur=0;y+=200;
+  if(b.sous){g.fillStyle='#d8d0f0';fitText(g,b.sous,'500 @ Outfit, sans-serif',38,right-tx);g.fillText(b.sous,tx,y);y+=50}}
+ else if(b.sous){g.fillStyle='#22e4ff';g.font='500 44px Outfit, sans-serif';const n=wrap(g,b.sous,tx,y+20,right-tx,56,2);y+=n*56+40;
+  const first=(b.lignes[0]||'').replace(/^-\s*/,'');if(first){g.fillStyle='#e9e4ff';g.font='400 38px Outfit, sans-serif';const k2=wrap(g,first,tx,y+10,right-tx,50,b.tags.length?2:4);y+=k2*50+20}}
+ // étiquettes (mots-clés)
+ if(b.tags.length){let x=tx;const ty=H2-110;g.font='600 32px Outfit, sans-serif';for(const t of b.tags){const w=g.measureText(t).width+48;if(x+w>right)break;
+  g.strokeStyle='#22e4ff';g.lineWidth=3;g.fillStyle='rgba(34,228,255,.10)';g.beginPath();g.roundRect(x,ty-42,w,58,29);g.fill();g.stroke();g.fillStyle='#bff6ff';g.fillText(t,x+24,ty);x+=w+16}}
  return c}
-const cv2=(w,h)=>cv(w,h);
 // Œuvres virtuelles d'une salle du CV : chaque bloc devient un panneau encadré, avec cartel, fiche et visite guidée
-function cvWorks(kind){const blocks=kind==='contact'?cvContactBlocks():cvBlocks(kind==='parcours'?CVD.parcours+(CVD.formation?'\n\n'+CVD.formation:''):CVD[kind]);
- const label=(CV_ROOMS.find(r=>r[0]===kind)||[])[2]||'CV';
- return blocks.map((b,i)=>{const desc=[b.sous,b.dates].filter(Boolean).join(' · ')+(b.lignes.length?'\n'+b.lignes.map(l=>l.replace(/^-\s*/,'• ')).join('\n'):'');
-  const liens=[];if(kind==='projets'&&/^https:/.test(b.obj))liens.push({label:'Ouvrir « '+b.t+' » ↗',url:b.obj});if(b.liens)liens.push(...b.liens);
-  return {key:'cv-'+kind+'-'+i,t:b.t,tech:'',desc,wing:PH,label,a:1.7,src:'',pos:i,cv:kind,obj:kind==='parcours'?(b.obj||(CVD.formation&&i>=cvBlocks(CVD.parcours).length?'diplome':'')):'',dates:b.dates,panel:()=>cvPanel(b,kind,i),liens}})}
-function cvParcours(box){const lineM=new THREE.MeshBasicMaterial({color:0xff2d95}),dotM=new THREE.MeshBasicMaterial({color:0x22e4ff});
- const z0=ZS-2.2,z1=frames.length?frames[frames.length-1].z-1.5:-8;const ln=new THREE.Mesh(UB,lineM);ln.scale.set(.06,.01,z0-z1);ln.position.set(0,.006,(z0+z1)/2);S.add(ln);
- frames.forEach((f,k)=>{const d=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.014,24),dotM);d.position.set(0,.008,f.z);S.add(d);
+function cvWorks(kind){let blocks,labels;
+ if(kind==='parcours'){const p=cvBlocks(CVD.parcours),f=cvBlocks(CVD.formation);blocks=[...p,...f.map(x=>({...x,obj:x.obj||'diplome',form:true}))]}
+ else if(kind==='missions'){const m=cvBlocks(CVD.missions);blocks=[...m,...cvGroupes().map(x=>({...x,grp:true}))]}
+ else blocks=cvBlocks(CVD[kind]);
+ const lab=b=>kind==='parcours'?(b.form?'Formation':'Poste'):kind==='missions'?(b.grp?'Compétences':'Mission'):'Projet';
+ return blocks.map((b,i)=>{const desc=[b.sous,b.dates,b.chiffre].filter(Boolean).join(' · ')+(b.lignes.length?'\n'+b.lignes.map(l=>l.replace(/^-\s*/,'• ')).join('\n'):'')+(b.tags.length?'\n'+b.tags.join(' · '):'');
+  const liens=[];if(kind==='projets'&&/^https:/.test(b.obj))liens.push({label:'Ouvrir « '+b.t+' » ↗',url:b.obj});
+  const w={key:'cv-'+kind+'-'+i,t:b.t,tech:'',desc,wing:PH,label:lab(b),a:1.7,src:'',pos:i,cv:kind,obj:(kind==='parcours'||kind==='missions')&&!b.grp?b.obj:'',dates:b.dates,liens};
+  // la toile est redessinée quand la capture du projet arrive
+  w.panel=()=>{const c=cvPanel(b,kind,lab(b));if(b.image)loadImg(b.image,1024).then(im=>{cvPanel(b,kind,lab(b),c,im);if(w.tex){w.tex.needsUpdate=true;dirty=true}}).catch(()=>{});return c};
+  return w})}
+function cvParcours(box,frise){const lineM=new THREE.MeshBasicMaterial({color:0xff2d95}),dotM=new THREE.MeshBasicMaterial({color:0x22e4ff});
+ const z0=ZS-2.2,z1=frames.length?frames[frames.length-1].z-1.5:-8;if(frise){const ln=new THREE.Mesh(UB,lineM);ln.scale.set(.06,.01,z0-z1);ln.position.set(0,.006,(z0+z1)/2);S.add(ln)}
+ frames.forEach((f,k)=>{if(!f.w.obj&&!frise)return;if(frise){const d=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.014,24),dotM);d.position.set(0,.008,f.z);S.add(d);
   const st=new THREE.Mesh(UB,lineM);st.scale.set(Math.abs(f.x)-.6,.01,.04);st.position.set(f.x/2,.006,f.z);S.add(st);
   // date (ou numéro d'étape) peinte au sol, lisible en avançant
   const [c,g]=cv(512,160);g.textAlign='center';g.textBaseline='middle';g.font='700 92px Outfit, sans-serif';g.fillStyle='#ffe3f2';g.shadowColor='#ff2d95';g.shadowBlur=18;g.fillText(f.w.dates||('Étape '+(k+1)),256,82);
-  const lab=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.44),po(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}),1));lab.rotation.x=-Math.PI/2;lab.rotation.z=Math.PI;lab.position.set(0,.01,f.z+.75);S.add(lab);
+  const lab=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.44),po(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}),1));lab.rotation.x=-Math.PI/2;lab.rotation.z=Math.PI;lab.position.set(0,.01,f.z+.75);S.add(lab)}if(!f.w.obj)return;
   // objet sur socle, posé contre le mur à côté du panneau
   const {iw}=dims(f.w.wing,f.a),side=f.left?1:-1,ox=f.left?-W/2+.45:W/2-.45,oz=f.z+iw/2+.85;
   const plM=std({color:0xf1ede6,roughness:.7});box(plM,ox,.5,oz,.5,1,.5);obstacles.push({x0:ox-.3,x1:ox+.3,z0:oz-.3,z1:oz+.3});
@@ -339,9 +368,6 @@ function cvObjet(k){const g=new THREE.Group(),m=(c,r=.5,mt=0)=>std({color:c,roug
  else if(k==='badge'){add(new THREE.BoxGeometry(.16,.22,.01),m(0xf7f4ee,.6),0,.15,0,-.15);add(new THREE.PlaneGeometry(.16,.04),neon(0xff2d95),0,.24,.006,-.15);add(new THREE.TorusGeometry(.11,.006,6,30,Math.PI),neon(0xff2d95),0,.26,-.02,-.15)}
  else add(new THREE.BoxGeometry(.2,.2,.2),neon(0x22e4ff),0,.12,0,0,.6);
  return g}
-function cvContactBlocks(){const c=CVD.contact||{},L=[];if(c.email)L.push({label:'✉ '+c.email,url:'mailto:'+c.email});if(c.linkedin)L.push({label:'LinkedIn ↗',url:c.linkedin});if(c.instagram)L.push({label:'Instagram ↗',url:c.instagram});if(c.site)L.push({label:'Portfolio ↗',url:c.site});if(c.kofi)L.push({label:'Ko-fi ↗',url:c.kofi});
- return [{t:CVD.nom||'Thomas Champeau',sous:CVD.accroche||'',dates:'',obj:'',lignes:['Merci de votre visite !','Touchez ce panneau pour me contacter ou laisser un message.'],liens:[...L,{label:'✍ Laisser un message',action:()=>openContact()}]}]}
-
 // Expositions temporaires : dates de début et de fin (AAAA-MM-JJ, heure de Paris)
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'});
 const frDate=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
@@ -785,7 +811,7 @@ function build(list){
   else{grp.position.set(x,CENTER,z);grp.rotation.y=left?Math.PI/2:-Math.PI/2}S.add(grp);
   const mk=(m,zz)=>{const o=new THREE.Mesh(UP,m);o.position.z=zz;grp.add(o);return o};
   const pool=mk(poolM,.002),shadow=mk(shadowM,.003),mat=mk(isPh?matPh:matDr,.02),lip=mk(lipM,.021);
-  const orig=new THREE.CanvasTexture(w.panel?w.panel():isPh?photo(i,w.a):drawing(i,w.a));orig.anisotropy=maxAniso;
+  const orig=new THREE.CanvasTexture(w.panel?w.panel():isPh?photo(i,w.a):drawing(i,w.a));if(w.panel)w.tex=orig;orig.anisotropy=maxAniso;
   // L'œuvre réelle apparaît en fondu une fois chargée ; en attendant, seul le passe-partout est visible (pas de fausse image)
   const art=mk(po(new THREE.MeshBasicMaterial({map:orig}),2),.022);if(w.src)art.visible=false;
   const bars=[0,1,2,3].map(()=>{const o=new THREE.Mesh(UB,isPh?framePh:frameDr);grp.add(o);return o});
@@ -826,7 +852,7 @@ function build(list){
  const si=SALLE?salles.findIndex(x=>x.id===SALLE.id):-1,nx=si>=0?salles.slice(si+1).find(x=>expo(x).open):null;
  if(nx&&!textes.some(t=>(t.espace||'')===SALLE.id&&t.place==='fond-centre')){door(nx.nom,'Suite de l’exposition',nx.id,0,-L+.012,0,'#22e4ff',nx.porte||'');const g=doors[doors.length-1].parent;g.scale.setScalar(.7)}
  // Aile CV, salle Parcours : frise lumineuse au sol et un objet sur socle à côté de chaque étape
- if(SALLE&&SALLE.cv==='parcours')cvParcours(box);
+ if(SALLE&&(SALLE.cv==='parcours'||SALLE.cv==='missions'))cvParcours(box,SALLE.cv==='parcours');
  // Agent de salle, près de l'entrée
  // Personnel : un agent par salle, une hôtesse d'accueil dans le hall
  staff.length=0;{const k=SALLE?['ines','malik','theo','claire'][Math.max(0,si)%4]:'claire',shop=!SALLE&&accueil.boutique&&accueil.boutique.length;
@@ -837,6 +863,11 @@ function build(list){
   // Comptoir écarté du mur : l'hôtesse se tient derrière, entre le comptoir et le mur
   const dk=box(deskM,W/2-1.15,.5,1.2,.7,1,1.6);box(room.pinkM,W/2-1.51,1.0,1.2,.03,.03,1.6);dk.userData.shop=true;hotspots.push(dk);obstacles.push({x0:W/2-1.55,x1:W/2,z0:.3,z1:2.1});
   const [st]=sign('BOUTIQUE','#ffc94d','64px Monoton, sans-serif',700,140);const sm=flat(po(new THREE.MeshBasicMaterial({map:st,transparent:true,depthWrite:false})),W/2-.02,2.35,1.2,1.9,.38,-Math.PI/2);sm.userData.shop=true;hotspots.push(sm)}
+ // Espace recrutement : comptoir près de l'entrée (côté gauche), enseigne néon, ouvre le CV
+ if(!SALLE&&salles.some(x=>x.cv)){const deskM=std({color:0x1c1724,roughness:.5,metalness:.3});
+  const dk=box(deskM,-W/2+1.15,.5,1.2,.7,1,1.6);box(room.cyanM,-W/2+1.51,1.0,1.2,.03,.03,1.6);dk.userData.recru=true;hotspots.push(dk);obstacles.push({x0:-W/2,x1:-W/2+1.55,z0:.3,z1:2.1});
+  const [rt]=sign('ESPACE RECRUTEMENT','#22e4ff','56px Monoton, sans-serif',1100,140);const rm=flat(po(new THREE.MeshBasicMaterial({map:rt,transparent:true,depthWrite:false})),-W/2+.02,2.35,1.2,2.9,.37,Math.PI/2);rm.userData.recru=true;hotspots.push(rm);
+  try{staff.push(staffMember('theo',-W/2+.45,1.2,Math.PI/2))}catch(e){}}
  // Cordons devant les œuvres (poteaux laiton, corde de velours) et détails réalistes (sortie, extincteur, prises)
  const cordGrp=new THREE.Group(),detGrp=new THREE.Group();S.add(cordGrp);S.add(detGrp);const cordObs=[];
  if(SALLE){const postM=std({color:0xb8913f,roughness:.3,metalness:.85}),ropeM=std({color:0x7a0f24,roughness:.8}),postG=new THREE.CylinderGeometry(.025,.03,.9,10),baseG=new THREE.CylinderGeometry(.14,.16,.03,16),knobG=new THREE.SphereGeometry(.045,10,8);
@@ -930,7 +961,7 @@ const pre=new THREE.Mesh(new THREE.RingGeometry(.3,.34,40),new THREE.MeshBasicMa
 function cast(e){v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);
  const h=ray.intersectObjects(clickables)[0],g=ray.intersectObject(floor)[0],bh=ray.intersectObjects(benches)[0],sh=screens.length&&ray.intersectObjects(screens)[0];
  if(sh&&(!h||sh.distance<h.distance)&&(!g||sh.distance<g.distance))return {screen:true};
- const hs=hotspots.length&&ray.intersectObjects(hotspots)[0];if(hs&&(!h||hs.distance<h.distance)&&(!g||hs.distance<g.distance+.3))return {shop:true};
+ const hs=hotspots.length&&ray.intersectObjects(hotspots)[0];if(hs&&(!h||hs.distance<h.distance)&&(!g||hs.distance<g.distance+.3))return hs.object.userData.recru?{recru:true}:{shop:true};
  const dh=doors.length&&ray.intersectObjects(doors)[0];
  if(dh&&(!h||dh.distance<h.distance)&&(!g||dh.distance<g.distance))return {door:dh.object.userData.door};
  if(h&&(!g||h.distance<g.distance)&&(!bh||h.distance<bh.distance))return {art:h.object.userData.i};
@@ -944,7 +975,7 @@ canvas.addEventListener('pointermove',e=>{
 canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved)pick(e);drag=null});
 canvas.addEventListener('pointercancel',()=>{drag=null});
 canvas.addEventListener('pointerleave',()=>{hover=null;pre.material.opacity=0;canvas.classList.remove('hand');dirty=true});
-function pick(e){const h=cast(e);if(!h)return;stopAuto();if(h.screen){openSites();return}if(h.shop){openShop();return}if(h.door!==undefined){enter(h.door);return}if(h.art!==undefined){show(h.art);return}
+function pick(e){const h=cast(e);if(!h)return;stopAuto();if(h.screen){openSites();return}if(h.shop){openShop();return}if(h.recru){openRecru();return}if(h.door!==undefined){enter(h.door);return}if(h.art!==undefined){show(h.art);return}
  if(h.bench){hide();sitAt(h.bench,h.point);return}
  hide();const p=collide({x:h.floor.x,z:h.floor.z});ring.position.x=p.x;ring.position.z=p.z;ring.material.opacity=1;go(p.x,p.z,null)}
 canvas.addEventListener('wheel',e=>{e.preventDefault();stopAuto();hide();const d=Math.max(-2,Math.min(2,-e.deltaY*.01));go(me.x+Math.sin(me.yaw)*d,me.z+Math.cos(me.yaw)*d,null);freeLook=true},{passive:false});
@@ -1243,6 +1274,18 @@ const _hide=hide;hide=function(){stopGuide();_hide()};
 // Un double-clic sur une œuvre l'ouvre de près
 canvas.addEventListener('dblclick',e=>{const h=cast(e);if(h&&h.art!==undefined){show(h.art,true);openZoom()}});
 
+// ---------- Espace recrutement (comptoir du hall) ----------
+function openRecru(){const c=CVD||{},k=c.contact||{};$('reA').textContent=(c.nom||'')+(c.accroche?' · '+c.accroche:'');
+ const btn=(t,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{$('recru').close();f()};return b};
+ $('reS').replaceChildren(...salles.filter(x=>x.cv).map(x=>btn(x.nom.replace('CV · ','')+' ›',()=>enter(x.id))));
+ const ln=(t,u)=>{const a=document.createElement('a');a.href=u;a.textContent=t;if(!u.startsWith('mailto:')){a.target='_blank';a.rel='noopener'}return a};
+ $('reL').replaceChildren(...[k.email&&ln('✉ '+k.email,'mailto:'+k.email),k.linkedin&&ln('LinkedIn ↗',k.linkedin),k.site&&ln('Portfolio ↗',k.site),k.instagram&&ln('Instagram ↗',k.instagram),k.kofi&&ln('Ko-fi ↗',k.kofi)].filter(Boolean),btn('✍ Laisser un message',openContact));
+ const u=location.origin+'/#cv';$('reU').href=u;$('reU').textContent=u;$('recru').showModal()}
+$('reX').onclick=()=>$('recru').close();$('reXp').onclick=()=>{$('recru').close();xpSet(true);cvStat('express:debut');xpRun()};
+// Mesure anonyme de l'aile CV (une fois par salle et par session)
+function cvStat(ev){if(APERCU)return;try{fetch('/api/cvstat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ev}),keepalive:true})}catch(e){}}
+document.addEventListener('musee-pret',()=>{if(SALLE&&SALLE.cv){const k='mn-cvs-'+SALLE.id;try{if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');cvStat('salle:'+SALLE.id)}}catch(e){}}});
+
 // ---------- Contact : un visiteur écrit à l'artiste ----------
 function openContact(){$('coR').textContent='';$('contact').showModal();setTimeout(()=>$('coN').focus(),50)}
 $('coX').onclick=()=>$('contact').close();
@@ -1260,8 +1303,8 @@ function xpRun(){clearInterval(xpT);if(!xpOn())return;if(!SALLE||!SALLE.cv){cons
  toast('Visite express · '+SALLE.nom);setTimeout(()=>{if(xpOn())show(0)},900);
  xpT=setInterval(()=>{if(path)return;if(curI<frames.length-1){show(curI+1);return}
   const cvs=salles.filter(x=>x.cv),i=cvs.findIndex(x=>x.id===SALLE.id);clearInterval(xpT);
-  if(i>=0&&i<cvs.length-1)enter(cvs[i+1].id);else{xpStop();toast('Fin de la visite express. Merci !');setTimeout(()=>enter(''),1500)}},XP_MS)}
-$('xpB').onclick=()=>{if(xpOn()){xpStop();return}xpSet(true);xpRun()};
+  if(i>=0&&i<cvs.length-1)enter(cvs[i+1].id);else{xpStop();cvStat('express:fin');toast('Fin de la visite express. Merci !');setTimeout(()=>enter(''),1500)}},XP_MS)}
+$('xpB').onclick=()=>{if(xpOn()){xpStop();return}xpSet(true);cvStat('express:debut');xpRun()};
 document.addEventListener('musee-pret',()=>{$('xpB').hidden=APERCU||!salles.some(x=>x.cv);if(xpOn()){xpSet(true);xpRun()}});
 // Toute action du visiteur (fiche suivante, plan, clic) interrompt l'express
 ['prev','next','hall','tour'].forEach(id=>$(id).addEventListener('click',()=>{if(xpOn())xpStop()}));
@@ -1378,6 +1421,7 @@ window.musee={go(key){const i=frames.findIndex(f=>f.w.key===key);if(i<0)return f
 let ALL=[],ofS=w=>w.salle,HALL_DECOR=null,switching=false,again=false;
 // Met en place l'espace demandé par l'adresse (#hall ou #salle-<id>)
 function setupSpace(){
+ if(location.hash==='#cv'){history.replaceState(null,'','#hall');if(salles.some(x=>x.cv)){try{sessionStorage.setItem('mn-xp','1')}catch(e){}cvStat('lien');cvStat('express:debut')}}
  SALLE=salles.find(sl=>sl.id===RID())||null;
  // Exposition pas encore ouverte ou terminée : retour au hall (sauf aperçu de l'artiste)
  if(SALLE&&!expo(SALLE).open&&!APERCU){const e=expo(SALLE);setTimeout(()=>toast(e.txt==='Exposition terminée'?'Cette exposition est terminée.':'Cette exposition '+e.txt.toLowerCase()+'.'),400);SALLE=null;history.replaceState(null,'','#hall')}

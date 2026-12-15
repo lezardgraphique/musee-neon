@@ -317,7 +317,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
   </section>
   </div>
   <div class="pane" id="p-cv" data-pane="cv" hidden>
-    <p class="lead pl">Votre CV à parcourir, salle par salle : Parcours, Compétences, Projets, Contact. Les portes s'ajoutent dans le hall, après vos salles d'art.</p>
+    <p class="lead pl">Votre CV à parcourir : salles Parcours, Missions et Projets, et un comptoir « Espace recrutement » dans le hall (contact, liens, visite express). Lien direct à donner aux recruteurs : <b>https://musee-neon.netlify.app/#cv</b> (ouvre la visite express).</p>
   <section aria-labelledby="hCv">
     <h2 id="hCv">Aile CV</h2>
     <label class="chk"><input type="checkbox" id="cvOn"> <span><b>Afficher l'aile CV</b> dans le musée</span></label>
@@ -325,12 +325,16 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
       <label>Nom<input id="cvNom" maxlength="80"></label>
       <label>Accroche<input id="cvAcc" maxlength="140" placeholder="Assistant marketing · emailings, webinaires…"></label>
     </div>
-    <div class="cvhelp lead">Une section = des blocs séparés par une <b>ligne vide</b>. Première ligne d'un bloc : <code>Titre | Sous-titre | Dates | objet ou lien</code>, puis le texte ; une ligne qui commence par <code>-</code> devient une puce.<br>
-      Objets du Parcours (posés sur socle près du panneau) : <code>emailing</code>, <code>webinaire</code>, <code>salon</code>, <code>signaletique</code>, <code>campagne</code>, <code>badge</code>, <code>diplome</code>. Dans Projets, mettez le lien du site à la place de l'objet. Vous pouvez coller ici le contenu de votre profil LinkedIn et le découper en blocs.</div>
-    <label>Parcours (une étape par bloc, de la plus récente à la plus ancienne)<textarea id="cvPar" rows="14" maxlength="6000"></textarea></label>
+    <div class="cvhelp lead">Une section = des blocs séparés par une <b>ligne vide</b>. Première ligne d'un bloc : <code>Titre | Sous-titre | Dates | objet ou lien | Chiffre clé | mot-clé, mot-clé | image</code> (les champs de la fin sont facultatifs), puis le texte ; une ligne qui commence par <code>-</code> devient une puce. Le <b>chiffre clé</b> (ex. <code>120 webinaires/an</code>) et les <b>mots-clés</b> s'affichent en grand sur le panneau, lisibles de loin.<br>
+      Objets du Parcours et des Missions (posés sur socle près du panneau) : <code>emailing</code>, <code>webinaire</code>, <code>salon</code>, <code>signaletique</code>, <code>campagne</code>, <code>badge</code>, <code>diplome</code>. Dans Projets, mettez le lien du site à la place de l'objet, et une capture en 7e position (bouton « Insérer une image » ci-dessous). Vous pouvez coller ici le contenu de votre profil LinkedIn et le découper en blocs.</div>
+    <label>Parcours : vos postes, du plus récent au plus ancien (une frise au sol les relie)<textarea id="cvPar" rows="8" maxlength="6000"></textarea></label>
+    <label>Missions : ce que vous faites dans vos postes, une mission par bloc<textarea id="cvMis" rows="14" maxlength="6000"></textarea></label>
     <label>Formation (s'ajoute à la fin du Parcours, objet conseillé : diplome)<textarea id="cvFor" rows="4" maxlength="3000" placeholder="BTS Communication | Lycée … | 2012 | diplome"></textarea></label>
-    <label>Compétences (un groupe par bloc)<textarea id="cvCom" rows="10" maxlength="4000"></textarea></label>
-    <label>Projets (un projet par bloc ; lien du site en 4e position)<textarea id="cvPro" rows="10" maxlength="4000"></textarea></label>
+    <label>Compétences : un groupe par bloc, affiché en étiquettes à la fin de la salle Missions<textarea id="cvCom" rows="10" maxlength="4000"></textarea></label>
+    <label>Projets : un projet par bloc ; lien du site en 4e position, capture en 7e<textarea id="cvPro" rows="10" maxlength="4000"></textarea></label>
+    <div class="row"><label style="flex:1">Insérer une image (capture d'un projet, importée dans « Images d'habillage »)<select id="cvImg"></select></label><button type="button" class="ghost" id="cvImgB">Insérer à la fin de la ligne du curseur</button></div>
+    <h3 style="margin:14px 0 6px;font-size:16px">Visites de l'aile CV</h3>
+    <div id="cvSt" class="lead">Pas encore de visite enregistrée.</div>
     <h3 style="margin:14px 0 6px;font-size:16px">Contact</h3>
     <div class="f">
       <label>E-mail affiché (facultatif)<input id="cvMail" type="email" maxlength="190" placeholder="Laisser vide pour n'afficher que le formulaire"></label>
@@ -766,15 +770,33 @@ $('dSpace').onchange = () => { const sp = $('dSpace').value; saved = { ...DECOR0
 function renderCV() {
   const c = state.cv || {}, k = c.contact || {};
   $('cvOn').checked = c.actif !== false; $('cvNom').value = c.nom || ''; $('cvAcc').value = c.accroche || '';
-  $('cvPar').value = c.parcours || ''; $('cvFor').value = c.formation || ''; $('cvCom').value = c.competences || ''; $('cvPro').value = c.projets || '';
+  $('cvPar').value = c.parcours || ''; $('cvMis').value = c.missions || '';
+  $('cvImg').replaceChildren(...imgOptions('', 'Choisir une image…'));
+  renderCvStats(); $('cvFor').value = c.formation || ''; $('cvCom').value = c.competences || ''; $('cvPro').value = c.projets || '';
   $('cvMail').value = k.email || ''; $('cvLi').value = k.linkedin || ''; $('cvIg').value = k.instagram || ''; $('cvSite').value = k.site || ''; $('cvKo').value = k.kofi || '';
 }
 $('cvSave').onclick = async () => {
   const m = $('cvM');
-  try { const r = await send('cv', 'PUT', { actif: $('cvOn').checked, nom: $('cvNom').value, accroche: $('cvAcc').value, parcours: $('cvPar').value, formation: $('cvFor').value, competences: $('cvCom').value, projets: $('cvPro').value,
+  try { const r = await send('cv', 'PUT', { actif: $('cvOn').checked, nom: $('cvNom').value, accroche: $('cvAcc').value, parcours: $('cvPar').value, missions: $('cvMis').value, formation: $('cvFor').value, competences: $('cvCom').value, projets: $('cvPro').value,
       contact: { email: $('cvMail').value.trim(), linkedin: $('cvLi').value.trim(), instagram: $('cvIg').value.trim(), site: $('cvSite').value.trim(), kofi: $('cvKo').value.trim() } });
     state.cv = r; renderCV(); say(m, 'CV enregistré : il est à jour dans le musée.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
 };
+// Insère le chemin d'une image à la fin de la ligne où se trouve le curseur, dans Projets (7e champ)
+$('cvImgB').onclick = () => {
+  const ta = $('cvPro'), v = $('cvImg').value; if (!v) return;
+  const pos = ta.selectionStart ?? ta.value.length, end = ta.value.indexOf('\n', pos), at = end < 0 ? ta.value.length : end;
+  const line = ta.value.slice(ta.value.lastIndexOf('\n', pos - 1) + 1, at), n = line.split('|').length;
+  const add = (n < 7 ? ' |'.repeat(7 - n) : ' |') + ' ' + v;
+  ta.value = ta.value.slice(0, at) + add + ta.value.slice(at); ta.focus();
+};
+function renderCvStats() {
+  const st = state.cvStats; if (!st) return;
+  const lab = { 'salle:cv-parcours': 'Parcours', 'salle:cv-missions': 'Missions', 'salle:cv-projets': 'Projets', 'express:debut': 'Visites express commencées', 'express:fin': 'Visites express terminées', 'lien': 'Arrivées par le lien #cv' };
+  const row = k => `${lab[k]} : ${st.cur[k] || 0} ce mois-ci · ${st.prev[k] || 0} le mois dernier`;
+  const keys = Object.keys(lab).filter(k => st.cur[k] || st.prev[k]);
+  $('cvSt').innerHTML = ''; if (!keys.length) { $('cvSt').textContent = 'Pas encore de visite enregistrée.'; return; }
+  $('cvSt').append(...keys.map(k => el('div', { textContent: row(k) })));
+}
 // Messages de la salle Contact
 function renderMsgs() {
   const L = state.messages || [];

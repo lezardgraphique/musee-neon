@@ -1,6 +1,7 @@
 // Aile CV du musée : contenu rédigé par l'artiste (premier jet à corriger dans l'admin), gardé dans Netlify Blobs.
 // Format des sections : des blocs séparés par une ligne vide ; 1re ligne « Titre | Sous-titre | Dates | objet ou lien »,
 // lignes suivantes : le texte (une ligne qui commence par « - » devient une puce).
+// Champs facultatifs en plus : « | Chiffre clé | mot-clé, mot-clé » (affichés en grand sur le panneau), et pour un projet « | image ».
 import { getStore } from "@netlify/blobs";
 
 const store = () => getStore({ name: "reglages", consistency: "strong" });
@@ -9,34 +10,33 @@ const url = (v: unknown) => { try { const u = new URL(String(v ?? "")); return u
 
 export type CV = {
   actif: boolean; nom: string; accroche: string;
-  parcours: string; competences: string; projets: string; formation: string;
+  parcours: string; missions: string; competences: string; projets: string; formation: string;
   contact: { email: string; linkedin: string; instagram: string; kofi: string; site: string };
 };
 export const CV0: CV = {
   actif: true,
   nom: "Thomas Champeau",
   accroche: "Assistant marketing · emailings, webinaires et événementiel",
-  parcours: `Assistant marketing | M2i Formation, aujourd'hui SKOLAE Formation · Paris | | badge
+  parcours: `Assistant marketing | M2i Formation, aujourd'hui SKOLAE Formation · Paris | | badge | | Emailing, Webinaires, Événementiel
 Je pilote les emailings et les webinaires, j'organise la présence sur les salons et je coordonne prestataires, imprimeurs et directeurs d'agence.
-Au sein de SKOLAE Formation, je travaille pour la marque M2I.
-
-Emailings | HubSpot depuis 2024 · auparavant Ediware puis ClickDimensions | 2024 | emailing
+Au sein de SKOLAE Formation, je travaille pour la marque M2I.`,
+  missions: `Emailings | HubSpot depuis 2024 · auparavant Ediware puis ClickDimensions | 2024 | emailing | | HubSpot, HubL, Newsletter
 - Conception et envoi des campagnes emailing
 - Création de modules email HubSpot (HubL), développés avec l'aide de l'IA
 - Newsletter « Le Mag' IT »
 
-Webinaires | Webikeo depuis 2020 · auparavant Livestorm | 2020 | webinaire
+Webinaires | Webikeo depuis 2020 · auparavant Livestorm | 2020 | webinaire | | Webikeo, Livestorm
 - Organisation et pilotage des webinaires, de l'inscription à la diffusion
 
-Salons et événementiel | Installation et désinstallation des stands | | salon
+Salons et événementiel | Installation et désinstallation des stands | | salon | | Stands, Logistique, Goodies
 - Supports, goodies et logistique
 - Relation avec les prestataires logistiques et les imprimeurs
 
-Signalétique d'agences | Inaugurations d'agences M2I et SKOLAE Formation | | signaletique
+Signalétique d'agences | Inaugurations d'agences M2I et SKOLAE Formation | | signaletique | | Signalétique, Imprimeurs
 - Mise en place de la signalétique pour les inaugurations
 - Commandes spécifiques avec les directeurs d'agence
 
-Campagnes multi-marques | O2I, 2I Academy, Adiict | | campagne
+Campagnes multi-marques | O2I, 2I Academy, Adiict | | campagne | | Multi-marques, Emailing
 - Campagnes emailing menées pour les marques O2I, 2I Academy et Adiict, du temps de M2i Formation`,
   competences: `Emailing et CRM | Outils
 - HubSpot, HubL
@@ -81,7 +81,7 @@ export function cleanCV(b: any): CV {
     actif: b?.actif !== false,
     nom: clip(b?.nom, 80).trim() || CV0.nom,
     accroche: clip(b?.accroche, 140).trim(),
-    parcours: clip(b?.parcours, 6000), competences: clip(b?.competences, 4000), projets: clip(b?.projets, 4000), formation: clip(b?.formation, 3000),
+    parcours: clip(b?.parcours, 6000), missions: clip(b?.missions ?? "", 6000), competences: clip(b?.competences, 4000), projets: clip(b?.projets, 4000), formation: clip(b?.formation, 3000),
     contact: { email: /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(email) ? email : "", linkedin: url(c.linkedin), instagram: url(c.instagram), kofi: url(c.kofi), site: url(c.site) },
   };
 }
@@ -106,3 +106,18 @@ export async function addMessage(m: Omit<Message, "id" | "date">) {
   return msg;
 }
 export async function deleteMessage(id: string) { if (/^[0-9TZ-]{20,40}-[0-9a-f]{8}$/.test(id)) await msgs().delete(id); }
+
+// Mesure de l'aile CV : visites par salle et visites express, par mois
+const stats = () => getStore({ name: "cv-stats", consistency: "strong" });
+const MOIS = () => new Date().toISOString().slice(0, 7);
+export async function countCV(ev: string) {
+  if (!/^(salle:cv-[a-z]{3,20}|express:(debut|fin)|lien)$/.test(ev)) return;
+  const k = MOIS(), cur = ((await stats().get(k, { type: "json" }).catch(() => null)) as Record<string, number>) ?? {};
+  cur[ev] = (cur[ev] ?? 0) + 1;
+  await stats().setJSON(k, cur);
+}
+export async function getCVStats() {
+  const now = new Date(), prev = new Date(now.getFullYear(), now.getMonth() - 1, 15).toISOString().slice(0, 7);
+  const get = async (k: string) => ((await stats().get(k, { type: "json" }).catch(() => null)) as Record<string, number>) ?? {};
+  return { mois: MOIS(), cur: await get(MOIS()), prev: await get(prev), moisPrec: prev };
+}

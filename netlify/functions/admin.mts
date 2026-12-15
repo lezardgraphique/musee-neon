@@ -7,7 +7,7 @@ import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
 import { getDecor, getHabillages, setDecor, setHabillages } from "../../lib/decor.js";
 import { getEcran, setEcran } from "../../lib/ecran.js";
 import { cleanDate, cleanIntro, getSalles, MAX_SALLES, PORTE_OK, SALLE_ID, setSalles, slug } from "../../lib/salles.js";
-import { deleteMessage, getCV, listMessages, setCV } from "../../lib/cv.js";
+import { deleteMessage, getCV, getCVStats, listMessages, setCV } from "../../lib/cv.js";
 import { ART_KEY, AUDIO_KEY, getAccueil, getExtras, IMG_OK, setAccueil, setExtra } from "../../lib/accueil.js";
 import { getTextes, setTextes } from "../../lib/textes.js";
 import { cleanDecor as cleanDecorSrv } from "../../lib/decor.js";
@@ -109,7 +109,7 @@ export default async (req: Request) => {
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
     const depotLeft = await importDepot(url.origin).catch(() => 0);
-    const [art, places, pending, published, decor, habillages, ecran, salles, textes, extras, accueil, cv, messages] = await Promise.all([
+    const [art, places, pending, published, decor, habillages, ecran, salles, textes, extras, accueil, cv, messages, cvStats] = await Promise.all([
       listArtworks(),
       getPlaces(),
       db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
@@ -123,9 +123,11 @@ export default async (req: Request) => {
       getAccueil(),
       getCV(),
       listMessages().catch(() => []),
+      getCVStats().catch(() => null),
     ]);
     return json({
       cv,
+      cvStats,
       messages,
       salles,
       textes,
