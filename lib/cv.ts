@@ -12,6 +12,8 @@ export type CV = {
   actif: boolean; nom: string; accroche: string;
   parcours: string; missions: string; competences: string; projets: string; formation: string;
   contact: { email: string; linkedin: string; instagram: string; kofi: string; site: string };
+  // Habillage des portes de l'aile CV dans le hall (image d'habillage ou œuvre)
+  portes: { parcours: string; missions: string; projets: string };
 };
 export const CV0: CV = {
   actif: true,
@@ -72,16 +74,19 @@ Un jeu d'aventure et d'énigmes dans une forteresse.
 Neon Sandbox Pro | Création de modules email | |
 Mon outil pour concevoir des modules email HubSpot (HubL).`,
   formation: "",
+  portes: { parcours: "", missions: "", projets: "" },
   contact: { email: "", linkedin: "https://www.linkedin.com/in/thomas-champeau-481baba9/", instagram: "https://www.instagram.com/thomas_lzg/", kofi: "https://ko-fi.com/thomaslzg75", site: "https://lzgparis.webflow.io/" },
 };
+const IMG = (v: unknown) => (typeof v === "string" && /^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v) ? v : "");
 export function cleanCV(b: any): CV {
-  const c = b?.contact ?? {};
+  const c = b?.contact ?? {}, p = b?.portes ?? {};
   const email = String(c.email ?? "").trim();
   return {
     actif: b?.actif !== false,
     nom: clip(b?.nom, 80).trim() || CV0.nom,
     accroche: clip(b?.accroche, 140).trim(),
     parcours: clip(b?.parcours, 6000), missions: clip(b?.missions ?? "", 6000), competences: clip(b?.competences, 4000), projets: clip(b?.projets, 4000), formation: clip(b?.formation, 3000),
+    portes: { parcours: IMG(p.parcours), missions: IMG(p.missions), projets: IMG(p.projets) },
     contact: { email: /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(email) ? email : "", linkedin: url(c.linkedin), instagram: url(c.instagram), kofi: url(c.kofi), site: url(c.site) },
   };
 }

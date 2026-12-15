@@ -309,7 +309,18 @@ function cvBlocks(t){return String(t||'').split(/\n\s*\n/).map(b=>b.split('\n').
 function cvGroupes(){return cvBlocks(CVD.competences).map(b=>({...b,obj:'',tags:b.lignes.join(',').replace(/^-\s*/gm,'').split(',').map(x=>x.replace(/^-\s*/,'').trim()).filter(Boolean).slice(0,6),lignes:[]}))}
 function cvSalles(){if(!CVD||!CVD.actif)return [];const out=[];
  for(const [k,nom] of CV_ROOMS){const has=k==='missions'?(cvBlocks(CVD.missions).length||cvGroupes().length):cvBlocks(k==='parcours'?CVD.parcours+'\n\n'+(CVD.formation||''):CVD[k]).length;if(!has)continue;
-  out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:{pistes:[],lien:'',aleatoire:false}}),porte:''})}return out}
+  out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:{pistes:[],lien:'',aleatoire:false}}),porte:(CVD.portes&&CVD.portes[k])||'',intro:cvIntro(k)})}return out}
+// Texte de salle de l'aile CV : qui, quoi, et comment parcourir la salle
+// Sous-titre de porte : ce que contient la salle
+function cvSub(k){const n=(a,s,p)=>a+' '+(a>1?p:s);
+ if(k==='parcours'){const p=cvBlocks(CVD.parcours).length,f=cvBlocks(CVD.formation).length;return n(p,'poste','postes')+(f?' · '+n(f,'formation','formations'):'')}
+ if(k==='missions'){const m=cvBlocks(CVD.missions).length,g=cvGroupes().length;return n(m,'mission','missions')+(g?' · '+n(g,'compétence','compétences'):'')}
+ return n(cvBlocks(CVD.projets).length,'projet','projets')}
+function cvIntro(k){const ti=t=>t.map(b=>'• '+b.t).join('\n');let txt='';
+ if(k==='parcours'){const p=cvBlocks(CVD.parcours),f=cvBlocks(CVD.formation);txt=(CVD.accroche?CVD.accroche+'\n\n':'')+ti(p)+(f.length?'\nFormation :\n'+ti(f):'')}
+ else if(k==='missions'){const m=cvBlocks(CVD.missions);txt='Ce que je fais au quotidien :\n'+ti(m)+(cvGroupes().length?'\n\nEn fin de salle : mes compétences.':'')}
+ else txt='Mes projets personnels, chacun avec son site :\n'+ti(cvBlocks(CVD.projets));
+ return {titre:(CVD.nom||'')+' · '+({parcours:'Parcours',missions:'Missions',projets:'Projets'}[k]),texte:txt+'\n\nTouchez un panneau pour le détail, ou lancez « ⚡ CV express ».'}}
 // Panneau « un coup d'œil » : titre en grand, chiffre clé en néon, étiquettes ; le détail est dans la fiche
 function cvPanel(b,kind,label,c,img){const W2=1360,H2=800;let g;if(!c){[c,g]=cv(W2,H2)}else g=c.getContext('2d');
  const bg=g.createLinearGradient(0,0,W2,H2);bg.addColorStop(0,'#0d0b17');bg.addColorStop(1,'#1c1030');g.fillStyle=bg;g.fillRect(0,0,W2,H2);
@@ -773,7 +784,7 @@ function build(list){
   p.userData.door=id===null?'':id;p.userData.draw=draw;p.userData.slot=slot;p.userData.setCol=c=>{if(c&&c!==col){col=c;nm.color.set(c);draw()}};doors.push(p)};
  if(SALLE){door("Hall d'accueil",'Toutes les salles',null,0,ZS-.012,Math.PI,'#22e4ff')}
  else salles.forEach((sl,j)=>{const left=j%2===0,k=Math.floor(j/2),z=-4-k*STEP;
- door(sl.nom,sl.cv?{parcours:'Mon parcours',competences:'Mes compétences',projets:'Mes projets',contact:'Me contacter'}[sl.cv]:expo(sl).txt||((sl.n||0)+' œuvre'+((sl.n||0)>1?'s':'')),sl.id,left?-W/2+.012:W/2-.012,z,left?Math.PI/2:-Math.PI/2,left?'#ff2d95':'#22e4ff',sl.porte||'')});
+ door(sl.nom,sl.cv?cvSub(sl.cv):expo(sl).txt||((sl.n||0)+' œuvre'+((sl.n||0)>1?'s':'')),sl.id,left?-W/2+.012:W/2-.012,z,left?Math.PI/2:-Math.PI/2,left?'#ff2d95':'#22e4ff',sl.porte||'')});
  // Textes de l'artiste : panneaux sur les emplacements prévus de cet espace
  const here=SALLE?SALLE.id:'',neonC=(NEONS[(decor&&decor.neon)||'rose-cyan']||NEONS['rose-cyan']);
  textes.filter(t=>(t.espace||'')===here&&!(t.place==='fond-centre'&&!SALLE&&ecran.liens.length)).forEach(t=>{
