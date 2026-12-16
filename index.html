@@ -1190,9 +1190,9 @@ function staffMember(k,x,z,yaw){const s=STAFF[k],v=avatar('personnel-'+k,null,{t
  // Visage créé par IA (une seule fois, côté serveur) ; en attendant, l'avatar garde ses traits dessinés
  let tries=0;const ask=()=>fetch('/api/personnel/'+k).then(r=>r.json()).then(d=>{if(d.key)setFace(v,d.key);else if(d.pending&&++tries<8&&v.g.parent)setTimeout(ask,25000)}).catch(()=>{});ask();
  // Photo en pied créée par IA, détourée : elle remplace la silhouette dès qu'elle est prête
- const want=(kind,n=0)=>fetch('/api/personnel/'+k+'?v='+kind).then(r=>r.json()).then(d=>{if(!v.g.parent)return;if(d.key)cutout(d.key,v.style).then(c=>photoStaff(v,kind.replace('dessin-',''),c)).catch(()=>{});else if(d.pending&&n<10)setTimeout(()=>want(kind,n+1),30000)}).catch(()=>{});
+ const want=(kind,n=0)=>fetch('/api/personnel/'+k+'?v='+kind).then(r=>r.json()).then(d=>{if(!v.g.parent)return;if(d.key)cutout(d.key,v.style).then(c=>photoStaff(v,kind.replace(/^(dessin|panda)-/,''),c)).catch(()=>{});else if(d.pending&&n<10)setTimeout(()=>want(kind,n+1),30000)}).catch(()=>{});
  // Style choisi par l'artiste : photo réaliste (par défaut), illustré néon, ou dessin au crayon
- const st=accueil.personnel||'photo',pre=st==='dessin'?'dessin-':'';v.style=st;want(pre+'corps');setTimeout(()=>want(pre+'salut'),4000);
+ const st=accueil.personnel||'photo',pre=st==='dessin'?'dessin-':st==='panda'?'panda-':'';v.style=st==='panda'?'dessin':st;want(pre+'corps');setTimeout(()=>want(pre+'salut'),4000);
  return v}
 // Détourage : on retire le fond uni (couleur des coins), on adoucit le bord et on supprime le reflet vert ;
 // puis on recadre sur la personne et on repère le milieu des pieds pour la poser au sol

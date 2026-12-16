@@ -1,6 +1,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { GoogleGenAI } from "@google/genai";
+import { PANDA_REF } from "../../lib/panda-ref.js";
 
 // Personnel du musée (agents de salle, accueil) : des personnes fictives dont le visage est créé une seule fois par IA,
 // puis gardé avec les portraits. Liste fixe : aucune autre image ne peut être demandée.
@@ -47,6 +48,22 @@ Background: perfectly flat, uniform pure green (#00FF00) everywhere outside the 
 No text, no signature, no letters, a single person only. This is an invented person, not a real or famous individual.`;
 const DESSIN_SALUT = `Same drawing, same person, same pencil style, same framing and the same flat pure green (#00FF00) background: now the person raises one hand to shoulder height in a small friendly welcoming wave, with a warm smile. Whole body visible from head to shoes. No text, no signature.`;
 
+// Version « panda » : le personnel devient le panda dessiné par l'artiste, debout et en tenue, chacun reconnaissable à sa tenue
+const PANDA_TENUE: Record<string, string> = {
+  ines: "a tailored dark navy blazer and trousers, a white shirt, a pink lanyard with a small white badge on the chest (museum gallery attendant)",
+  malik: "a dark navy suit with a narrow dark tie, a pink lanyard with a small white badge, and a tiny earpiece (museum security attendant)",
+  claire: "a navy blazer over a white blouse, a light silk scarf around the neck and thin rectangular glasses (museum shop hostess)",
+  theo: "a light blue shirt with rolled-up sleeves, a dark knitted tie and a pink lanyard with a small white badge, holding a small notebook (museum recruiter)",
+};
+const panda = (k: string) => `The attached image is a graphite pencil drawing by the artist Thomas of a smiling giant panda (his own artwork).
+Draw THIS same panda character, in exactly the same hand-drawn pencil style (soft hatching, smudged shading, fine outlines, light paper feel): same gentle smile, same round fluffy ears, same dark eye patches, same nose.
+Here the panda is a friendly museum staff member standing upright on its two hind legs like a person, facing the viewer, arms relaxed along the body. Whole body visible from the tips of the ears to the feet, centred, with a little margin above and below.
+Outfit: ${PANDA_TENUE[k]}.
+Greyscale graphite tones, with only a very light touch of colour on the clothes (navy, pink lanyard). The figure is drawn fully opaque inside its outline, white paper tones on the white fur.
+Background: perfectly flat, uniform pure green (#00FF00) everywhere outside the figure, no paper texture, no shadow, no floor line.
+No text, no signature, no letters, a single panda only.`;
+const PANDA_SALUT = `Same drawing, same panda, same outfit, same pencil style, same framing and the same flat pure green (#00FF00) background: now the panda raises one paw to shoulder height in a small friendly welcoming wave, with a warm smile. Whole body visible from the ears to the feet. No text, no signature.`;
+
 async function gen(parts: any[], ratio: string) {
   const ai = new GoogleGenAI({
     apiKey: process.env.NETLIFY_AI_GATEWAY_KEY,
@@ -68,14 +85,14 @@ export default async (req: Request, context: Context) => {
   if (!STAFF[id] && !(vi >= 1 && vi <= VISITEURS.length)) return Response.json({ error: "Inconnu" }, { status: 404 });
   const store = getStore({ name: "portraits", consistency: "strong" });
   const v = new URL(req.url).searchParams.get("v") ?? "";
-  if (STAFF[id] && (v === "corps" || v === "salut" || v === "dessin-corps" || v === "dessin-salut")) {
+  if (STAFF[id] && (v === "corps" || v === "salut" || v === "dessin-corps" || v === "dessin-salut" || v === "panda-corps" || v === "panda-salut")) {
     const key = `personnel-${id}-${v}.png`;
     if (await store.getMetadata(key)) return Response.json({ key }, { headers: { "cache-control": "public, max-age=300" } });
     const lk = `verrou-${id}-${v}`, lt = Number((await store.getMetadata(lk))?.metadata?.t ?? 0);
     if (Date.now() - lt < 180_000) return Response.json({ pending: true }, { status: 202 });
     let base: string | null = null;
-    if (v === "salut" || v === "dessin-salut") {
-      const src = `personnel-${id}-${v === "salut" ? "corps" : "dessin-corps"}.png`;
+    if (v.endsWith("salut")) {
+      const src = `personnel-${id}-${v.replace("salut", "corps")}.png`;
       if (!(await store.getMetadata(src))) return Response.json({ pending: true }, { status: 202 });
       // L'image de départ est envoyée réduite (JPEG 640 px) : la taille d'une requête à l'IA est limitée
       const r = await fetch(new URL(`/.netlify/images?url=${encodeURIComponent("/api/portrait/" + src)}&w=640&fm=jpg&q=82`, req.url));
@@ -85,7 +102,8 @@ export default async (req: Request, context: Context) => {
     await store.set(lk, "1", { metadata: { t: Date.now() } });
     try {
       let img;
-      if (base) img = await gen([{ inlineData: { mimeType: "image/jpeg", data: base } }, { text: v === "salut" ? SALUT : DESSIN_SALUT }], "9:16");
+      if (base) img = await gen([{ inlineData: { mimeType: "image/jpeg", data: base } }, { text: v === "salut" ? SALUT : v === "panda-salut" ? PANDA_SALUT : DESSIN_SALUT }], "9:16");
+      else if (v === "panda-corps") img = await gen([{ inlineData: { mimeType: "image/jpeg", data: PANDA_REF } }, { text: panda(id) }], "9:16");
       else if (v === "dessin-corps") {
         const refs = [];
         for (const k of STYLE_REFS) {

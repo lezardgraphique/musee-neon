@@ -35,7 +35,7 @@ export async function setExtra(key: string, patch: Partial<Extra>) {
 export type Article = { titre: string; prix: string; lien: string; image: string };
 export type Accueil = { vernissage: { titre: string; debut: string; duree: number } | null; boutique: Article[]; personnel: string };
 // Style du personnel : photo réaliste (personnes qui n'existent pas), illustré néon, ou dessiné au crayon
-export const PERSONNEL = ["photo", "illustre", "dessin"];
+export const PERSONNEL = ["photo", "illustre", "dessin", "panda"];
 export const ACCUEIL0: Accueil = {
   vernissage: null,
   boutique: [{ titre: "Soutenir l'artiste", prix: "Pourboire libre", lien: "https://ko-fi.com/thomaslzg75", image: "" }],
