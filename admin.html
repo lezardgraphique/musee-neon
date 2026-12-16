@@ -295,6 +295,8 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <label>Position le long du mur : <span class="val" id="lgPosV"></span><input type="range" id="lgPos" min="0" max="100" step="1"></label>
         <label>Rotation : <span class="val" id="lgRotV"></span><input type="range" id="lgRot" min="-180" max="180" step="5"></label>
         <label>Taille : <span class="val" id="lgTaV"></span><input type="range" id="lgTa" min="40" max="250" step="5"></label>
+        <label>Couleur du logo<select id="lgCol"><option value="origine">D'origine (ampoules dorées)</option><option value="neon">Suivre le néon de l'espace</option><option value="#ff2d95">Rose néon</option><option value="#22e4ff">Cyan</option><option value="#b46bff">Violet</option><option value="#3dff9a">Vert</option><option value="#ff3b3b">Rouge</option><option value="#f4f0ff">Blanc froid</option><option value="perso">Couleur personnalisée…</option></select></label>
+        <label id="lgColPL" hidden>Teinte personnalisée<input type="color" id="lgColP" value="#ff2d95"></label>
         <label>Décalage du mur : <span class="val" id="lgReV"></span><input type="range" id="lgRe" min="0" max="200" step="5"></label>
         <p class="lead full" style="margin:0">Pour le poser en biais dans un coin : position près d'un bout du mur, décalage d'environ 60 cm, rotation de 45°.</p>
         <p class="lead full" style="margin:0">Glissez les curseurs : l'aperçu bouge en direct. Position 0 % = côté entrée (ou gauche pour les murs du fond et d'entrée).</p>
@@ -496,7 +498,7 @@ async function enter() {
 }
 
 // ---------- Décor de la salle ----------
-const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', acoustique: 'naturelle', ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, recul: 0 }, playlist: { pistes: [], lien: '', aleatoire: false } };
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', acoustique: 'naturelle', ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, recul: 0, couleur: 'origine' }, playlist: { pistes: [], lien: '', aleatoire: false } };
 const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
 let deco = { ...DECOR0 }, saved = { ...DECOR0 };
 function pushDeco() { dirtyMark(); try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
@@ -530,7 +532,7 @@ function renderDeco() {
   renderPlace();
   renderPl();
   { const l = deco.logo = { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, ...(deco.logo || {}) };
-    $('lgOn').checked = l.on; $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille; $('lgRe').value = l.recul || 0; $('lgReV').textContent = (l.recul || 0) ? (l.recul || 0) + ' cm' : 'contre le mur';
+    $('lgOn').checked = l.on; $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille; $('lgRe').value = l.recul || 0; { const c = l.couleur || 'origine', known = [...$('lgCol').options].some(o => o.value === c); $('lgCol').value = known ? c : 'perso'; $('lgColPL').hidden = known; if (!known) $('lgColP').value = c; } $('lgReV').textContent = (l.recul || 0) ? (l.recul || 0) + ' cm' : 'contre le mur';
     $('lgPosV').textContent = l.pos + ' %'; $('lgRotV').textContent = l.rot + '°'; $('lgTaV').textContent = l.taille + ' %'; }
   { const sp = $('dSpace').value, x = sals.find(y => y.id === sp), dp = $('dPorte'); $('lPorteD').hidden = !x;
     if (x) { dp.replaceChildren(...imgOptions(x.porte || '', 'Porte néon simple')); dp.value = x.porte || '';
@@ -609,6 +611,8 @@ const lgSet = (k, v) => { deco.logo = { on: false, mur: 'gauche', pos: 50, rot: 
   $('lgPosV').textContent = deco.logo.pos + ' %'; $('lgRotV').textContent = deco.logo.rot + '°'; $('lgTaV').textContent = deco.logo.taille + ' %'; $('lgReV').textContent = deco.logo.recul ? deco.logo.recul + ' cm' : 'contre le mur'; pushDeco(); };
 $('lgOn').onchange = e => lgSet('on', e.target.checked); $('lgMur').onchange = e => lgSet('mur', e.target.value);
 $('lgPos').oninput = e => lgSet('pos', +e.target.value); $('lgRot').oninput = e => lgSet('rot', +e.target.value); $('lgTa').oninput = e => lgSet('taille', +e.target.value); $('lgRe').oninput = e => lgSet('recul', +e.target.value);
+$('lgCol').onchange = e => { const v = e.target.value; $('lgColPL').hidden = v !== 'perso'; lgSet('couleur', v === 'perso' ? $('lgColP').value : v); };
+$('lgColP').oninput = e => lgSet('couleur', e.target.value);
 
 // ---------- Playlist de l'espace ----------
 const plOf = () => (deco.playlist = { pistes: [], lien: '', aleatoire: false, ...(deco.playlist || {}) });
