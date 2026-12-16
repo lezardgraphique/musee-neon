@@ -463,7 +463,7 @@ function parquet(){const [c,g]=cv(1024,1024),r=rnd(11);
 // Cadres proposés à l'artiste : couleur, rugosité, reflet métallique
 const CADRES={noir:[0x151515,.35,.5],bois:[0x8a6237,.55,0],chene:[0xb98b5a,.6,0],dore:[0xb08a3e,.3,.85],blanc:[0xefece6,.6,0],auto:null};
 const NEONS={'rose-cyan':['#ff2d95','#22e4ff'],'violet-vert':['#b44dff','#3dff9a'],'orange-bleu':['#ff8a1f','#2d7bff'],'rouge-or':['#ff3b3b','#ffc94d'],'blanc':['#f4f0ff','#f4f0ff']};
-const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0,plafZone:'verriere',plafCouleur:'',realiste:false,cadre:'auto',enseigne:'',enseigneTrait:'',neonPlafond:'',neonPorte:'',ambiance:'aucune',acoustique:'naturelle',ambVol:.7,ambMix:false,solCire:false,cordons:false,details:false,logo:{on:false,mur:'gauche',pos:50,rot:0,taille:100},playlist:{pistes:[],lien:'',aleatoire:false}};
+const DECOR0={mur:'#d9d3c9',motif:'uni',sol:'parquet',plafond:'verriere',lumiere:1,neon:'rose-cyan',neonForce:1,murImage:'',plafondImage:'',voile:.55,murMode:'repeter',murTaille:1,murDecX:0,murDecY:0,plafMode:'repeter',plafTaille:1,plafDec:0,plafZone:'verriere',plafCouleur:'',realiste:false,cadre:'auto',enseigne:'',enseigneTrait:'',neonPlafond:'',neonPorte:'',ambiance:'aucune',acoustique:'naturelle',ambVol:.7,ambMix:false,solCire:false,cordons:false,details:false,logo:{on:false,mur:'gauche',pos:50,rot:0,taille:100,recul:0},playlist:{pistes:[],lien:'',aleatoire:false}};
 const IMG_OK=v=>typeof v==='string'&&/^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
 function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(/^#[0-9a-f]{6}$/i.test(d.mur||''))o.mur=d.mur;
@@ -471,7 +471,7 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(['parquet','beton','marbre','damier'].includes(d.sol))o.sol=d.sol;
  if(['verriere','sombre','etoiles'].includes(d.plafond))o.plafond=d.plafond;
  if(/^#[0-9a-f]{6}$/i.test(d.plafCouleur||''))o.plafCouleur=d.plafCouleur;
- {const l=d.logo||{};o.logo={on:l.on===true,mur:['gauche','droite','fond','entree'].includes(l.mur)?l.mur:'gauche',pos:l.pos==null?50:Math.max(0,Math.min(100,+l.pos||0)),rot:Math.max(-180,Math.min(180,+l.rot||0)),taille:Math.max(40,Math.min(250,+l.taille||100))}}
+ {const l=d.logo||{};o.logo={on:l.on===true,mur:['gauche','droite','fond','entree'].includes(l.mur)?l.mur:'gauche',pos:l.pos==null?50:Math.max(0,Math.min(100,+l.pos||0)),rot:Math.max(-180,Math.min(180,+l.rot||0)),taille:Math.max(40,Math.min(250,+l.taille||100)),recul:Math.max(0,Math.min(200,+l.recul||0))}}
  o.realiste=d.realiste===true;o.solCire=d.solCire===true;o.cordons=d.cordons===true;o.details=d.details===true;
  if(['aucune','musee','galerie','vernissage','pluie','musique','nuit'].includes(d.ambiance))o.ambiance=d.ambiance;
  if(['seche','naturelle','grande','cathedrale'].includes(d.acoustique))o.acoustique=d.acoustique;if(isFinite(d.ambVol))o.ambVol=Math.max(0,Math.min(1,+d.ambVol));o.ambMix=d.ambMix===true;
@@ -601,7 +601,7 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  // Cordons : visibles et infranchissables ; détails de sécurité (sortie, extincteurs, prises)
  if(room.cordGrp){room.cordGrp.visible=d.cordons;for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].cord)obstacles.splice(k,1);if(d.cordons)obstacles.push(...room.cordObs);room.detGrp.visible=d.details}
  // Logo debout : mur choisi, position le long du mur, rotation et taille
- if(room.logoG){const lg=room.logoG,l=d.logo,p=l.pos/100,off=.38,RL=room.LEN-ZS;lg.visible=l.on;let x,z,ry;
+ if(room.logoG){const lg=room.logoG,l=d.logo,p=l.pos/100,off=.38+(l.recul||0)/100,RL=room.LEN-ZS;lg.visible=l.on;let x,z,ry;
   if(l.mur==='gauche'||l.mur==='droite'){const sd=l.mur==='gauche'?-1:1;x=sd*(W/2-off);z=(ZS-1)+(-RL+1-(ZS-1))*p;ry=sd<0?Math.PI/2:-Math.PI/2}
   else if(l.mur==='fond'){x=-W/2+1+(W-2)*p;z=-RL+off;ry=0}else{x=W/2-1-(W-2)*p;z=ZS-off;ry=Math.PI}
   lg.position.set(x,0,z);lg.rotation.y=ry+l.rot*Math.PI/180;lg.scale.setScalar(l.taille/100);
@@ -916,11 +916,15 @@ function build(list){
  {const lg=new THREE.Group(),inner=new THREE.Group();lg.add(inner);lg.visible=false;S.add(lg);room.logoG=lg;const rl=new THREE.Group();rl.visible=false;reflGrp.add(rl);room.logoR=rl;const sides=[];let glowM=null;
   // Teinte du logo selon la salle : corps éclairé par la lumière ambiante, halo selon la force des néons
   room.logoTone=d=>{const li=Math.max(.35,Math.min(1.3,d.lumiere*(d.plafond==='verriere'?1:.62)));sides.forEach(([m,v])=>m.color.setScalar(Math.min(1,v*li*1.25)));if(glowM)glowM.opacity=.55*Math.min(1.2,d.neonForce);dirty=true};
-  const sh=new THREE.Mesh(new THREE.CircleGeometry(.6,32),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.004;sh.scale.set(1,.35,1);lg.add(sh);
+  const sh=new THREE.Mesh(new THREE.CircleGeometry(.66,32),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.004;sh.scale.set(1,.42,1);lg.add(sh);
   const TL=new THREE.TextureLoader(),onLogo=t=>{t.anisotropy=maxAniso;const lw=1.1,lh=lw*t.image.height/t.image.width,geo=new THREE.PlaneGeometry(lw,lh);
-   const glow=new THREE.Mesh(new THREE.PlaneGeometry(lw*1.7,lh*1.7),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xffc46b,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.55}));glowM=glow.material;glow.position.set(0,lh/2,-.07);inner.add(glow);
-   for(let k=0;k<7;k++){const top=k===6,m=new THREE.MeshBasicMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide,color:top?0xffffff:new THREE.Color().setScalar(.14+k*.05)});if(!top)sides.push([m,.14+k*.05]);
-    const o=new THREE.Mesh(geo,m);o.position.set(0,lh/2,-.06+k*.01);inner.add(o)}
+   const D=.2,N=26,glow=new THREE.Mesh(new THREE.PlaneGeometry(lw*1.7,lh*1.7),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xffc46b,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.55}));glowM=glow.material;glow.position.set(0,lh/2,-D/2-.03);inner.add(glow);
+   // Lettres en volume, comme de vraies lettres-boîtes : flancs métal pleins (silhouette du logo), plus sombres vers l'arrière, et façade lumineuse
+   const [sc,sg]=cv(t.image.width,t.image.height);sg.drawImage(t.image,0,0);sg.globalCompositeOperation='source-in';sg.fillStyle='#fff';sg.fillRect(0,0,sc.width,sc.height);
+   const sil=new THREE.CanvasTexture(sc);sil.anisotropy=maxAniso;
+   for(let k=0;k<N;k++){const f=k/(N-1),v=.16+.42*f*f,m=new THREE.MeshBasicMaterial({map:sil,alphaTest:.5,side:THREE.DoubleSide,color:new THREE.Color(v,v*.98,v*.95)});sides.push([m,v]);
+    const o=new THREE.Mesh(geo,m);o.position.set(0,lh/2,-D/2+f*(D-.006));inner.add(o)}
+   {const o=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide}));o.position.set(0,lh/2,D/2);inner.add(o)}
    lg.userData.h=lh;rl.add(inner.clone());rl.traverse(c=>c.renderOrder=-2);if(room.d)room.logoTone(room.d);dirty=true};
   TL.load('/.netlify/images?url=%2Flogo-lzg.png&w=1024&fm=webp',onLogo,undefined,()=>TL.load('/logo-lzg.png',onLogo))}
  // Espace recrutement : comptoir près de l'entrée (côté gauche), enseigne néon, ouvre le CV
