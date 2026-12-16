@@ -11,6 +11,7 @@ import { deleteMessage, getCV, getCVStats, listMessages, setCV } from "../../lib
 import { ART_KEY, AUDIO_KEY, getAccueil, getExtras, IMG_OK, setAccueil, setExtra } from "../../lib/accueil.js";
 import { getTextes, setTextes } from "../../lib/textes.js";
 import { cleanDecor as cleanDecorSrv } from "../../lib/decor.js";
+import { delSig, getCfg, listSigs, setCfg, setSigOk, SIG_ID, store as sigStore } from "../../lib/signatures.js";
 
 const TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -109,7 +110,7 @@ export default async (req: Request) => {
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
     const depotLeft = await importDepot(url.origin).catch(() => 0);
-    const [art, places, pending, published, decor, habillages, ecran, salles, textes, extras, accueil, cv, messages, cvStats] = await Promise.all([
+    const [art, places, pending, published, decor, habillages, ecran, salles, textes, extras, accueil, cv, messages, cvStats, signatures, sigCfg] = await Promise.all([
       listArtworks(),
       getPlaces(),
       db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
@@ -124,8 +125,12 @@ export default async (req: Request) => {
       getCV(),
       listMessages().catch(() => []),
       getCVStats().catch(() => null),
+      listSigs().catch(() => []),
+      getCfg(),
     ]);
     return json({
+      signatures,
+      sigCfg,
       cv,
       cvStats,
       messages,
@@ -232,6 +237,25 @@ export default async (req: Request) => {
   if (res === "messages" && idStr && m === "DELETE") {
     await deleteMessage(idStr);
     return new Response(null, { status: 204 });
+  }
+
+  // Signatures des visiteurs sur les murs : réglages, dessin (même en attente), validation, suppression
+  if (res === "signatures") {
+    if (!idStr && m === "PUT") return json(await setCfg(await req.json().catch(() => ({}))));
+    if (!idStr || !SIG_ID.test(idStr)) return json({ error: "Signature inconnue" }, 404);
+    if (m === "GET") {
+      const png = await sigStore().get("i/" + idStr, { type: "arrayBuffer" }).catch(() => null);
+      return png ? new Response(png, { headers: { "content-type": "image/png", "cache-control": "no-store" } }) : json({ error: "Introuvable" }, 404);
+    }
+    if (m === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      const r = await setSigOk(idStr, b?.ok === true);
+      return r ? json(r) : json({ error: "Signature inconnue" }, 404);
+    }
+    if (m === "DELETE") {
+      await delSig(idStr);
+      return new Response(null, { status: 204 });
+    }
   }
 
   // Accueil : vernissage et boutique

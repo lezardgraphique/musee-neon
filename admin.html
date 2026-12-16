@@ -390,6 +390,17 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
     <ul class="links" id="msgL"></ul>
     <p class="lead" id="msgE">Aucun message pour le moment.</p>
   </section>
+  <section aria-labelledby="hSig">
+    <h2 id="hSig">Signatures sur les murs</h2>
+    <p class="lead">Les visiteurs peuvent signer au néon sur un endroit libre de vos murs (jamais sur une œuvre, une porte ou un texte).</p>
+    <div class="row" style="gap:18px;flex-wrap:wrap">
+      <label class="chk"><input type="checkbox" id="sigOn"> <span>Autoriser les signatures</span></label>
+      <label class="chk"><input type="checkbox" id="sigMod"> <span>Les valider avant qu'elles apparaissent</span></label>
+    </div>
+    <p class="msg" id="sigM" role="status"></p>
+    <ul class="links sigs" id="sigL"></ul>
+    <p class="lead" id="sigE">Aucune signature pour le moment.</p>
+  </section>
     <p class="lead pl">Avis à valider, livre d'or et passages.</p>
     <section aria-labelledby="hCom">
     <h2 id="hCom">Avis des visiteurs</h2>
@@ -478,7 +489,7 @@ async function enter() {
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests(); loadJournal();
   liens = ((state.ecran && state.ecran.liens) || []).map(l => ({ ...l })); $('scT').value = (state.ecran && state.ecran.titre) || ''; renderLinks();
-  sals = salList().map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })); renderSalles(); txs = (state.textes || []).map(t => ({ ...t })); renderTextes(); renderAccueil(); renderCV(); renderMsgs();
+  sals = salList().map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })); renderSalles(); txs = (state.textes || []).map(t => ({ ...t })); renderTextes(); renderAccueil(); renderCV(); renderMsgs(); renderSigs();
   saved = { ...DECOR0, ...spaceDecor($('dSpace').value) }; deco = { ...saved }; renderDeco(); pushDeco();
 }
 
@@ -755,7 +766,7 @@ function showPane(id) {
 }
 document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => { showPane(b.dataset.pane); window.scrollTo({ top: 0 }); });
 showPane((() => { try { return localStorage.getItem('admin-pane') || 'oeuvres'; } catch (e) { return 'oeuvres'; } })());
-function paneCounts() { const n = (state && state.pending ? state.pending.length : 0) + (state && state.messages ? state.messages.length : 0), c = $('c-visiteurs'); c.hidden = !n; c.textContent = n; c.title = n + ' avis ou messages en attente'; }
+function paneCounts() { const n = (state && state.pending ? state.pending.length : 0) + (state && state.messages ? state.messages.length : 0) + (state && state.signatures ? state.signatures.filter(x => !x.ok).length : 0), c = $('c-visiteurs'); c.hidden = !n; c.textContent = n; c.title = n + ' avis, messages ou signatures en attente'; }
 function renderComs() {
   paneCounts();
   $('tPend').textContent = `En attente (${state.pending.length})`; $('tPub').textContent = `Publiés (${state.published.length})`;
@@ -862,6 +873,27 @@ function renderCvStats() {
   $('cvSt').append(...keys.map(k => el('div', { textContent: row(k) })));
 }
 // Messages de la salle Contact
+// Signatures des visiteurs : réglages, validation et suppression (les dessins en attente sont chargés avec la session de l'artiste)
+const sigUrls = {};
+function renderSigs() {
+  const L = (state.signatures || []).slice().sort((a, b) => (a.ok - b.ok) || b.date.localeCompare(a.date)), cfg = state.sigCfg || { on: true, moderation: true };
+  $('sigOn').checked = cfg.on; $('sigMod').checked = cfg.moderation; $('sigE').hidden = !!L.length;
+  const espN = id => id ? ((salList().find(x => x.id === id) || {}).nom || id) : "Hall d'accueil", murN = { g: 'mur gauche', d: 'mur droit', f: 'mur du fond' };
+  $('sigL').replaceChildren(...L.map(x => {
+    const img = el('img', { alt: 'Signature' + (x.nom ? ' de ' + x.nom : ''), width: 180, height: 90, style: 'background:#120f1e;border-radius:8px;border:1px solid ' + x.couleur + ';filter:drop-shadow(0 0 4px ' + x.couleur + ')' });
+    if (sigUrls[x.id]) img.src = sigUrls[x.id]; else authFetch('/api/admin/signatures/' + x.id).then(r => r.ok ? r.blob() : null).then(b => { if (b) img.src = sigUrls[x.id] = URL.createObjectURL(b); }).catch(() => {});
+    img.style.background = '#120f1e'; img.style.mixBlendMode = 'normal';
+    const tog = el('button', { type: 'button', className: 'sm' + (x.ok ? ' ghost' : ' main'), textContent: x.ok ? 'Masquer' : 'Publier' });
+    tog.onclick = async () => { try { const r = await send('signatures/' + x.id, 'PUT', { ok: !x.ok }); Object.assign(x, r); renderSigs(); paneCounts(); } catch (e) { alert(e.message); } };
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Supprimer' });
+    del.onclick = async () => { if (!confirm('Supprimer cette signature du mur ?')) return; try { await api('signatures/' + x.id, { method: 'DELETE' }); state.signatures = state.signatures.filter(y => y.id !== x.id); renderSigs(); paneCounts(); } catch (e) { alert(e.message); } };
+    const d = new Date(x.date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+    return el('li', { style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' }, img, el('div', { style: 'flex:1;min-width:180px' },
+      el('b', { textContent: (x.nom || 'Anonyme') + (x.ok ? '' : ' · en attente') }), el('p', { className: 'lead', style: 'margin:4px 0', textContent: espN(x.espace) + ', ' + murN[x.mur] + ' · ' + d }), el('div', { className: 'acts' }, tog, del)));
+  }));
+}
+const sigCfgSave = async () => { try { state.sigCfg = await send('signatures', 'PUT', { on: $('sigOn').checked, moderation: $('sigMod').checked }); say($('sigM'), 'Réglage enregistré.', 'ok'); } catch (e) { say($('sigM'), e.message, 'err'); } };
+$('sigOn').onchange = sigCfgSave; $('sigMod').onchange = sigCfgSave;
 function renderMsgs() {
   const L = state.messages || [];
   $('msgE').hidden = !!L.length;

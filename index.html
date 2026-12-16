@@ -76,6 +76,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     <button id="sonB" type="button" aria-pressed="false" title="Ambiance sonore"><span aria-hidden="true">♪</span> <span id="sonL">Son</span></button>
     <button id="plB" type="button" aria-expanded="false" aria-controls="plP" hidden><span aria-hidden="true">🎧</span> Playlist</button>
     <button id="loBtn" type="button" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Livre d'or</button>
+    <button id="sigGo" type="button" aria-pressed="false" hidden title="Laissez votre signature sur un mur, hors des œuvres"><span aria-hidden="true">✍</span> Signer un mur</button>
     <button id="acct" type="button" aria-haspopup="dialog"><span aria-hidden="true">◉</span> <span id="acctL">Se connecter</span></button>
     <div id="crowd" role="status" aria-live="polite"><span class="live"></span><span><b id="nNow">1</b> <span id="nNowL">visiteur</span> <span id="nWhere">ici</span></span><span class="day" id="nDay"></span></div>
   </div>
@@ -237,6 +238,20 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
 #cl a:hover,#cl a:focus-visible,#cl button:hover{background:rgba(34,228,255,.15)}
 #xpB{border-color:rgba(255,201,77,.6)}
 </style>
+<dialog id="sigD" aria-labelledby="sigT">
+  <div class="in">
+    <div class="top"><div><h2 id="sigT">Signer le mur</h2><p class="lead" id="sigLead">Dessinez votre signature avec le doigt ou la souris. Elle sera peinte au néon à l'endroit choisi.</p></div><button class="x" type="button" id="sigX" aria-label="Fermer">✕</button></div>
+    <form id="sigF" novalidate>
+      <canvas id="sigC" width="600" height="300" aria-label="Zone de signature : dessinez avec le doigt ou la souris"></canvas>
+      <div class="sigcol" role="radiogroup" aria-label="Couleur du néon" id="sigCol"></div>
+      <label>Votre prénom ou pseudo (facultatif)<input type="text" id="sigN" maxlength="40" autocomplete="nickname"></label>
+      <label class="hp" aria-hidden="true">Site<input type="text" id="sigHp" tabindex="-1" autocomplete="off"></label>
+      <p class="msg" id="sigM" role="status"></p>
+      <div class="row"><button class="send" type="submit" id="sigB">Signer ici</button><button type="button" id="sigE">Effacer</button></div>
+    </form>
+  </div>
+</dialog>
+<div id="sigBar" hidden><span>Touchez un endroit libre du mur pour y signer</span><button type="button" id="sigQ">Annuler</button></div>
 <dialog id="avis" aria-labelledby="avT">
   <div class="in">
     <div class="top"><div><h2 id="avT"></h2><p id="avS" style="margin:2px 0 0;color:#a99fce;font-size:14px"></p></div><button class="x" type="button" id="avX" aria-label="Fermer">✕</button></div>
@@ -725,8 +740,8 @@ function build(list){
  floor.rotation.x=-Math.PI/2;floor.position.z=MZ;S.add(floor);
  // Murs blanc cassé, plinthes, plafond
  const wallM=std({color:0xd9d3c9,roughness:.95}),endM=std({color:0xd9d3c9,roughness:.95});
- const wall=(w,x,z,ry,m2)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,H,SEG(w/1.2),SEG(H/1.2)),m2);m.position.set(x,H/2,z);m.rotation.y=ry;S.add(m)};
- wall(LEN,-W/2,MZ,Math.PI/2,wallM);wall(LEN,W/2,MZ,-Math.PI/2,wallM);wall(W,0,-L,0,endM);wall(W,0,ZS,Math.PI,endM);
+ const wall=(w,x,z,ry,m2)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,H,SEG(w/1.2),SEG(H/1.2)),m2);m.position.set(x,H/2,z);m.rotation.y=ry;S.add(m);return m};
+ const murs=[['g',wall(LEN,-W/2,MZ,Math.PI/2,wallM)],['d',wall(LEN,W/2,MZ,-Math.PI/2,wallM)],['f',wall(W,0,-L,0,endM)],['e',wall(W,0,ZS,Math.PI,endM)]].map(([k,m])=>(m.userData.mur=k,m));
  const box=(m,x,y,z,sx,sy,sz)=>{const t=new THREE.Mesh(UB,m);t.scale.set(sx,sy,sz);t.position.set(x,y,z);S.add(t);return t};
  const baseM=std({color:0x2b2622,roughness:.6});
  box(baseM,-W/2+.01,.06,MZ,.03,.12,LEN);box(baseM,W/2-.01,.06,MZ,.03,.12,LEN);box(baseM,0,.06,-L+.01,W,.12,.03);box(baseM,0,.06,ZS-.01,W,.12,.03);
@@ -834,7 +849,7 @@ function build(list){
  const framePh=std({color:0x151515,roughness:.35,metalness:.5}),frameDr=std({color:0x8a6237,roughness:.55});
  const spotG=new THREE.CylinderGeometry(.05,.07,.2,12),spotM=std({color:0x111111,roughness:.4,metalness:.6}),lensM=new THREE.MeshBasicMaterial({color:0xfff2dc});
  const beamG=new THREE.CylinderGeometry(.04,.75,1,LOW?10:20,1,true),beamMat=new THREE.MeshBasicMaterial({color:0xffe9c8,transparent:true,opacity:.045,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
- room={wallM,endM,ceilM,skyM,pinkM,cyanM,hemi,amb,spots,np,nc,poolM,beamMat,shadowM,framePh,frameDr,sgA,sgB,ceilA,ceilB,signCol:tcol,reflGrp,cimM,LEN};
+ room={wallM,endM,ceilM,skyM,pinkM,cyanM,hemi,amb,spots,np,nc,poolM,beamMat,shadowM,framePh,frameDr,sgA,sgB,ceilA,ceilB,signCol:tcol,reflGrp,cimM,LEN,murs};
  let a=0,b=0;const wallL=SALLE?list.filter(w=>!vitIds.has(w)):[...ph,...dr];
  [...wallL,...vitL].forEach((w,j)=>{const i=frames.length,vit=vitIds.has(w),vk=vit?vitL.indexOf(w)*2:0,wi=vit?0:j;
   const left=vit?null:SALLE?wi%2===0:w.wing===PH,isPh=w.wing===PH,k=vit?vk:SALLE?Math.floor(wi/2):left?ph.indexOf(w):dr.indexOf(w),z=-4-k*STEP,x=vit?0:left?-W/2+.012:W/2-.012;
@@ -1013,14 +1028,76 @@ function cast(e){v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);r
  if(bh&&(!g||bh.distance<g.distance+.05))return {bench:obstacles[bh.object.userData.b],point:bh.point};if(g)return {floor:g.point};return null}
 canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener('pointermove',e=>{
- if(!drag){if(e.pointerType==='mouse'){hover=e;dirty=true}return}
+ if(!drag){if(e.pointerType==='mouse'){if(sigMode)sigHover(e);hover=e;dirty=true}return}
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
  if(!drag.moved&&Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>8){drag.moved=true;stopAuto();goal=null;freeLook=true}
  if(drag.moved){me.yaw-=dx*.0045;tYaw=me.yaw;me.pitch=Math.max(-1.1,Math.min(1.1,me.pitch-dy*.0035));tPitch=me.pitch;dirty=true}});
 canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved)pick(e);drag=null});
 canvas.addEventListener('pointercancel',()=>{drag=null});
 canvas.addEventListener('pointerleave',()=>{hover=null;pre.material.opacity=0;canvas.classList.remove('hand');dirty=true});
-function pick(e){const h=cast(e);if(!h)return;stopAuto();if(h.screen){openSites();return}if(h.shop){openShop();return}if(h.recru){openRecru();return}if(h.door!==undefined){enter(h.door);return}if(h.art!==undefined){show(h.art);return}
+// ---- Signatures des visiteurs sur les murs, hors des œuvres ----
+// Mode signature : on touche un endroit libre du mur, on dessine sa signature, elle est peinte au néon (après validation de l'artiste si elle l'a demandé)
+let SIGS=[],SIGCFG={on:false,moderation:true},sigMode=false,sigSpot=null,sigGhost=null,sigHT=0;
+const SIGW=.8,SIGH=.4,SIGCOLS=['#ff2d95','#22e4ff','#b46bff','#ffd23f','#3dff9a','#ffffff'];
+const sigRay=new THREE.Raycaster(),sigVis=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
+function sigLoad(){fetch('/api/signatures').then(r=>r.ok?r.json():null).then(j=>{if(!j)return;SIGS=j.signatures||[];SIGCFG=j.reglages||SIGCFG;$('sigGo').hidden=!SIGCFG.on||APERCU;sigPlace()}).catch(()=>{})}
+// Repère d'un mur : normale (vers la salle), axe le long du mur, position d'un point
+function sigAxes(mur){const far=room.LEN-ZS;if(mur==='g')return {n:new THREE.Vector3(1,0,0),t:new THREE.Vector3(0,0,1),at:(p,y)=>new THREE.Vector3(-W/2,y,p),lim:[-far+.6,ZS-.6],ry:Math.PI/2};
+ if(mur==='d')return {n:new THREE.Vector3(-1,0,0),t:new THREE.Vector3(0,0,1),at:(p,y)=>new THREE.Vector3(W/2,y,p),lim:[-far+.6,ZS-.6],ry:-Math.PI/2};
+ return {n:new THREE.Vector3(0,0,1),t:new THREE.Vector3(1,0,0),at:(p,y)=>new THREE.Vector3(p,y,-far),lim:[-W/2+.6,W/2-.6],ry:0}}
+function sigTex(img,col,nom){const c=document.createElement('canvas');c.width=640;c.height=380;const x=c.getContext('2d');
+ const t=document.createElement('canvas');t.width=img.width;t.height=img.height;const tx=t.getContext('2d');tx.drawImage(img,0,0);tx.globalCompositeOperation='source-in';tx.fillStyle=col;tx.fillRect(0,0,t.width,t.height);
+ const dw=600,dh=300;x.shadowColor=col;x.shadowBlur=18;x.drawImage(t,20,14,dw,dh);x.shadowBlur=6;x.drawImage(t,20,14,dw,dh);x.shadowBlur=0;x.globalAlpha=.55;x.drawImage(img,20,14,dw,dh);x.globalAlpha=1;
+ if(nom){x.font='600 30px Outfit,system-ui,sans-serif';x.textAlign='right';x.fillStyle=col;x.shadowColor=col;x.shadowBlur=10;x.fillText('— '+nom,620,360)}
+ const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());return tex}
+function sigMesh(s,src){const A=sigAxes(s.mur);if(s.p<A.lim[0]||s.p>A.lim[1])return;
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(SIGW,SIGW*380/640),po(new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,toneMapped:false})));
+ m.position.copy(A.at(s.p,s.y)).addScaledVector(A.n,.022);m.rotation.y=A.ry;m.userData.sig=s.id;room.sigG.add(m);
+ const img=new Image();img.crossOrigin='anonymous';img.onload=()=>{if(!m.parent)return;m.material.map=sigTex(img,s.couleur,s.nom);m.material.opacity=.95;m.material.needsUpdate=true;dirty=true};img.src=src}
+function sigPlace(){if(!room)return;if(room.sigG){S.remove(room.sigG);room.sigG.traverse(o=>{if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}if(o.geometry)o.geometry.dispose()})}
+ const g=new THREE.Group();S.add(g);room.sigG=g;sigGhost=null;const esp=SALLE?SALLE.id:'';SIGS.filter(s=>s.espace===esp).forEach(s=>sigMesh(s,s.img||'/api/signatures/'+s.id+'.png'))}
+// Endroit libre ? Des rayons tirés vers le mur sur toute la surface de la signature (avec une marge) doivent toucher le mur nu
+function sigFree(mur,p,y){const A=sigAxes(mur);if(p<A.lim[0]||p>A.lim[1])return 'bord';if(y<.8||y>2.5)return 'hauteur';
+ const objs=S.children.filter(o=>o!==room.reflGrp&&o!==ring&&o!==pre);
+ for(const du of [-.5,-.25,0,.25,.5])for(const dv of [-.27,0,.27]){const q=A.at(p,y).addScaledVector(A.t,du).add(new THREE.Vector3(0,dv,0)),o=q.clone().addScaledVector(A.n,.6);
+  sigRay.set(o,A.n.clone().negate());sigRay.far=.7;const h=sigRay.intersectObjects(objs,true).find(x=>sigVis(x.object)&&!x.object.userData.ghost&&!(x.object.material&&x.object.material.opacity===0));
+  if(!h||!h.object.userData.mur)return 'pris'}
+ return ''}
+function sigAt(e){v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);const h=ray.intersectObjects(room.murs.filter(m=>m.userData.mur!=='e'))[0];
+ if(!h||h.distance>9)return null;const mur=h.object.userData.mur,A=sigAxes(mur);return {mur,p:Math.round(h.point.dot(A.t)*100)/100,y:Math.round(h.point.y*100)/100}}
+function sigShow(at,why){if(!sigGhost){sigGhost=new THREE.Mesh(new THREE.PlaneGeometry(SIGW,SIGH),new THREE.MeshBasicMaterial({transparent:true,opacity:.35,depthWrite:false,toneMapped:false}));sigGhost.userData.ghost=true;(room.sigG||S).add(sigGhost)}
+ if(!at){sigGhost.visible=false;dirty=true;return}const A=sigAxes(at.mur);sigGhost.visible=true;sigGhost.position.copy(A.at(at.p,at.y)).addScaledVector(A.n,.03);sigGhost.rotation.y=A.ry;sigGhost.material.color.set(why?0xff4d6d:0x3dff9a);dirty=true}
+function sigHover(e){const t=performance.now();if(t-sigHT<90)return;sigHT=t;const at=sigAt(e);sigShow(at,at?sigFree(at.mur,at.p,at.y):'x')}
+function sigTap(e){const at=sigAt(e);if(!at){toast('Touchez un mur (pas le sol ni une œuvre) pour y signer.');return}const why=sigFree(at.mur,at.p,at.y);sigShow(at,why);
+ if(why){toast(why==='hauteur'?'Signez à hauteur de main, ni trop bas ni trop haut.':why==='bord'?'Un peu trop près d\'un angle : décalez-vous vers le milieu du mur.':'Cet endroit est déjà occupé (œuvre, texte, porte ou autre signature) : choisissez un coin libre.');return}
+ sigSpot={...at,espace:SALLE?SALLE.id:''};sigOpen()}
+function sigModeSet(v){sigMode=v;$('sigBar').hidden=!v;$('sigGo').setAttribute('aria-pressed',String(v));canvas.classList.toggle('hand',v);if(!v)sigShow(null);else{hide();stopAuto();toast('Choisissez un endroit libre du mur : le cadre devient vert quand on peut y signer.')}}
+$('sigGo').onclick=()=>sigModeSet(!sigMode);$('sigQ').onclick=()=>sigModeSet(false);
+// Dessin de la signature : traits lissés, couleur au choix
+{const cvs=$('sigC'),x=cvs.getContext('2d');let col=SIGCOLS[0],ink=0,last=null;
+ const box=$('sigCol');SIGCOLS.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.style.background=c;b.style.color=c;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(!i));b.setAttribute('aria-label',['Rose','Cyan','Violet','Jaune','Vert','Blanc'][i]);
+  b.onclick=()=>{col=c;box.querySelectorAll('button').forEach(o=>o.setAttribute('aria-checked',String(o===b)));redraw()};box.append(b)});
+ const strokes=[];const redraw=()=>{x.clearRect(0,0,600,300);x.lineCap=x.lineJoin='round';x.strokeStyle=col;x.shadowColor=col;x.shadowBlur=8;
+  strokes.forEach(st=>{x.lineWidth=7;x.beginPath();st.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));if(st.length===1)x.lineTo(st[0][0]+.1,st[0][1]);x.stroke()})};
+ const pt=e=>{const r=cvs.getBoundingClientRect();return [(e.clientX-r.left)/r.width*600,(e.clientY-r.top)/r.height*300]};
+ cvs.addEventListener('pointerdown',e=>{cvs.setPointerCapture(e.pointerId);last=pt(e);strokes.push([last]);redraw()});
+ cvs.addEventListener('pointermove',e=>{if(!last)return;const p=pt(e);if(Math.hypot(p[0]-last[0],p[1]-last[1])<2)return;ink+=Math.hypot(p[0]-last[0],p[1]-last[1]);last=p;strokes[strokes.length-1].push(p);redraw()});
+ const end=()=>{last=null};cvs.addEventListener('pointerup',end);cvs.addEventListener('pointercancel',end);
+ $('sigE').onclick=()=>{strokes.length=0;ink=0;redraw();$('sigM').textContent=''};
+ window.sigOpen=()=>{strokes.length=0;ink=0;redraw();$('sigM').textContent='';$('sigM').className='msg';$('sigB').disabled=false;
+  $('sigLead').textContent='Dessinez votre signature avec le doigt ou la souris. Elle sera peinte au néon à l\'endroit choisi'+(SIGCFG.moderation?', après un coup d\'œil de l\'artiste.':'.');$('sigD').showModal()};
+ $('sigX').onclick=()=>$('sigD').close();
+ $('sigF').onsubmit=async e=>{e.preventDefault();const m=$('sigM');if(ink<40){m.className='msg err';m.textContent='Dessinez votre signature dans le cadre.';return}
+  // Export : traits blancs sur fond transparent (la couleur est gardée à part)
+  const o=document.createElement('canvas');o.width=600;o.height=300;const ox=o.getContext('2d');ox.lineCap=ox.lineJoin='round';ox.strokeStyle='#fff';ox.lineWidth=7;
+  strokes.forEach(st=>{ox.beginPath();st.forEach((p,i)=>i?ox.lineTo(p[0],p[1]):ox.moveTo(p[0],p[1]));if(st.length===1)ox.lineTo(st[0][0]+.1,st[0][1]);ox.stroke()});
+  const img=o.toDataURL('image/png'),nom=$('sigN').value.trim().slice(0,40);$('sigB').disabled=true;m.className='msg';m.textContent='Envoi…';
+  try{const r=await fetch('/api/signatures',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...sigSpot,couleur:col,nom,img,site:$('sigHp').value})});const j=await r.json().catch(()=>({}));
+   if(!r.ok)throw new Error(j.error||'La signature n\'a pas pu être envoyée.');
+   $('sigD').close();sigModeSet(false);
+   if(j.publie&&j.signature){SIGS.push({...j.signature,img});sigPlace();toast('Merci ! Votre signature est sur le mur.')}else toast('Merci ! Votre signature apparaîtra sur le mur dès que l\'artiste l\'aura vue.')}
+  catch(err){m.className='msg err';m.textContent=err.message;$('sigB').disabled=false}}}
+function pick(e){if(sigMode){sigTap(e);return}const h=cast(e);if(!h)return;stopAuto();if(h.screen){openSites();return}if(h.shop){openShop();return}if(h.recru){openRecru();return}if(h.door!==undefined){enter(h.door);return}if(h.art!==undefined){show(h.art);return}
  if(h.bench){hide();sitAt(h.bench,h.point);return}
  hide();const p=collide({x:h.floor.x,z:h.floor.z});ring.position.x=p.x;ring.position.z=p.z;ring.material.opacity=1;go(p.x,p.z,null)}
 canvas.addEventListener('wheel',e=>{e.preventDefault();stopAuto();hide();const d=Math.max(-2,Math.min(2,-e.deltaY*.01));go(me.x+Math.sin(me.yaw)*d,me.z+Math.cos(me.yaw)*d,null);freeLook=true},{passive:false});
@@ -1500,11 +1577,11 @@ function setupSpace(){
  $('sub').textContent=SALLE?SALLE.nom+' · '+SALLE.n+' œuvre'+(SALLE.n>1?'s':''):"Hall d'accueil · "+salles.length+' salle'+(salles.length>1?'s':'');
  $('hint').textContent=SALLE?"Touchez le sol pour y marcher · touchez une œuvre pour l'approcher · glissez pour regarder · la porte d'entrée ramène au hall":HINT_HALL;
  const ord=SALLE&&SALLE.cv?cvWorks(SALLE.cv):ALL.filter(w=>SALLE&&ofS(w)===SALLE.id).sort((x,y)=>(x.pos||0)-(y.pos||0)||(x.wing===PH?0:1)-(y.wing===PH?0:1));
- loads.length=0;build(ord);applyDecor(decor);drawPlan();
+ loads.length=0;build(ord);applyDecor(decor);sigPlace();drawPlan();
  // Les matériaux sont préparés avant l'affichage : pas d'à-coup à la première image
  try{R.compile(S,C)}catch(e){}}
 // Démonte l'espace courant et libère la mémoire de la carte graphique
-function teardown(){stopAuto();hide();fadeS=1;fades.length=0;path=null;goal=null;me.pend=null;me.sit=null;
+function teardown(){if(sigMode)sigModeSet(false);stopAuto();hide();fadeS=1;fades.length=0;path=null;goal=null;me.pend=null;me.sit=null;
  others.forEach(v=>{v.dot.remove();S.remove(v.g)});others.clear();firstPoll=true;
  [...S.children].forEach(o=>{if(o===ring||o===pre)return;S.remove(o);
   o.traverse(x=>{if(x.geometry&&x.geometry!==UB&&x.geometry!==UP)x.geometry.dispose();
@@ -1529,7 +1606,7 @@ manifest().then(list=>{const real=!!list,all=list||SAMPLES;
  // Expositions temporaires en cours ou à venir : annoncées en tête du diaporama de l'écran du hall
  const ex=salles.filter(sl=>(sl.debut||sl.fin)&&expo(sl).txt!=='Exposition terminée').map(sl=>({titre:sl.nom,url:location.origin+'/#salle-'+sl.id,texte:'Exposition temporaire · '+expo(sl).txt,visuel:sl.porte||'picto:palette',interne:true}));
  if(ex.length)ecran={...ecran,liens:[...ex,...ecran.liens].slice(0,12)};
- setupSpace();if(APERCU)try{parent.postMessage({type:'apercu-pret'},location.origin)}catch(e){}$('load').remove();document.dispatchEvent(new Event('musee-pret'));
+ setupSpace();sigLoad();if(APERCU)try{parent.postMessage({type:'apercu-pret'},location.origin)}catch(e){}$('load').remove();document.dispatchEvent(new Event('musee-pret'));
  requestAnimationFrame(loop);poll()});
 }
 </script>
@@ -1776,6 +1853,26 @@ onAuthChange((ev, u) => { if (ev === 'logout') setUser(null); });
 <style>
 #lo{width:min(520px,calc(100% - 24px));max-height:min(90vh,720px);padding:0;border:1px solid rgba(255,45,149,.55);border-radius:18px;background:#0e0c18;color:var(--ink);box-shadow:0 0 40px rgba(255,45,149,.18)}
 #lo::backdrop{background:rgba(4,3,8,.7)}
+#sigD{width:min(560px,calc(100% - 24px));max-height:min(94vh,760px);overflow:auto;padding:0;border:1px solid rgba(34,228,255,.55);border-radius:18px;background:#0e0c18;color:var(--ink);box-shadow:0 0 40px rgba(34,228,255,.18)}
+#sigD::backdrop{background:rgba(4,3,8,.7)}
+#sigD .in{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+#sigD .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#sigD h2{margin:0;font:600 28px/1.15 "Cormorant Garamond",Georgia,serif}
+#sigD .lead{margin:2px 0 0;color:#a99fce;font-size:14px}
+#sigD .x{min-height:40px;width:40px;padding:0;justify-content:center;border-color:rgba(255,255,255,.25)}
+#sigD form{display:flex;flex-direction:column;gap:10px}
+#sigD label{font-size:14px;color:#c9c0e8;display:flex;flex-direction:column;gap:4px}
+#sigD input[type=text]{font:inherit;color:var(--ink);background:#15121f;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px 12px}
+#sigD .hp{position:absolute;left:-9999px}
+#sigD .msg{margin:0;font-size:14px;min-height:1.4em}#sigD .msg.ok{color:#3dff9a}#sigD .msg.err{color:#ff8fb8}
+#sigD .row{display:flex;gap:10px;flex-wrap:wrap}
+#sigD .send{background:var(--cyan);color:#07060c;border-color:var(--cyan);font-weight:600}
+#sigC{width:100%;aspect-ratio:2/1;touch-action:none;border-radius:12px;border:1px dashed rgba(255,255,255,.3);background:#120f1e radial-gradient(circle at 50% 120%,rgba(34,228,255,.08),transparent 60%);cursor:crosshair}
+.sigcol{display:flex;gap:8px;flex-wrap:wrap}.sigcol button{width:36px;min-height:36px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.2)}.sigcol button[aria-checked=true]{border-color:#fff;box-shadow:0 0 12px currentColor}
+#sigBar{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:7;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(14,12,24,.88);border:1px solid var(--cyan);box-shadow:0 0 18px rgba(34,228,255,.25);font-size:14px;max-width:calc(100vw - 24px)}
+#sigBar button{min-height:36px}
+#sigGo[aria-pressed=true]{background:rgba(34,228,255,.16);border-color:var(--cyan)}
+
 #lo .in{padding:18px 20px;display:flex;flex-direction:column;gap:14px}
 #lo .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 #lo h2{margin:0;font:600 28px/1.15 "Cormorant Garamond",Georgia,serif}
