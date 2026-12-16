@@ -251,6 +251,7 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
     </form>
   </div>
 </dialog>
+<div id="mailyB" role="status" hidden><button type="button" id="mailyX" aria-label="Fermer">✕</button><b>Bonjour, je suis Maily !</b><p>L'assistante IA de <b>Neon Sandbox Pro</b>, l'outil de Thomas pour créer des modules e-mail et web. Je fabrique des blocs, je relis le code et je l'exporte prêt à l'emploi.</p><a href="https://workspaceneon.netlify.app" target="_blank" rel="noopener">Découvrir Neon Sandbox Pro ↗</a></div>
 <div id="sigBar" hidden><span>Touchez un endroit libre du mur pour y signer</span><button type="button" id="sigQ">Annuler</button></div>
 <dialog id="avis" aria-labelledby="avT">
   <div class="in">
@@ -1056,6 +1057,31 @@ canvas.addEventListener('pointermove',e=>{
 canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved)pick(e);drag=null});
 canvas.addEventListener('pointercancel',()=>{drag=null});
 canvas.addEventListener('pointerleave',()=>{hover=null;pre.material.opacity=0;canvas.classList.remove('hand');dirty=true});
+// ---- Maily, la mascotte de Neon Sandbox Pro, en clin d'œil dans la salle Projets du CV ----
+// Un drone-enveloppe aux ailes néon (dessin repris du projet), qui flotte près du panneau Neon Sandbox Pro et salue les visiteurs
+const MAILY_EYES={happy:['01110','10001','00000'],success:['01110','11111','01110'],thinking:['00000','11111','00000']};
+function mailySvg(mood){const eye=x=>MAILY_EYES[mood].flatMap((row,r)=>row.split('').map((on,c)=>on==='1'?`<circle cx="${x+c*3}" cy="${44+r*3}" r="1.1" fill="#00E5FF"/>`:'')).join('');
+ const noel=new Date().getMonth()===11?'<g transform="rotate(14 78 30)"><path d="M65 30 C66 16 80 6 96 9 C91 13 88 20 91 30 Z" fill="#E11D48"/><rect x="62" y="27" width="32" height="7" rx="3.5" fill="#F8FAFC"/><circle cx="97" cy="9" r="4.2" fill="#F8FAFC"/></g>':'';
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 96" width="480" height="384"><defs><filter id="g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="bd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ff2ff"/><stop offset="1" stop-color="#00b8d4"/></linearGradient></defs>
+ <ellipse cx="60" cy="88" rx="22" ry="3" fill="#ff2d95" opacity="0.35"/><g filter="url(#g)"><path d="M32 46 C18 30 6 30 4 40 C10 46 20 50 32 56 Z" fill="#ff2d95" fill-opacity="0.28" stroke="#ff2d95" stroke-width="2" stroke-linejoin="round"/><path d="M88 46 C102 30 114 30 116 40 C110 46 100 50 88 56 Z" fill="#ff2d95" fill-opacity="0.28" stroke="#ff2d95" stroke-width="2" stroke-linejoin="round"/></g>
+ <line x1="60" y1="30" x2="60" y2="20" stroke="#00E5FF" stroke-width="2" stroke-linecap="round"/><circle cx="60" cy="17" r="3.5" fill="#ff2d95" filter="url(#g)"/><rect x="30" y="30" width="60" height="44" rx="10" fill="url(#bd)" filter="url(#g)"/><path d="M33 71 L52 57 M87 71 L68 57" stroke="#0A0A12" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round"/><rect x="38" y="38" width="44" height="18" rx="7" fill="#0A0A12"/>${eye(44)}${eye(64)}${noel}</svg>`}
+const mailyTex={};function mailyT(mood){if(!mailyTex[mood]){const t=new THREE.Texture();const im=new Image();im.onload=()=>{t.image=im;t.needsUpdate=true;dirty=true};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(mailySvg(mood));t.anisotropy=maxAniso;t.keep=true;mailyTex[mood]=t}return mailyTex[mood]}
+let maily=null;
+function mailySetup(){maily=null;if(!SALLE||SALLE.cv!=='projets'||!frames.length)return;
+ const f=frames.find(x=>/neon\s*sandbox|workspace/i.test(x.w.t||''))||frames[0],side=f.left?1:-1;
+ S.updateMatrixWorld(true);const bx=new THREE.Box3().setFromObject(f.art||f.grp),g=new THREE.Group();g.position.set(f.x+side*.7,1.7,(isFinite(bx.max.z)?bx.max.z:f.z+1)+.45);g.scale.setScalar(1.25);S.add(g);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(.56,.448),new THREE.MeshBasicMaterial({map:mailyT('happy'),transparent:true,depthWrite:false,toneMapped:false}));m.userData.maily=true;g.add(m);
+ const halo=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.9),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0x22e4ff,transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));halo.position.z=-.02;g.add(halo);
+ const sh=new THREE.Mesh(new THREE.CircleGeometry(.22,24),new THREE.MeshBasicMaterial({color:0xff2d95,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.set(g.position.x,.01,g.position.z);S.add(sh);
+ maily={g,m,sh,mood:'happy',greet:false,t0:performance.now(),blink:0}}
+function mailyMood(k){if(!maily||maily.mood===k)return;maily.mood=k;maily.m.material.map=mailyT(k);maily.m.material.needsUpdate=true}
+// Flotte doucement, se tourne vers le visiteur, cligne en « réfléchissant » de temps en temps, se réjouit quand on s'approche
+function mailyAnim(now){if(!maily||!maily.g.parent)return false;const g=maily.g,dx=me.x-g.position.x,dz=me.z-g.position.z,d=Math.hypot(dx,dz);if(d>14)return false;
+ const t=(now-maily.t0)/1000;g.position.y=1.7+Math.sin(t*1.6)*.06;g.rotation.y=Math.atan2(dx,dz);g.rotation.z=Math.sin(t*1.1)*.06;maily.sh.scale.setScalar(1-Math.sin(t*1.6)*.12);
+ if(d<3.2){if(!maily.greet){maily.greet=true;mailyBubble()}mailyMood('success')}else{if(d>5)maily.greet=false;mailyMood((t%6)<.35?'thinking':'happy')}
+ return true}
+function mailyBubble(){const b=$('mailyB');b.hidden=false;clearTimeout(mailyBubble.t);mailyBubble.t=setTimeout(()=>{b.hidden=true},9000)}
+$('mailyX').onclick=()=>{$('mailyB').hidden=true};
 // ---- Signatures des visiteurs sur les murs, hors des œuvres ----
 // Mode signature : on touche un endroit libre du mur, on dessine sa signature, elle est peinte au néon (après validation de l'artiste si elle l'a demandé)
 let SIGS=[],SIGCFG={on:false,moderation:true},sigMode=false,sigSpot=null,sigGhost=null,sigHT=0;
@@ -1118,7 +1144,7 @@ $('sigGo').onclick=()=>sigModeSet(!sigMode);$('sigQ').onclick=()=>sigModeSet(fal
    $('sigD').close();sigModeSet(false);
    if(j.publie&&j.signature){SIGS.push({...j.signature,img});sigPlace();toast('Merci ! Votre signature est sur le mur.')}else toast('Merci ! Votre signature apparaîtra sur le mur dès que l\'artiste l\'aura vue.')}
   catch(err){m.className='msg err';m.textContent=err.message;$('sigB').disabled=false}}}
-function pick(e){if(sigMode){sigTap(e);return}const h=cast(e);if(!h)return;stopAuto();if(h.screen){openSites();return}if(h.shop){openShop();return}if(h.recru){openRecru();return}if(h.door!==undefined){enter(h.door);return}if(h.art!==undefined){show(h.art);return}
+function pick(e){if(sigMode){sigTap(e);return}if(maily){v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);if(ray.intersectObject(maily.m).length){mailyMood('success');mailyBubble();return}}const h=cast(e);if(!h)return;stopAuto();if(h.screen){openSites();return}if(h.shop){openShop();return}if(h.recru){openRecru();return}if(h.door!==undefined){enter(h.door);return}if(h.art!==undefined){show(h.art);return}
  if(h.bench){hide();sitAt(h.bench,h.point);return}
  hide();const p=collide({x:h.floor.x,z:h.floor.z});ring.position.x=p.x;ring.position.z=p.z;ring.material.opacity=1;go(p.x,p.z,null)}
 canvas.addEventListener('wheel',e=>{e.preventDefault();stopAuto();hide();const d=Math.max(-2,Math.min(2,-e.deltaY*.01));go(me.x+Math.sin(me.yaw)*d,me.z+Math.cos(me.yaw)*d,null);freeLook=true},{passive:false});
@@ -1343,6 +1369,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(dirty&&hover&&!drag){const h=cast(hover);canvas.classList.toggle('hand',!!h);
   if(h&&h.floor){const p=collide({x:h.floor.x,z:h.floor.z});pre.position.x=p.x;pre.position.z=p.z;pre.material.opacity=.45}else pre.material.opacity=0}
  if(now-staffT>50){staffT=now;if(animStaff(now))dirty=true}
+ if(maily&&mailyAnim(now))dirty=true;
  if(dirty)for(const v of staff){const dx=me.x-v.g.position.x,dz=me.z-v.g.position.z,d=Math.hypot(dx,dz),a=angD(Math.atan2(dx,dz)-v.yaw0),t=d<9?Math.max(-1,Math.min(1,a)):0;v.head.rotation.y+=(t-v.head.rotation.y)*.12;v.looks.rotation.y=v.head.rotation.y;if(v.faceMesh)v.faceMesh.rotation.y=0}
  if(dirty){const sp=path?me.v:Math.hypot(me.vx,me.vz);bob+=dt*sp*3.4;const by=sp>.3?Math.sin(bob)*.018:0;
   C.position.set(me.x,me.eye+by,me.z);C.lookAt(me.x+Math.sin(me.yaw)*Math.cos(me.pitch),me.eye+by+Math.sin(me.pitch),me.z+Math.cos(me.yaw)*Math.cos(me.pitch));
@@ -1598,11 +1625,11 @@ function setupSpace(){
  $('sub').textContent=SALLE?SALLE.nom+' · '+SALLE.n+' œuvre'+(SALLE.n>1?'s':''):"Hall d'accueil · "+salles.length+' salle'+(salles.length>1?'s':'');
  $('hint').textContent=SALLE?"Touchez le sol pour y marcher · touchez une œuvre pour l'approcher · glissez pour regarder · la porte d'entrée ramène au hall":HINT_HALL;
  const ord=SALLE&&SALLE.cv?cvWorks(SALLE.cv):ALL.filter(w=>SALLE&&ofS(w)===SALLE.id).sort((x,y)=>(x.pos||0)-(y.pos||0)||(x.wing===PH?0:1)-(y.wing===PH?0:1));
- loads.length=0;build(ord);applyDecor(decor);sigPlace();drawPlan();
+ loads.length=0;build(ord);applyDecor(decor);sigPlace();mailySetup();drawPlan();
  // Les matériaux sont préparés avant l'affichage : pas d'à-coup à la première image
  try{R.compile(S,C)}catch(e){}}
 // Démonte l'espace courant et libère la mémoire de la carte graphique
-function teardown(){if(sigMode)sigModeSet(false);stopAuto();hide();fadeS=1;fades.length=0;path=null;goal=null;me.pend=null;me.sit=null;
+function teardown(){if(sigMode)sigModeSet(false);maily=null;$('mailyB').hidden=true;stopAuto();hide();fadeS=1;fades.length=0;path=null;goal=null;me.pend=null;me.sit=null;
  others.forEach(v=>{v.dot.remove();S.remove(v.g)});others.clear();firstPoll=true;
  [...S.children].forEach(o=>{if(o===ring||o===pre)return;S.remove(o);
   o.traverse(x=>{if(x.geometry&&x.geometry!==UB&&x.geometry!==UP)x.geometry.dispose();
@@ -1890,6 +1917,9 @@ onAuthChange((ev, u) => { if (ev === 'logout') setUser(null); });
 #sigD .send{background:var(--cyan);color:#07060c;border-color:var(--cyan);font-weight:600}
 #sigC{width:100%;aspect-ratio:2/1;touch-action:none;border-radius:12px;border:1px dashed rgba(255,255,255,.3);background:#120f1e radial-gradient(circle at 50% 120%,rgba(34,228,255,.08),transparent 60%);cursor:crosshair}
 .sigcol{display:flex;gap:8px;flex-wrap:wrap}.sigcol button{width:36px;min-height:36px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.2)}.sigcol button[aria-checked=true]{border-color:#fff;box-shadow:0 0 12px currentColor}
+#mailyB{position:fixed;right:16px;bottom:96px;z-index:7;width:min(320px,calc(100vw - 32px));padding:14px 16px;border-radius:18px 18px 4px 18px;background:rgba(10,10,18,.92);border:1px solid #00E5FF;box-shadow:0 0 22px rgba(0,229,255,.3);font-size:14px;line-height:1.45}
+#mailyB b:first-of-type{color:#5ff2ff}#mailyB p{margin:6px 0 10px;color:#d8d2f0}#mailyB a{color:#ff2d95;font-weight:600}
+#mailyX{position:absolute;top:6px;right:6px;min-height:32px;width:32px;padding:0;justify-content:center;border:0;background:none}
 #sigBar{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:7;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(14,12,24,.88);border:1px solid var(--cyan);box-shadow:0 0 18px rgba(34,228,255,.25);font-size:14px;max-width:calc(100vw - 24px)}
 #sigBar button{min-height:36px}
 #sigGo[aria-pressed=true]{background:rgba(34,228,255,.16);border-color:var(--cyan)}
