@@ -1192,12 +1192,12 @@ function staffMember(k,x,z,yaw){const s=STAFF[k],v=avatar('personnel-'+k,null,{t
  // Photo en pied créée par IA, détourée : elle remplace la silhouette dès qu'elle est prête
  const want=(kind,n=0)=>fetch('/api/personnel/'+k+'?v='+kind).then(r=>r.json()).then(d=>{if(!v.g.parent)return;if(d.key)cutout(d.key,v.style).then(c=>photoStaff(v,kind.replace(/^(dessin|panda)-/,''),c)).catch(()=>{});else if(d.pending&&n<10)setTimeout(()=>want(kind,n+1),30000)}).catch(()=>{});
  // Style choisi par l'artiste : photo réaliste (par défaut), illustré néon, ou dessin au crayon
- const st=accueil.personnel||'photo',pre=st==='dessin'?'dessin-':st==='panda'?'panda-':'';v.style=st==='panda'?'dessin':st;want(pre+'corps');setTimeout(()=>want(pre+'salut'),4000);
+ const st=accueil.personnel||'photo',pre=st==='dessin'?'dessin-':st==='panda'?'panda-':'';v.style=st;want(pre+'corps');setTimeout(()=>want(pre+'salut'),4000);
  return v}
 // Détourage : on retire le fond uni (couleur des coins), on adoucit le bord et on supprime le reflet vert ;
 // puis on recadre sur la personne et on repère le milieu des pieds pour la poser au sol
 const cutouts=new Map();
-function cutout(key,mode){const drawn=mode==='dessin'||mode===true,photo=mode==='photo';key=String(key);const ck=key+'|'+mode;if(cutouts.has(ck))return cutouts.get(ck);const p=loadImg('/api/portrait/'+key,720).then(im=>{
+function cutout(key,mode){const panda=mode==='panda',drawn=mode==='dessin'||panda||mode===true,photo=mode==='photo';key=String(key);const ck=key+'|'+mode;if(cutouts.has(ck))return cutouts.get(ck);const p=loadImg('/api/portrait/'+key,720).then(im=>{
  const w=im.width,h=im.height,[c,g]=cv(w,h);g.drawImage(im,0,0);const id=g.getImageData(0,0,w,h),d=id.data;
  let br=0,bg=0,bb=0,n=0;for(const [x0,y0] of [[0,0],[w-12,0],[0,h-12],[w-12,h-12]])for(let y=y0;y<y0+12;y++)for(let x=x0;x<x0+12;x++){const i=(y*w+x)*4;br+=d[i];bg+=d[i+1];bb+=d[i+2];n++}
  br/=n;bg/=n;bb/=n;let x0=w,x1=0,y0=h,y1=0;
@@ -1214,17 +1214,17 @@ function cutout(key,mode){const drawn=mode==='dessin'||mode===true,photo=mode===
  // Style illustré (pas une vraie photo) : détails adoucis, couleurs en aplats, liseré néon autour de la silhouette
  const P=16,[st,sg]=cv(cw+2*P,ch+2*P),[f,fg]=cv(cw,ch);fg.filter=photo?'none':drawn?'contrast(1.06)':'blur(1.8px) saturate(1.25) contrast(1.08)';fg.drawImage(o,0,0);fg.filter='none';
  const fd=fg.getImageData(0,0,cw,ch),q=fd.data,L=5,step=255/(L-1);
- for(let i=0;i<q.length;i+=4){if(q[i+3]<10)continue;if(drawn||photo){q[i+3]=q[i+3]>110?255:q[i+3];continue}const lum=(q[i]+q[i+1]+q[i+2])/765;for(let c=0;c<3;c++){const v=q[i+c],pv=Math.round(v/step)*step;q[i+c]=v*.22+pv*.78}
+ for(let i=0;i<q.length;i+=4){if(q[i+3]<10)continue;if(panda){for(let c=0;c<3;c++)q[i+c]=Math.round(14+206*Math.pow(q[i+c]/255,1.25))}if(drawn||photo){q[i+3]=q[i+3]>110?255:q[i+3];continue}const lum=(q[i]+q[i+1]+q[i+2])/765;for(let c=0;c<3;c++){const v=q[i+c],pv=Math.round(v/step)*step;q[i+c]=v*.22+pv*.78}
   // ombres teintées violet, comme sous les néons
   if(lum<.35){const k=(.35-lum)/.35*.35;q[i]=q[i]+(70-q[i])*k;q[i+1]=q[i+1]+(30-q[i+1])*k;q[i+2]=q[i+2]+(90-q[i+2])*k}q[i+3]=q[i+3]>110?255:q[i+3]}
  fg.putImageData(fd,0,0);
- if(!photo){sg.shadowColor='#ff2d95';sg.shadowBlur=14;sg.drawImage(f,P,P);sg.drawImage(f,P,P);sg.shadowColor='#22e4ff';sg.shadowBlur=4;sg.drawImage(f,P,P)}else{sg.shadowColor='rgba(0,0,0,.35)';sg.shadowBlur=6;sg.drawImage(f,P,P)}sg.shadowBlur=0;sg.drawImage(f,P,P);
+ if(panda){sg.shadowColor='rgba(255,45,149,.55)';sg.shadowBlur=10;sg.drawImage(f,P,P);sg.shadowColor='rgba(34,228,255,.4)';sg.shadowBlur=3;sg.drawImage(f,P,P)}else if(!photo){sg.shadowColor='#ff2d95';sg.shadowBlur=14;sg.drawImage(f,P,P);sg.drawImage(f,P,P);sg.shadowColor='#22e4ff';sg.shadowBlur=4;sg.drawImage(f,P,P)}else{sg.shadowColor='rgba(0,0,0,.35)';sg.shadowBlur=6;sg.drawImage(f,P,P)}sg.shadowBlur=0;sg.drawImage(f,P,P);
  return {c:st,w:cw+2*P,h:ch+2*P,foot:(sn?sx/sn:cw/2)+P,pad:P}});cutouts.set(ck,p);p.catch(()=>cutouts.delete(ck));return p}
 const STAFF_H=1.72;
 function photoStaff(v,kind,c){if(!v.g.parent)return;
  if(!v.bb){v.bb=new THREE.Group();v.bb.position.copy(v.g.position);v.g.parent.add(v.bb);v.mpx=null}
  const ph=c.h-2*(c.pad||0);if(kind==='corps')v.mpx=STAFF_H/ph;const mpx=v.mpx||STAFF_H/ph;
- const t=new THREE.CanvasTexture(c.c);t.anisotropy=maxAniso;const m=new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,depthWrite:true,opacity:kind==='corps'?1:0,color:0xf2efe9});
+ const t=new THREE.CanvasTexture(c.c);t.anisotropy=maxAniso;const m=new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,depthWrite:true,opacity:kind==='corps'?1:0,color:0xf2efe9,toneMapped:v.style!=='panda'});
  const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),m);pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2-(c.pad||0)*mpx,0);v.bb.add(pl);v[kind]=pl;
  if(kind==='corps'){v.body.visible=false;v.salutT=0}dirty=true}
 // Animation du personnel : respiration, léger balancement, petit signe quand on approche ; toujours tourné vers le visiteur
