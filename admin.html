@@ -290,7 +290,11 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
     </div>
     <div class="deco dgrp" data-g="logo" hidden>
       <fieldset class="place" style="display:grid"><legend>Logo LZG en relief</legend>
-        <label class="chk full"><input type="checkbox" id="lgOn"> <span><b>Afficher le logo</b> debout contre un mur de cet espace</span></label>
+        <fieldset class="full" id="lgWhere" style="border:0;padding:0;margin:0"><legend><b>Afficher le logo dans</b></legend>
+          <div class="row" id="lgList" style="gap:6px 18px;flex-wrap:wrap"></div>
+          <p class="lead" style="margin:4px 0 0">Chaque salle garde son propre placement (réglé ci-dessous quand elle est choisie comme espace à décorer). Les salles du CV reprennent le placement du hall. Une case cochée ou décochée pour un autre espace est enregistrée aussitôt.</p>
+        </fieldset>
+        <input type="checkbox" id="lgOn" hidden>
         <label>Mur<select id="lgMur"><option value="gauche">Mur de gauche</option><option value="droite">Mur de droite</option><option value="fond">Mur du fond</option><option value="entree">Mur d'entrée</option></select></label>
         <label>Position le long du mur : <span class="val" id="lgPosV"></span><input type="range" id="lgPos" min="0" max="100" step="1"></label>
         <label>Rotation : <span class="val" id="lgRotV"></span><input type="range" id="lgRot" min="-180" max="180" step="5"></label>
@@ -498,7 +502,7 @@ async function enter() {
 }
 
 // ---------- Décor de la salle ----------
-const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', acoustique: 'naturelle', ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, recul: 0, couleur: 'origine' }, playlist: { pistes: [], lien: '', aleatoire: false } };
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', acoustique: 'naturelle', ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, recul: 0, couleur: 'origine', cvSalles: [] }, playlist: { pistes: [], lien: '', aleatoire: false } };
 const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
 let deco = { ...DECOR0 }, saved = { ...DECOR0 };
 function pushDeco() { dirtyMark(); try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
@@ -532,7 +536,7 @@ function renderDeco() {
   renderPlace();
   renderPl();
   { const l = deco.logo = { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, ...(deco.logo || {}) };
-    $('lgOn').checked = l.on; $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille; $('lgRe').value = l.recul || 0; { const c = l.couleur || 'origine', known = [...$('lgCol').options].some(o => o.value === c); $('lgCol').value = known ? c : 'perso'; $('lgColPL').hidden = known; if (!known) $('lgColP').value = c; } $('lgReV').textContent = (l.recul || 0) ? (l.recul || 0) + ' cm' : 'contre le mur';
+    $('lgOn').checked = l.on; renderLgWhere(); $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille; $('lgRe').value = l.recul || 0; { const c = l.couleur || 'origine', known = [...$('lgCol').options].some(o => o.value === c); $('lgCol').value = known ? c : 'perso'; $('lgColPL').hidden = known; if (!known) $('lgColP').value = c; } $('lgReV').textContent = (l.recul || 0) ? (l.recul || 0) + ' cm' : 'contre le mur';
     $('lgPosV').textContent = l.pos + ' %'; $('lgRotV').textContent = l.rot + '°'; $('lgTaV').textContent = l.taille + ' %'; }
   { const sp = $('dSpace').value, x = sals.find(y => y.id === sp), dp = $('dPorte'); $('lPorteD').hidden = !x;
     if (x) { dp.replaceChildren(...imgOptions(x.porte || '', 'Porte néon simple')); dp.value = x.porte || '';
@@ -606,6 +610,29 @@ $('saveDeco').onclick = async () => {
 $('undoDeco').onclick = () => { deco = { ...saved }; renderDeco(); pushDeco(); say($('decoM'), 'Retour au décor enregistré.'); };
 $('resetDeco').onclick = () => { deco = { ...DECOR0 }; renderDeco(); pushDeco(); say($('decoM'), 'Décor d\'origine affiché : enregistrez pour le garder.'); };
 
+// ---------- Logo LZG en relief : salles où il apparaît ----------
+// L'espace en cours se règle avec l'aperçu (puis « Enregistrer ») ; les autres espaces sont enregistrés aussitôt
+const CV_LOGO = [['parcours', 'CV : Parcours'], ['missions', 'CV : Missions'], ['projets', 'CV : Projets']];
+function renderLgWhere() {
+  const cur = $('dSpace').value, hall = cur ? (state.decor || {}) : deco, cvl = (hall.logo && hall.logo.cvSalles) || [];
+  const box = (label, on, fn, isCur) => { const i = el('input', { type: 'checkbox', checked: !!on }); i.onchange = () => fn(i.checked, i);
+    return el('label', { className: 'chk' }, i, el('span', { textContent: label + (isCur ? ' (cet espace)' : '') })); };
+  const spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, x.nom])];
+  $('lgList').replaceChildren(
+    ...spaces.map(([id, nom]) => box(nom, id === cur ? deco.logo && deco.logo.on : (spaceDecor(id).logo || {}).on, (v, i) => id === cur ? lgSet('on', v) : lgSaveOther(id, v, i), id === cur)),
+    ...CV_LOGO.map(([k, nom]) => box(nom, cvl.includes(k), (v, i) => lgSaveCV(k, v, i))));
+}
+async function lgSaveOther(id, v, i) {
+  const d = { ...DECOR0, ...spaceDecor(id) }; d.logo = { ...DECOR0.logo, ...(d.logo || {}), on: v };
+  try { const r = await send(id ? 'salles/' + id + '/decor' : 'decor', 'PUT', d); if (id) { const x = salList().find(y => y.id === id); if (x) x.decor = { ...r.decor }; } else state.decor = { ...r.decor }; say($('decoM'), 'Logo ' + (v ? 'affiché' : 'retiré') + ' : enregistré.', 'ok'); }
+  catch (e) { i.checked = !v; say($('decoM'), e.message, 'err'); }
+}
+async function lgSaveCV(k, v, i) {
+  const upd = l => { const c = new Set((l && l.cvSalles) || []); v ? c.add(k) : c.delete(k); return { ...DECOR0.logo, ...(l || {}), cvSalles: [...c] }; };
+  if (!$('dSpace').value) { deco.logo = upd(deco.logo); pushDeco(); say($('decoM'), 'Pensez à enregistrer le décor du hall.'); return; }
+  const d = { ...DECOR0, ...(state.decor || {}) }; d.logo = upd(d.logo);
+  try { const r = await send('decor', 'PUT', d); state.decor = { ...r.decor }; say($('decoM'), 'Salle du CV mise à jour : enregistré.', 'ok'); } catch (e) { i.checked = !v; say($('decoM'), e.message, 'err'); }
+}
 // ---------- Logo LZG en relief : réglages avec aperçu en direct ----------
 const lgSet = (k, v) => { deco.logo = { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, ...(deco.logo || {}), [k]: v };
   $('lgPosV').textContent = deco.logo.pos + ' %'; $('lgRotV').textContent = deco.logo.rot + '°'; $('lgTaV').textContent = deco.logo.taille + ' %'; $('lgReV').textContent = deco.logo.recul ? deco.logo.recul + ' cm' : 'contre le mur'; pushDeco(); };

@@ -325,7 +325,7 @@ function cvBlocks(t){return String(t||'').split(/\n\s*\n/).map(b=>b.split('\n').
 function cvGroupes(){return cvBlocks(CVD.competences).map(b=>({...b,obj:'',tags:b.lignes.join(',').replace(/^-\s*/gm,'').split(',').map(x=>x.replace(/^-\s*/,'').trim()).filter(Boolean).slice(0,6),lignes:[]}))}
 function cvSalles(){if(!CVD||!CVD.actif)return [];const out=[];
  for(const [k,nom] of CV_ROOMS){const has=k==='missions'?(cvBlocks(CVD.missions).length||cvGroupes().length):cvBlocks(k==='parcours'?CVD.parcours+'\n\n'+(CVD.formation||''):CVD[k]).length;if(!has)continue;
-  out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:{pistes:[],lien:'',aleatoire:false}}),porte:(CVD.portes&&CVD.portes[k])||'',intro:cvIntro(k)})}return out}
+  const hl=(HALL_DECOR&&HALL_DECOR.logo)||{};out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),logo:{...hl,on:(hl.cvSalles||[]).includes(k)},murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:{pistes:[],lien:'',aleatoire:false}}),porte:(CVD.portes&&CVD.portes[k])||'',intro:cvIntro(k)})}return out}
 // Fil conducteur du CV aux passions : la porte du fond annonce la salle suivante par une phrase de transition
 function filRouge(a,b){const n=(b.nom||'')+' '+(b.id||'');
  if(b.cv==='missions')return 'Du parcours au quotidien';if(b.cv==='projets')return 'Quand le métier devient création';
@@ -478,7 +478,7 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(['parquet','beton','marbre','damier'].includes(d.sol))o.sol=d.sol;
  if(['verriere','sombre','etoiles'].includes(d.plafond))o.plafond=d.plafond;
  if(/^#[0-9a-f]{6}$/i.test(d.plafCouleur||''))o.plafCouleur=d.plafCouleur;
- {const l=d.logo||{};o.logo={on:l.on===true,mur:['gauche','droite','fond','entree'].includes(l.mur)?l.mur:'gauche',pos:l.pos==null?50:Math.max(0,Math.min(100,+l.pos||0)),rot:Math.max(-180,Math.min(180,+l.rot||0)),taille:Math.max(40,Math.min(250,+l.taille||100)),recul:Math.max(0,Math.min(200,+l.recul||0)),couleur:(l.couleur==='neon'||/^#[0-9a-f]{6}$/i.test(l.couleur||''))?l.couleur:'origine'}}
+ {const l=d.logo||{};o.logo={on:l.on===true,mur:['gauche','droite','fond','entree'].includes(l.mur)?l.mur:'gauche',pos:l.pos==null?50:Math.max(0,Math.min(100,+l.pos||0)),rot:Math.max(-180,Math.min(180,+l.rot||0)),taille:Math.max(40,Math.min(250,+l.taille||100)),recul:Math.max(0,Math.min(200,+l.recul||0)),couleur:(l.couleur==='neon'||/^#[0-9a-f]{6}$/i.test(l.couleur||''))?l.couleur:'origine',cvSalles:Array.isArray(l.cvSalles)?l.cvSalles.filter(k=>['parcours','missions','projets'].includes(k)):[]}}
  o.realiste=d.realiste===true;o.solCire=d.solCire===true;o.cordons=d.cordons===true;o.details=d.details===true;
  if(['aucune','musee','galerie','vernissage','pluie','musique','nuit'].includes(d.ambiance))o.ambiance=d.ambiance;
  if(['seche','naturelle','grande','cathedrale'].includes(d.acoustique))o.acoustique=d.acoustique;if(isFinite(d.ambVol))o.ambVol=Math.max(0,Math.min(1,+d.ambVol));o.ambMix=d.ambMix===true;

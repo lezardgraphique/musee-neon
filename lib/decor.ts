@@ -6,7 +6,7 @@ const SOLS = ["parquet", "beton", "marbre", "damier"];
 const PLAFONDS = ["verriere", "sombre", "etoiles"];
 const NEONS = ["rose-cyan", "violet-vert", "orange-bleu", "rouge-or", "blanc"];
 export const DECOR0 = { mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1, murImage: "", plafondImage: "", voile: 0.55,
-  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", acoustique: "naturelle", ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: "gauche", pos: 50, rot: 0, taille: 100, recul: 0, couleur: "origine" }, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false } };
+  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", acoustique: "naturelle", ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: "gauche", pos: 50, rot: 0, taille: 100, recul: 0, couleur: "origine", cvSalles: [] }, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false } };
 const MODES = ["repeter", "miroir", "etirer"];
 // Habillage : une œuvre du musée (image servie par le site), jamais une adresse extérieure
 const IMG_OK = (v: unknown) => typeof v === "string" && /^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
@@ -67,6 +67,7 @@ export function cleanDecor(d: any): Decor {
       rot: Math.max(-180, Math.min(180, Math.round(Number(d.logo?.rot ?? 0)) || 0)),
       taille: Math.max(40, Math.min(250, Math.round(Number(d.logo?.taille ?? 100)) || 100)),
       recul: Math.max(0, Math.min(200, Math.round(Number(d.logo?.recul ?? 0)) || 0)),
+      cvSalles: Array.isArray(d.logo?.cvSalles) ? ["parcours", "missions", "projets"].filter((k) => d.logo.cvSalles.includes(k)) : [],
       couleur: d.logo?.couleur === "neon" || /^#[0-9a-f]{6}$/i.test(String(d.logo?.couleur ?? "")) ? d.logo.couleur : "origine",
     },
     playlist: cleanPlaylist(d.playlist),
