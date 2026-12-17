@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ne, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { artworks, comments, favorites, guestbook, guests, museum, profiles, visitLog } from "../../db/schema.js";
 import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
@@ -295,7 +295,7 @@ export default async (req: Request) => {
       await setSalles(next);
       // Les œuvres d'une salle supprimée rejoignent la première salle
       const ids = next.map((s: { id: string }) => s.id);
-      await db.update(artworks).set({ salle: "" }).where(sql`${artworks.salle} <> '' and not (${artworks.salle} = any(${ids}))`);
+      await db.update(artworks).set({ salle: "" }).where(ids.length ? and(ne(artworks.salle, ""), notInArray(artworks.salle, ids)) : ne(artworks.salle, ""));
       return json({ salles: next });
     }
     if (idStr && action === "decor" && m === "PUT") {
