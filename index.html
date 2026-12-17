@@ -326,6 +326,12 @@ function cvGroupes(){return cvBlocks(CVD.competences).map(b=>({...b,obj:'',tags:
 function cvSalles(){if(!CVD||!CVD.actif)return [];const out=[];
  for(const [k,nom] of CV_ROOMS){const has=k==='missions'?(cvBlocks(CVD.missions).length||cvGroupes().length):cvBlocks(k==='parcours'?CVD.parcours+'\n\n'+(CVD.formation||''):CVD[k]).length;if(!has)continue;
   out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:{pistes:[],lien:'',aleatoire:false}}),porte:(CVD.portes&&CVD.portes[k])||'',intro:cvIntro(k)})}return out}
+// Fil conducteur du CV aux passions : la porte du fond annonce la salle suivante par une phrase de transition
+function filRouge(a,b){const n=(b.nom||'')+' '+(b.id||'');
+ if(b.cv==='missions')return 'Du parcours au quotidien';if(b.cv==='projets')return 'Quand le métier devient création';
+ if(a&&a.cv&&!b.cv&&/dessin/i.test(n))return 'Avant les outils, il y avait le crayon…';
+ if(/dessin/i.test(n))return 'Tout commence par un trait';if(/black|noir|blanc/i.test(n))return 'Du trait à la lumière';if(/galerie|couleur|photo/i.test(n))return 'Puis la couleur s’est allumée';
+ return 'Suite de l’exposition'}
 // Texte de salle de l'aile CV : qui, quoi, et comment parcourir la salle
 // Sous-titre de porte : ce que contient la salle
 function cvSub(k){const n=(a,s,p)=>a+' '+(a>1?p:s);
@@ -900,7 +906,7 @@ function build(list){
   for(let z=ZS-2;z>-L+3;z-=STEP){const o=new THREE.Mesh(UP,am);o.rotation.x=-Math.PI/2;o.scale.set(.7,.7,1);o.position.set(0,.006,z-.9);S.add(o)}}
  // Porte « Suite de l'exposition » au fond d'une salle, vers la salle suivante
  const si=SALLE?salles.findIndex(x=>x.id===SALLE.id):-1,nx=si>=0?salles.slice(si+1).find(x=>expo(x).open):null;
- if(nx&&!textes.some(t=>(t.espace||'')===SALLE.id&&t.place==='fond-centre')){door(nx.nom,'Suite de l’exposition',nx.id,0,-L+.012,0,'#22e4ff',nx.porte||'');const g=doors[doors.length-1].parent;g.scale.setScalar(.7)}
+ if(nx&&!textes.some(t=>(t.espace||'')===SALLE.id&&t.place==='fond-centre')){door(nx.nom,filRouge(SALLE,nx),nx.id,0,-L+.012,0,'#22e4ff',nx.porte||'');const g=doors[doors.length-1].parent;g.scale.setScalar(.7)}
  // Aile CV, salle Parcours : frise lumineuse au sol et un objet sur socle à côté de chaque étape
  if(SALLE&&(SALLE.cv==='parcours'||SALLE.cv==='missions'))cvParcours(box,SALLE.cv==='parcours');
  // Agent de salle, près de l'entrée
@@ -1648,7 +1654,7 @@ window.__switch=async()=>{if(switching){again=true;return}switching=true;
 let HINT_HALL="Touchez une porte pour entrer dans une salle · touchez un écran pour voir mes autres sites · glissez pour regarder";
 manifest().then(list=>{const real=!!list,all=list||SAMPLES;
  if(!salles.length)salles=[{id:'galerie',nom:'Galerie',decor}];
- HALL_DECOR=decor;salles=[...salles.filter(x=>!x.cv),...cvSalles()];
+ HALL_DECOR=decor;salles=[...cvSalles(),...salles.filter(x=>!x.cv)]; // fil conducteur : le CV d'abord, puis les passions
  const first=salles[0].id;ofS=w=>salles.some(s=>s.id===w.salle)?w.salle:first;ALL=all;HALL_DECOR=decor;
  salles.forEach(sl=>{sl.n=sl.cv?cvWorks(sl.cv).length:all.filter(w=>ofS(w)===sl.id).length});
  // Expositions temporaires en cours ou à venir : annoncées en tête du diaporama de l'écran du hall
