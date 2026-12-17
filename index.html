@@ -676,13 +676,16 @@ function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const
  let bc,ph,lvl=1;if(BTx){if(BTx.last!==g.userData.bl){g.userData.bl=BTx.last;g.userData.bc=(g.userData.bc||0)+1;g.userData.beatNew=true}bc=g.userData.bc||0;ph=Math.min(1,(now-BTx.last)/1000/BTx.per);lvl=.35+BTx.lvl}
  else{const pl0=room.d&&room.d.playlist,beat=on?60/((pl0&&pl0.bpm)||100):2.6,bt=now/1000/beat;bc=Math.floor(bt);ph=bt%1;if(bc!==g.userData.bc){g.userData.bc=bc;g.userData.beatNew=true}}
  // Toutes les 8 temps, 2 temps de « scratch » : patte sur la platine, le disque va et vient
- const scratch=on&&bc%8<2,k=scratch?0:Math.floor(bc/2)%2;
+ // Moins de changements de pose (tous les 4 temps), scratch 2 temps sur 16 : des gestes posés plutôt qu'un clignotement
+ const scratch=on&&bc%16<2,k=scratch?0:Math.floor(bc/4)%2;
  if(P[1]){// fondu : la nouvelle pose apparaît par-dessus l'ancienne, qui reste pleine jusqu'à la fin du fondu (pas de transparence fantôme)
-  const kf=1-Math.exp(-dt*5),A=P[k],B=P[1-k];A.userData.w=Math.min(1,(A.userData.w??(k?0:1))+(1-(A.userData.w??(k?0:1)))*kf+.002);
+  const kf=1-Math.exp(-dt*8),A=P[k],B=P[1-k];A.userData.w=Math.min(1,(A.userData.w??(k?0:1))+(1-(A.userData.w??(k?0:1)))*kf+.002);
   const done=A.userData.w>.985;if(done)A.userData.w=1;B.userData.w=done?0:(B.userData.w>0?1:0);
   [[A,A.userData.w,3],[B,B.userData.w,2]].forEach(([p,w,ro])=>{p.visible=w>.01;p.children.forEach(m=>{m.renderOrder=ro;m.material.transparent=true;m.material.opacity=p===A?w:1})})}
  const V=g.userData.vin;if(on){V.forEach((v,i)=>{if(i===1&&scratch){v.rotation.y=(v.userData.r0??(v.userData.r0=v.rotation.y))+Math.sin(ph*Math.PI*2)*.7}else{if(i===1)v.userData.r0=undefined;v.rotation.y-=dt*2.4}})}
- P.forEach(c=>{if(c)c.position.y=c.userData.y0+(on?Math.pow(1-ph,2.2)*.03*lvl:0)}); // petit rebond sur chaque temps, plus fort quand les basses tapent
+  // Hochement continu : sur vos morceaux il suit les temps forts (montée douce, retombée amortie) ; sur un lecteur en ligne, simple balancement au tempo
+ {const tgt=!on?0:BTx?.028*lvl*Math.exp(-ph*3.2):.012*(1-Math.cos(ph*Math.PI*2));g.userData.by=(g.userData.by||0)+(tgt-(g.userData.by||0))*(1-Math.exp(-dt*(tgt>(g.userData.by||0)?22:9)));
+  P.forEach(c=>{if(c)c.position.y=c.userData.y0+g.userData.by})}
  const pg=g.userData.pg,want=Math.max(-.75,Math.min(.75,angD(Math.atan2(dx,dz)-g.rotation.y)));pg.rotation.y+=angD(want-pg.rotation.y)*(1-Math.exp(-dt*2.2));pg.rotation.z=0;
  // Notes : une nouvelle à chaque demi-temps, depuis une platine, qui monte en ondulant puis s'efface
  const N=g.userData.notes||(g.userData.notes=[]);const nb=g.userData.beatNew;g.userData.beatNew=false;if(on&&nb&&(scratch||Math.random()<.8)){g.userData.nt=now;
@@ -1452,7 +1455,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   if(h&&h.floor){const p=collide({x:h.floor.x,z:h.floor.z});pre.position.x=p.x;pre.position.z=p.z;pre.material.opacity=.45}else pre.material.opacity=0}
  if(now-staffT>50){staffT=now;if(animStaff(now))dirty=true}
  if(maily&&mailyAnim(now))dirty=true;
- if(now-(djAnim.t||0)>30||now<(djAnim.t||0)){djAnim.t=now;if(djAnim(now))dirty=true}
+ if(djAnim(now))dirty=true; // à chaque image : mouvements réguliers
  if(dirty)for(const v of staff){const dx=me.x-v.g.position.x,dz=me.z-v.g.position.z,d=Math.hypot(dx,dz),a=angD(Math.atan2(dx,dz)-v.yaw0),t=d<9?Math.max(-1,Math.min(1,a)):0;v.head.rotation.y+=(t-v.head.rotation.y)*.12;v.looks.rotation.y=v.head.rotation.y;if(v.faceMesh)v.faceMesh.rotation.y=0}
  if(dirty){const sp=path?me.v:Math.hypot(me.vx,me.vz);bob+=dt*sp*3.4;const by=sp>.3?Math.sin(bob)*.018:0;
   C.position.set(me.x,me.eye+by,me.z);C.lookAt(me.x+Math.sin(me.yaw)*Math.cos(me.pitch),me.eye+by+Math.sin(me.pitch),me.z+Math.cos(me.yaw)*Math.cos(me.pitch));
