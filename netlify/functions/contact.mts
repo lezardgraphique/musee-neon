@@ -4,6 +4,8 @@ import { addMessage } from "../../lib/cv.js";
 
 // Salle Contact : un visiteur écrit à l'artiste. Champ piège contre les robots, 3 messages par heure et par adresse.
 export default async (req: Request, context: Context) => {
+  const origin = req.headers.get("origin");
+  if (!origin || origin !== new URL(req.url).origin) return Response.json({ error: "Origine refusée" }, { status: 403 });
   const b = await req.json().catch(() => null);
   if (!b || b.site) return Response.json({ ok: true });
   const nom = String(b.nom ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
