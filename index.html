@@ -617,7 +617,7 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
   const rl=room.logoR;if(rl){rl.visible=l.on;rl.position.set(x,0,z);rl.rotation.y=lg.rotation.y;const sc=l.taille/100;rl.scale.set(sc,-sc,sc)}room.logoTone&&room.logoTone(d);room.logoColour&&room.logoColour(d);
   for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].logo)obstacles.splice(k,1);if(l.on){const r=.6*l.taille/100;obstacles.push({x0:x-r,x1:x+r,z0:z-r,z1:z+r,logo:true})}}
  // DJ panda aux platines de l'artiste : réglé comme le logo (mur, position, rotation, décalage, taille) ; dans le hall par défaut
- {const j=d.dj||(SALLE?{on:false}:{on:true,mur:'gauche',pos:90,rot:35,taille:100,recul:60});if(j.on&&!room.djG)djBuild();
+ {const j=d.dj||(SALLE?{on:false}:{on:true,mur:'fond',pos:84,rot:-20,taille:100,recul:110});if(j.on&&!room.djG)djBuild();
   if(room.djG){const g=room.djG,p=(j.pos??50)/100,off=.75+(j.recul||0)/100,RL=room.LEN-ZS;g.visible=!!j.on;let x,z,ry;
    if(j.mur==='gauche'||j.mur==='droite'){const sd=j.mur==='gauche'?-1:1;x=sd*(W/2-off);z=(ZS-1)+(-RL+1-(ZS-1))*p;ry=sd<0?Math.PI/2:-Math.PI/2}
    else if(j.mur==='fond'){x=-W/2+1.4+(W-2.8)*p;z=-RL+off;ry=0}else{x=W/2-1.4-(W-2.8)*p;z=ZS-off;ry=Math.PI}
