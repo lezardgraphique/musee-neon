@@ -85,6 +85,10 @@ Background: perfectly flat, uniform pure green (#00FF00) everywhere outside the 
 No text, no letters, no signature.`;
 const DJ_DEBOUT2 = `Same drawing, same panda DJ, same headphones and t-shirt, same pencil style, same size and position in the frame and the same flat pure green (#00FF00) background: now the panda raises one paw high in the air to the beat, the other paw still forward at waist height, head nodding, a big smile. Whole body visible from the ears to the feet. No table, no text, no signature.`;
 
+// Corps du DJ sans le bras avant (le bras est animé à part dans le musée)
+const DJ_SANS_BRAS = `Same drawing, exactly the same panda, same headphones, same t-shirt, same pencil style, same size and exact same position in the frame, same flat pure green (#00FF00) background.
+Only change: the arm that was bent forward at waist height is now hidden behind his back, so it is not visible at all; the t-shirt sleeve and the body side are drawn cleanly where the arm was. The other paw still holds the headphones. Do not move or resize anything else. No text, no signature.`;
+
 async function gen(parts: any[], ratio: string) {
   const ai = new GoogleGenAI({
     apiKey: process.env.NETLIFY_AI_GATEWAY_KEY,
@@ -184,13 +188,13 @@ export const config: Config = { path: "/api/personnel/:id", method: "GET" };
 // Le DJ panda : deux poses (aux platines, patte levée), créées une fois puis gardées
 async function dj(req: Request) {
   const store = getStore({ name: "portraits", consistency: "strong" });
-  const q = new URL(req.url).searchParams.get("v"), v = q === "2" || q === "3" || q === "4" ? q : "1";
+  const q = new URL(req.url).searchParams.get("v"), v = q === "2" || q === "3" || q === "4" || q === "5" ? q : "1";
   const key = `personnel-dj-panda-${v}.png`;
   if (await store.getMetadata(key)) return Response.json({ key }, { headers: { "cache-control": "public, max-age=300" } });
   const lk = `verrou-dj-${v}`, lt = Number((await store.getMetadata(lk))?.metadata?.t ?? 0);
   if (Date.now() - lt < 180_000) return Response.json({ pending: true }, { status: 202 });
   let base: string | null = null;
-  if (v === "2" || v === "4") {
+  if (v === "2" || v === "4" || v === "5") {
     const src = `personnel-dj-panda-${v === "2" ? 1 : 3}.png`;
     if (!(await store.getMetadata(src))) return Response.json({ pending: true }, { status: 202 });
     const r = await fetch(new URL(`/.netlify/images?url=${encodeURIComponent("/api/portrait/" + src)}&w=720&fm=jpg&q=82`, req.url));
@@ -202,6 +206,7 @@ async function dj(req: Request) {
     const img =
       v === "3" ? await gen([{ inlineData: { mimeType: "image/jpeg", data: PANDA_REF } }, { text: DJ_DEBOUT }], "9:16")
       : v === "4" ? await gen([{ inlineData: { mimeType: "image/jpeg", data: base! } }, { text: DJ_DEBOUT2 }], "9:16")
+      : v === "5" ? await gen([{ inlineData: { mimeType: "image/jpeg", data: base! } }, { text: DJ_SANS_BRAS }], "9:16")
       : base ? await gen([{ inlineData: { mimeType: "image/jpeg", data: base } }, { text: DJ2 }], "4:3")
       : await gen([{ inlineData: { mimeType: "image/jpeg", data: PANDA_REF } }, { inlineData: { mimeType: "image/jpeg", data: DJ_REF } }, { text: DJ }], "4:3");
     const bytes = Buffer.from(img.data, "base64");
