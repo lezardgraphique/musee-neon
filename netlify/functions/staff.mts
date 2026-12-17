@@ -75,6 +75,16 @@ Background: perfectly flat, uniform pure green (#00FF00) everywhere outside the 
 No text, no letters, no signature, a single panda only.`;
 const DJ2 = `Same drawing, same panda DJ, same DJ table and turntables, same pencil style, same framing and the same flat pure green (#00FF00) background: now the panda raises one paw high in the air to the beat, the other paw still on the turntable, head nodding, a big smile. No text, no signature.`;
 
+// DJ panda en entier (sans table : la cabine est en 3D dans le musée)
+const DJ_DEBOUT = `The attached image is a graphite pencil drawing by the artist Thomas of a smiling giant panda (his own artwork).
+Draw THIS same panda as a happy DJ, whole body visible from the tips of the ears to the feet, standing upright on its hind legs like a person, facing the viewer, centred, with a little margin above and below.
+He wears big over-ear headphones (one paw lightly holding one ear cup), a dark t-shirt, and his other arm is bent forward with the paw at waist height, as if touching an invisible turntable in front of him. Head slightly tilted, eyes half-closed, smiling, enjoying the music.
+Same graphite pencil technique as the drawing (soft hatching, smudged shading, fine outlines, light paper tones), greyscale with only a very light touch of pink and cyan neon on the headphones.
+No table, no turntables, no objects: only the panda. The figure is fully opaque.
+Background: perfectly flat, uniform pure green (#00FF00) everywhere outside the panda, no paper texture, no shadow, no floor line.
+No text, no letters, no signature.`;
+const DJ_DEBOUT2 = `Same drawing, same panda DJ, same headphones and t-shirt, same pencil style, same size and position in the frame and the same flat pure green (#00FF00) background: now the panda raises one paw high in the air to the beat, the other paw still forward at waist height, head nodding, a big smile. Whole body visible from the ears to the feet. No table, no text, no signature.`;
+
 async function gen(parts: any[], ratio: string) {
   const ai = new GoogleGenAI({
     apiKey: process.env.NETLIFY_AI_GATEWAY_KEY,
@@ -174,14 +184,14 @@ export const config: Config = { path: "/api/personnel/:id", method: "GET" };
 // Le DJ panda : deux poses (aux platines, patte levée), créées une fois puis gardées
 async function dj(req: Request) {
   const store = getStore({ name: "portraits", consistency: "strong" });
-  const v = new URL(req.url).searchParams.get("v") === "2" ? "2" : "1";
+  const q = new URL(req.url).searchParams.get("v"), v = q === "2" || q === "3" || q === "4" ? q : "1";
   const key = `personnel-dj-panda-${v}.png`;
   if (await store.getMetadata(key)) return Response.json({ key }, { headers: { "cache-control": "public, max-age=300" } });
   const lk = `verrou-dj-${v}`, lt = Number((await store.getMetadata(lk))?.metadata?.t ?? 0);
   if (Date.now() - lt < 180_000) return Response.json({ pending: true }, { status: 202 });
   let base: string | null = null;
-  if (v === "2") {
-    const src = "personnel-dj-panda-1.png";
+  if (v === "2" || v === "4") {
+    const src = `personnel-dj-panda-${v === "2" ? 1 : 3}.png`;
     if (!(await store.getMetadata(src))) return Response.json({ pending: true }, { status: 202 });
     const r = await fetch(new URL(`/.netlify/images?url=${encodeURIComponent("/api/portrait/" + src)}&w=720&fm=jpg&q=82`, req.url));
     if (!r.ok) return Response.json({ pending: true }, { status: 202 });
@@ -189,8 +199,10 @@ async function dj(req: Request) {
   }
   await store.set(lk, "1", { metadata: { t: Date.now() } });
   try {
-    const img = base
-      ? await gen([{ inlineData: { mimeType: "image/jpeg", data: base } }, { text: DJ2 }], "4:3")
+    const img =
+      v === "3" ? await gen([{ inlineData: { mimeType: "image/jpeg", data: PANDA_REF } }, { text: DJ_DEBOUT }], "9:16")
+      : v === "4" ? await gen([{ inlineData: { mimeType: "image/jpeg", data: base! } }, { text: DJ_DEBOUT2 }], "9:16")
+      : base ? await gen([{ inlineData: { mimeType: "image/jpeg", data: base } }, { text: DJ2 }], "4:3")
       : await gen([{ inlineData: { mimeType: "image/jpeg", data: PANDA_REF } }, { inlineData: { mimeType: "image/jpeg", data: DJ_REF } }, { text: DJ }], "4:3");
     const bytes = Buffer.from(img.data, "base64");
     await store.set(key, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, { metadata: { contentType: img.mime } });
