@@ -677,7 +677,7 @@ function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const
  if(P[1]){P[0].visible=!k;P[1].visible=!!k}
  const V=g.userData.vin;if(on){V.forEach((v,i)=>{if(i===1&&scratch){v.userData.sc=(v.userData.sc||0)+dt*14;v.rotation.y=(v.userData.r0??(v.userData.r0=v.rotation.y))+Math.sin(v.userData.sc)*.7}else{if(i===1)v.userData.r0=undefined;v.rotation.y-=dt*3.5}})}
  P.forEach(c=>{if(c)c.position.y=c.userData.y0+(on?Math.abs(Math.sin(ph*Math.PI))*.025:0)});
- const pg=g.userData.pg,want=angD(Math.atan2(dx,dz)-g.rotation.y);pg.rotation.y+=angD(want-pg.rotation.y)*.35;pg.rotation.z+=((scratch?Math.sin(now/90)*.035+.05:0)-pg.rotation.z)*.2;
+ const pg=g.userData.pg,want=angD(Math.atan2(dx,dz)-g.rotation.y);pg.rotation.y+=angD(want-pg.rotation.y)*.35;pg.rotation.z=0;
  // Notes : une nouvelle à chaque demi-temps, depuis une platine, qui monte en ondulant puis s'efface
  const N=g.userData.notes||(g.userData.notes=[]);if(on&&now-(g.userData.nt||0)>(scratch?160:260)){g.userData.nt=now;
   const ch=['♪','♫','♬','♩'][Math.random()*4|0],col=['#ff2d95','#22e4ff','#b46bff','#ffd23f'][Math.random()*4|0],side=scratch?1:(Math.random()<.5?-1:1);
