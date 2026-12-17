@@ -654,41 +654,29 @@ function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.pose
  // Le panda, détouré au-dessus de la table (la cabine cache le reste), derrière les platines
  const pg=new THREE.Group();pg.position.z=-.48;g.add(pg);g.userData.pg=pg;const pgc=mir(pg);bx(1.6,.2,.5,body,0,.1,-.62); // estrade : le DJ est un peu surélevé, ses pattes arrivent au niveau des platines
  // Le panda en entier, debout derrière la cabine (ses jambes passent derrière le meuble)
- const add=(v,c)=>{if(room!==r0||!g.parent)return;const o=c.c,W0=o.width,hh=o.height,pad=c.pad||0;
+ const add=(v,c,ref)=>{if(room!==r0||!g.parent)return;const o=c.c,W0=o.width,hh=o.height,pad=c.pad||0;
   // Panda : façade dessinée à peine bombée, tranche fine ; il se tourne toujours vers le visiteur, comme un personnage
-  const mpx=1.78/(hh-2*pad),w=W0*mpx,h=hh*mpx,t=new THREE.CanvasTexture(o);t.anisotropy=maxAniso;
+  // ref : autre dessin de la même série, pour garder la même échelle et la même place (pieds et corps immobiles d'une pose à l'autre)
+  const R=ref||c,mpx=1.78/(R.h-2*(R.pad||0))*(R.iw/c.iw),w=W0*mpx,h=hh*mpx,t=new THREE.CanvasTexture(o);t.anisotropy=maxAniso;
   const [sc,sg]=cv(W0,hh);sg.drawImage(o,0,0);sg.globalCompositeOperation='source-in';sg.fillStyle='#fff';sg.fillRect(0,0,W0,hh);const sil=new THREE.CanvasTexture(sc);
   const geo=new THREE.PlaneGeometry(w,h,28,1),pa=geo.attributes.position;for(let i=0;i<pa.count;i++){const x=pa.getX(i)/(w/2);pa.setZ(i,-.07*x*x)}geo.computeVertexNormals();
-  const pose=new THREE.Group();pose.userData.dj=true;pose.position.y=pose.userData.y0=.2+h/2-pad*mpx;pose.visible=v===1;
+  const pose=new THREE.Group();pose.userData.dj=true;pose.position.y=pose.userData.y0=ref?.2+(R.h/2-(R.pad||0))*mpx*c.iw/R.iw+((R.y0+R.h/2)/R.iw-(c.y0+hh/2)/c.iw)*c.iw*mpx:.2+h/2-pad*mpx;if(ref)pose.position.x=((c.x0+W0/2)/c.iw-(R.x0+R.w/2)/R.iw)*c.iw*mpx;pose.visible=v===1;
   // dos : silhouette sombre très proche, pour une tranche fine et douce au lieu d'un empilement de couches
   {const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:sil,alphaTest:.5,side:THREE.DoubleSide,color:0x2a272e,toneMapped:false}));m.position.z=-.012;pose.add(m)}
   const front=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,toneMapped:false,color:0xf2efe9,side:THREE.DoubleSide}));front.position.z=.002;pose.add(front);
   g.userData.pg.add(pose);g.userData.poses[v-1]=pose;(g.userData.pm||(g.userData.pm=[]))[v-1]=mir(pose,pgc);dirty=true};
- // Bras avant articulé (épaule + avant-bras), découpé dans le dessin d'origine et posé sur le corps dessiné sans ce bras
- const addArm=(c5,c3)=>{const pose=g.userData.poses[0];if(room!==r0||!pose||g.userData.arm)return;
-  const f5=c5.iw/768,f3=c3.iw/768,P5=c5.pad||0,P3=c3.pad||0,mpx=1.78/(c5.h-2*P5),hw=c5.w*mpx/2,k=f5*mpx;
-  const L=(ix,iy)=>[(ix*f5-c5.x0+P5-c5.w/2)*mpx,(c5.h/2-(iy*f5-c5.y0+P5))*mpx];// pixel du dessin (768 de large) -> repère de la pose
-  const piece=(poly,pv,fx,z,ro)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;poly.forEach(([x,y])=>{x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)});x0-=4;y0-=4;x1+=4;y1+=4;
-   const cw=Math.ceil((x1-x0)*f3),chh=Math.ceil((y1-y0)*f3),[c,x]=cv(cw,chh);
-   x.filter='blur(1.2px)';x.fillStyle='#fff';x.beginPath();poly.forEach(([px,py],i)=>x[i?'lineTo':'moveTo']((px-x0)*f3,(py-y0)*f3));x.closePath();x.fill();x.filter='none';
-   // bout du côté du coude en fondu : il se fond dans le coude quand l'avant-bras tourne
-   if(fx){const gr=x.createLinearGradient((fx[0]-x0)*f3,0,(fx[1]-x0)*f3,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'#000');x.globalCompositeOperation='destination-out';x.fillStyle=gr;x.fillRect(0,0,cw,chh)}
-   x.globalCompositeOperation='source-in';x.drawImage(c3.c,x0*f3-c3.x0+P3,y0*f3-c3.y0+P3,cw,chh,0,0,cw,chh);
-   const t=new THREE.CanvasTexture(c);t.anisotropy=maxAniso;const W=(x1-x0)*k,H=(y1-y0)*k,ctr=L((x0+x1)/2,(y0+y1)/2),p0=L(pv[0],pv[1]);
-   // même léger bombé que le corps, calculé à la position de repos
-   const geo=new THREE.PlaneGeometry(W,H,14,2),pa=geo.attributes.position;for(let i=0;i<pa.count;i++){const xr=ctr[0]+pa.getX(i);pa.setZ(i,-.07*(xr/hw)**2)}geo.computeVertexNormals();
-   const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.03,depthWrite:false,toneMapped:false,color:0xf2efe9,side:THREE.DoubleSide}));m.renderOrder=ro;m.position.set(ctr[0]-p0[0],ctr[1]-p0[1],0);
-   const b=new THREE.Group();b.position.set(p0[0],p0[1],z);b.add(m);pose.add(b);return b};
-  const A=DJ_ARM,U=piece(A.U,A.sh,null,.006,2.4),F=piece(A.F,A.el,[588,636],.01,2.5),pm=(g.userData.pm||[])[0];
-  if(pm){mir(U,pm);mir(F,pm)}g.userData.arm={U,F,sh:L(...A.sh),el:L(...A.el),st:{u:0,f:0,s:1}};dirty=true};
+ // Pose « patte levée » : le dessin de la patte levée, où l'autre bras est remplacé par celui du corps principal (le long du corps, sous la manche).
+ // Les deux dessins viennent du même original et se superposent au pixel près ; la zone du bras est fondue en douceur.
+ const withArm=(c4,c5)=>{const [o,x]=cv(c4.w,c4.h);x.drawImage(c4.c,0,0);const [m,mg]=cv(c4.w,c4.h),f=c4.iw/768,P=c4.pad||0;
+  mg.filter='blur('+Math.round(10*f)+'px)';mg.fillStyle='#fff';mg.beginPath();DJ_ARM.forEach(([px,py],i)=>mg[i?'lineTo':'moveTo'](px*f-c4.x0+P,py*f-c4.y0+P));mg.closePath();mg.fill();mg.filter='none';
+  x.globalCompositeOperation='destination-out';x.drawImage(m,0,0);mg.globalCompositeOperation='source-in';mg.drawImage(c5.c,c5.x0-(c5.pad||0)-c4.x0+P,c5.y0-(c5.pad||0)-c4.y0+P);
+  x.globalCompositeOperation='source-over';x.drawImage(m,0,0);return Object.assign({},c4,{c:o})};
  let tries=0;const get=v=>fetch('/api/personnel/dj?v='+v).then(r=>r.json()),load=v=>get(v+2).then(d=>{if(room!==r0)return;if(d.key)cutout(d.key,'panda').then(c=>{add(v,c);if(v===1)load(2)});else if(++tries<24)setTimeout(()=>load(v),15000)}).catch(()=>{});
- // Pose principale : le corps sans bras avant + le bras animé à part ; à défaut, le dessin d'origine tel quel
+ // Pose principale : le dessin avec le bras avant le long du corps, immobile ; à défaut, le dessin d'origine tel quel
  Promise.all([get(5),get(3)]).then(([a,b])=>{if(room!==r0)return;if(!a.key||!b.key)return load(1);
-  return Promise.all([cutout(a.key,'panda'),cutout(b.key,'panda')]).then(([c5,c3])=>{add(1,c5);addArm(c5,c3);load(2)})}).catch(()=>load(1))}
-// Contours du bras dans le dessin d'origine (pixels sur 768 de large) : haut du bras sous la manche, avant-bras jusqu'à la patte ; pivots à l'épaule et au coude
-const DJ_ARM={sh:[610,560],el:[622,676],
- U:[[540,591],[565,572],[605,556],[645,549],[660,553],[674,590],[681,630],[678,670],[668,700],[645,721],[610,728],[588,716],[578,670],[563,620],[548,602]],
- F:[[369,656],[388,640],[420,630],[450,619],[470,605],[505,598],[540,590],[575,585],[636,590],[640,724],[610,726],[565,716],[530,707],[500,702],[480,716],[460,733],[440,745],[415,749],[388,741],[372,718],[366,682]]};
+  return cutout(a.key,'panda').then(c5=>{add(1,c5);const two=()=>get(4).then(d=>{if(room!==r0)return;if(d.key)return cutout(d.key,'panda').then(c4=>add(2,withArm(c4,c5),c5));if(++tries<24)setTimeout(two,15000)});return two()})}).catch(()=>load(1))}
+// Zone du bras avant (pixels sur 768 de large) reprise du dessin « bras le long du corps » dans la pose patte levée
+const DJ_ARM=[[360,650],[420,600],[540,560],[600,545],[650,540],[720,560],[720,800],[600,800],[480,790],[360,780]];
 // Notes de musique au néon qui s'échappent des platines quand le son joue
 function noteTex(ch,col){const k=ch+col;noteTex.c=noteTex.c||{};if(noteTex.c[k])return noteTex.c[k];const [c,x]=cv(128,128);x.font='bold 96px "Segoe UI Symbol","Noto Sans Symbols 2",serif';x.textAlign='center';x.textBaseline='middle';
  x.shadowColor=col;x.shadowBlur=18;x.fillStyle=col;x.fillText(ch,64,68);x.fillText(ch,64,68);x.shadowBlur=4;x.fillStyle="#fff";x.globalAlpha=.6;x.fillText(ch,64,68);return noteTex.c[k]=new THREE.CanvasTexture(c)}
@@ -712,17 +700,6 @@ function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const
   const P2=g.userData.ph*Math.PI*2,am=on?(BTx?.55+.45*lvl:.8):.35,t=now/1000;g.userData.am=(g.userData.am||am)+(am-(g.userData.am||am))*(1-Math.exp(-dt*2));const A=g.userData.am;
   const sw=on?Math.sin(P2/2)*.022*A:Math.sin(t*.6)*.008,br=on?(1-Math.cos(P2))*.5:(Math.sin(t*1.7)*.5+.5),hb=on?.018*A*br:0;
   P.forEach(c=>{if(!c)return;c.position.y=c.userData.y0+hb;c.rotation.z=sw;c.scale.set(1+.004*Math.sin(P2+1)*A,1+(on?.009*A*br:.007*Math.sin(t*1.7)),1)})}
- // Bras : la patte règle la table de mixage (crossfader puis boutons), frotte vers le disque de droite pendant le scratch,
- // et revient à sa place avant la patte levée (le dessin de cette pose a le bras au même endroit)
- // Gestes courts autour de la pose dessinée (glissés et petites rotations) pour ne jamais déformer le dessin
- const AR=g.userData.arm;if(AR){const u=AR.st,W2=ph*Math.PI*2,b16=bc%16;let tu=0,tf=0,tx=0,ty=0;
-  if(scratch){tx=.05+.035*Math.sin(W2);ty=-.012;tf=.05+.03*Math.sin(W2);tu=.02}
-  else if(on&&b16<4){tx=.03*Math.sin(W2);tf=.015*Math.sin(W2)}
-  else if(on&&b16<8){tf=.03+.04*Math.max(0,Math.sin(W2*2));ty=-.01*Math.abs(Math.sin(W2*2));tu=.01}
-  else if(!on)tf=.02*Math.sin(now/1000*.9);
-  const kk=1-Math.exp(-dt*(scratch?10:6));u.u+=(tu-u.u)*kk;u.f+=(tf-u.f)*kk;u.x=(u.x||0)+(tx-(u.x||0))*kk;u.y=(u.y||0)+(ty-(u.y||0))*kk;
-  const ex=AR.el[0]-AR.sh[0],ey=AR.el[1]-AR.sh[1],cu=Math.cos(u.u),su=Math.sin(u.u);AR.U.rotation.z=u.u;
-  AR.F.position.x=AR.sh[0]+ex*cu-ey*su+u.x;AR.F.position.y=AR.sh[1]+ex*su+ey*cu+u.y;AR.F.rotation.z=u.u+u.f;AR.F.scale.x=1;AR.F.position.z=.01;AR.U.position.z=.006}
  const pg=g.userData.pg,want=Math.max(-.75,Math.min(.75,angD(Math.atan2(dx,dz)-g.rotation.y)));pg.rotation.y+=angD(want-pg.rotation.y)*(1-Math.exp(-dt*2.2));pg.rotation.z=0;
  // Notes : une nouvelle à chaque demi-temps, depuis une platine, qui monte en ondulant puis s'efface
  const N=g.userData.notes||(g.userData.notes=[]);const nb=g.userData.beatNew;g.userData.beatNew=false;if(on&&nb&&(scratch||Math.random()<.8)){g.userData.nt=now;
