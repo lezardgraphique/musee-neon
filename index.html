@@ -622,15 +622,19 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
    if(j.mur==='gauche'||j.mur==='droite'){const sd=j.mur==='gauche'?-1:1;x=sd*(W/2-off);z=(ZS-1)+(-RL+1-(ZS-1))*p;ry=sd<0?Math.PI/2:-Math.PI/2}
    else if(j.mur==='fond'){x=-W/2+1.4+(W-2.8)*p;z=-RL+off;ry=0}else{x=W/2-1.4-(W-2.8)*p;z=ZS-off;ry=Math.PI}
    const sc=(j.taille||100)/100;g.position.set(x,0,z);g.rotation.y=ry+(j.rot||0)*Math.PI/180;g.scale.setScalar(sc);g.userData.y0=0;
+   if(room.djR){const rr=room.djR;rr.visible=!!j.on;rr.position.set(x,0,z);rr.rotation.y=g.rotation.y;rr.scale.set(sc,-sc,sc)}
    for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].dj)obstacles.splice(k,1);if(j.on){const r=1.1*sc;obstacles.push({x0:x-r,x1:x+r,z0:z-r,z1:z+r,dj:true})}}}
  if(window.__ambiance)window.__ambiance(d.ambiance,d.playlist,d);
  room.d=d;placeAll(d);dirty=true}
 // Le DJ : deux poses détourées (aux platines, patte levée) qui alternent au rythme quand la musique joue, plus lentement sinon
 function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.poses=[];g.userData.vin=[];const r0=room;
+ // Reflet sur le sol ciré : copie inversée de la cabine, des disques et du panda, tenue à jour à chaque image
+ const rr=new THREE.Group();rr.visible=false;room.reflGrp.add(rr);room.djR=rr;const pairs=g.userData.mir=[];
+ const mir=(o,par)=>{const c=o.clone();c.traverse(x=>x.renderOrder=-2);(par||rr).add(c);pairs.push([o,c]);return c};
  const sh=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.4,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.scale.set(1.25,.55,1);sh.position.y=.004;g.add(sh);
  const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xff2d95,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));glow.position.set(0,1.45,-1.0);g.add(glow);
  // Cabine en volume : meuble sombre liseré de néon, deux platines blanches comme le dessin, table de mixage, vinyles qui tournent
- const bx=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(UB,m);o.scale.set(w,h,d);o.position.set(x,y,z);g.add(o);return o};
+ const bx=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(UB,m);o.scale.set(w,h,d);o.position.set(x,y,z);g.add(o);mir(o);return o};
  const body=std({color:0x17131f,roughness:.55,metalness:.25}),top=std({color:0x2a2434,roughness:.4,metalness:.3}),paper=std({color:0xe4e0d8,roughness:.85}),dark=std({color:0x1c1a20,roughness:.5}),
   pink=new THREE.MeshBasicMaterial({color:0xff2d95,toneMapped:false}),cyan=new THREE.MeshBasicMaterial({color:0x22e4ff,toneMapped:false});
  bx(2,.92,.7,body,0,.46,0);bx(2.06,.05,.76,top,0,.945,0);bx(2,.022,.02,pink,0,.9,.362);bx(2,.018,.02,cyan,0,.06,.352);
@@ -638,7 +642,7 @@ function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.pose
  const DL=new THREE.TextureLoader(),dtex=u=>{const t=DL.load(u,()=>{dirty=true});t.anisotropy=maxAniso;return t};
  const dmat=(map)=>std({map,color:0xffffff,roughness:.9,metalness:0}),side=std({color:0xe2ded6,roughness:.9});
  const ttTop=[dtex('/dj/platine-g.jpg'),dtex('/dj/platine-d.jpg')],ttFace=dtex('/dj/face-platine.jpg'),mxTop=dtex('/dj/mixage.jpg'),mxFace=dtex('/dj/face-mixage.jpg');
- const unit=(w,h,d,top,face,x)=>{const o=new THREE.Mesh(UB,[side,side,dmat(top),side,dmat(face),side]);o.scale.set(w,h,d);o.position.set(x,.97+h/2,0);g.add(o);return o};
+ const unit=(w,h,d,top,face,x)=>{const o=new THREE.Mesh(UB,[side,side,dmat(top),side,dmat(face),side]);o.scale.set(w,h,d);o.position.set(x,.97+h/2,0);g.add(o);mir(o);return o};
  unit(.58,.07,.46,ttTop[0],ttFace,-.62);unit(.58,.07,.46,ttTop[1],ttFace,.62);unit(.42,.085,.46,mxTop,mxFace,0);
  // Plateaux : le disque dessiné (plateau de gauche, le plus net) découpé en rond, qui tourne quand la musique joue
  {const im=new Image();im.onload=()=>{if(room!==r0)return;const [c,x]=cv(512,512);x.save();x.beginPath();x.arc(256,256,254,0,7);x.clip();
@@ -646,9 +650,9 @@ function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.pose
    x.fillStyle='rgba(255,45,149,.75)';x.beginPath();x.arc(256,256,34,0,7);x.fill();x.fillStyle='#222';x.beginPath();x.arc(256,256,5,0,7);x.fill();
    const t=new THREE.CanvasTexture(c);t.anisotropy=maxAniso;
    [[-.62,.41,.515,1],[.62,.44,.53,-1]].forEach(([sx,u,v,flip])=>{const d=new THREE.Mesh(new THREE.CircleGeometry(.2,48),std({map:t,roughness:.75}));d.rotation.x=-Math.PI/2;
-    const p=new THREE.Group();p.position.set(sx+(u-.5)*.58,1.041,(v-.5)*.46);p.add(d);if(flip<0)d.scale.x=-1;g.add(p);g.userData.vin.push(p)});dirty=true};im.src='/dj/platine-g.jpg'}
+    const p=new THREE.Group();p.position.set(sx+(u-.5)*.58,1.041,(v-.5)*.46);p.add(d);if(flip<0)d.scale.x=-1;g.add(p);g.userData.vin.push(p);mir(p)});dirty=true};im.src='/dj/platine-g.jpg'}
  // Le panda, détouré au-dessus de la table (la cabine cache le reste), derrière les platines
- const pg=new THREE.Group();pg.position.z=-.48;g.add(pg);g.userData.pg=pg;bx(1.6,.2,.5,body,0,.1,-.62); // estrade : le DJ est un peu surélevé, ses pattes arrivent au niveau des platines
+ const pg=new THREE.Group();pg.position.z=-.48;g.add(pg);g.userData.pg=pg;const pgc=mir(pg);bx(1.6,.2,.5,body,0,.1,-.62); // estrade : le DJ est un peu surélevé, ses pattes arrivent au niveau des platines
  // Le panda en entier, debout derrière la cabine (ses jambes passent derrière le meuble)
  const add=(v,c)=>{if(room!==r0||!g.parent)return;const o=c.c,W0=o.width,hh=o.height,pad=c.pad||0;
   // Panda : façade dessinée à peine bombée, tranche fine ; il se tourne toujours vers le visiteur, comme un personnage
@@ -659,7 +663,7 @@ function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.pose
   // dos : silhouette sombre très proche, pour une tranche fine et douce au lieu d'un empilement de couches
   {const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:sil,alphaTest:.5,side:THREE.DoubleSide,color:0x2a272e,toneMapped:false}));m.position.z=-.012;pose.add(m)}
   const front=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,toneMapped:false,color:0xf2efe9,side:THREE.DoubleSide}));front.position.z=.002;pose.add(front);
-  g.userData.pg.add(pose);g.userData.poses[v-1]=pose;dirty=true};
+  g.userData.pg.add(pose);g.userData.poses[v-1]=pose;mir(pose,pgc);dirty=true};
  let tries=0;const load=v=>fetch('/api/personnel/dj?v='+(v+2)).then(r=>r.json()).then(d=>{if(room!==r0)return;if(d.key)cutout(d.key,'panda').then(c=>{add(v,c);if(v===1)load(2)});else if(++tries<24)setTimeout(()=>load(v),15000)}).catch(()=>{});load(1)}
 // Notes de musique au néon qui s'échappent des platines quand le son joue
 function noteTex(ch,col){const k=ch+col;noteTex.c=noteTex.c||{};if(noteTex.c[k])return noteTex.c[k];const [c,x]=cv(128,128);x.font='bold 96px "Segoe UI Symbol","Noto Sans Symbols 2",serif';x.textAlign='center';x.textBaseline='middle';
@@ -679,6 +683,7 @@ function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const
   const ch=['♪','♫','♬','♩'][Math.random()*4|0],col=['#ff2d95','#22e4ff','#b46bff','#ffd23f'][Math.random()*4|0],side=scratch?1:(Math.random()<.5?-1:1);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:noteTex(ch,col),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
   sp.position.set(side*.62+(Math.random()-.5)*.25,1.12,(Math.random()-.5)*.2);const s0=.24+Math.random()*.1;sp.scale.set(s0,s0,1);sp.userData={t:0,life:1.8+Math.random()*.8,sw:Math.random()*6,vx:(Math.random()-.5)*.18,s0};g.add(sp);N.push(sp)}
+ (g.userData.mir||[]).forEach(([o,c])=>{c.visible=o.visible;c.position.copy(o.position);c.rotation.copy(o.rotation)});
  for(let i=N.length-1;i>=0;i--){const sp=N[i],u=sp.userData;u.t+=dt;const f=u.t/u.life;sp.position.y+=dt*.42;sp.position.x+=dt*u.vx+Math.sin(u.t*3+u.sw)*dt*.12;
   sp.material.opacity=f<.15?f/.15:Math.max(0,1-(f-.15)/.85);const sc=u.s0*(1+f*.5);sp.scale.set(sc,sc,1);if(f>=1){g.remove(sp);sp.material.dispose();N.splice(i,1)}}
  return true}
