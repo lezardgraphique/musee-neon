@@ -626,15 +626,35 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  if(window.__ambiance)window.__ambiance(d.ambiance,d.playlist,d);
  room.d=d;placeAll(d);dirty=true}
 // Le DJ : deux poses détourées (aux platines, patte levée) qui alternent au rythme quand la musique joue, plus lentement sinon
-function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.poses=[];const r0=room;
- const sh=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.35,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.scale.set(1.15,.45,1);sh.position.y=.004;g.add(sh);
- const glow=new THREE.Mesh(new THREE.PlaneGeometry(3.2,2.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xff2d95,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));glow.position.set(0,1.1,-.08);g.add(glow);
- const add=(v,c)=>{if(room!==r0||!g.parent)return;const mpx=2.05/(c.h-2*(c.pad||0)),w=c.c.width*mpx,h=c.c.height*mpx,t=new THREE.CanvasTexture(c.c);t.anisotropy=maxAniso;
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,toneMapped:false,color:0xf2efe9,side:THREE.DoubleSide}));m.position.y=m.userData.y0=h/2-(c.pad||0)*mpx;m.userData.dj=true;m.visible=v===1;g.add(m);g.userData.poses[v-1]=m;dirty=true};
+function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.poses=[];g.userData.vin=[];const r0=room;
+ const sh=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.4,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.scale.set(1.25,.55,1);sh.position.y=.004;g.add(sh);
+ const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xff2d95,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));glow.position.set(0,1.45,-.45);g.add(glow);
+ // Cabine en volume : meuble sombre liseré de néon, deux platines blanches comme le dessin, table de mixage, vinyles qui tournent
+ const bx=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(UB,m);o.scale.set(w,h,d);o.position.set(x,y,z);g.add(o);return o};
+ const body=std({color:0x17131f,roughness:.55,metalness:.25}),top=std({color:0x2a2434,roughness:.4,metalness:.3}),paper=std({color:0xe4e0d8,roughness:.85}),dark=std({color:0x1c1a20,roughness:.5}),
+  pink=new THREE.MeshBasicMaterial({color:0xff2d95,toneMapped:false}),cyan=new THREE.MeshBasicMaterial({color:0x22e4ff,toneMapped:false});
+ bx(2,.92,.7,body,0,.46,0);bx(2.06,.05,.76,top,0,.945,0);bx(2,.022,.02,pink,0,.9,.362);bx(2,.018,.02,cyan,0,.06,.352);
+ const vinT=(()=>{const [c,x]=cv(256,256);x.fillStyle='#0c0b0f';x.beginPath();x.arc(128,128,127,0,7);x.fill();x.strokeStyle='rgba(255,255,255,.07)';for(let r=40;r<124;r+=3){x.lineWidth=1;x.beginPath();x.arc(128,128,r,0,7);x.stroke()}
+  x.fillStyle='#ff2d95';x.beginPath();x.arc(128,128,36,0,7);x.fill();x.fillStyle='#22e4ff';x.fillRect(118,104,20,10);x.fillStyle='#111';x.beginPath();x.arc(128,128,4,0,7);x.fill();const t=new THREE.CanvasTexture(c);t.anisotropy=maxAniso;return t})();
+ for(const sx of [-.62,.62]){bx(.58,.07,.48,paper,sx,1.005,0);
+  const v=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.012,48),[std({color:0x0c0b0f,roughness:.35}),std({map:vinT,roughness:.3}),std({color:0x0c0b0f})]);v.position.set(sx-.05,1.047,.01);g.add(v);g.userData.vin.push(v);
+  const arm=bx(.016,.014,.26,std({color:0xbfbcc4,metalness:.7,roughness:.3}),sx+.2,1.06,-.02);arm.rotation.y=.35;bx(.05,.03,.05,dark,sx+.21,1.05,-.15);bx(.03,.012,.12,dark,sx+.23,1.047,.14)}
+ bx(.42,.085,.48,paper,0,1.012,0);
+ for(let i=0;i<4;i++)for(let j=0;j<3;j++){const k=new THREE.Mesh(new THREE.CylinderGeometry(.017,.017,.022,14),dark);k.position.set(-.135+i*.09,1.066,-.17+j*.085);g.add(k)}
+ for(let i=0;i<3;i++)bx(.03,.012,.07,i===1?pink:dark,-.09+i*.09,1.06,.12);bx(.13,.012,.025,cyan,0,1.06,.2);
+ // Le panda, détouré au-dessus de la table (la cabine cache le reste), derrière les platines
+ let cut=null;const add=(v,c)=>{if(room!==r0||!g.parent)return;const W0=c.c.width,H0=c.c.height,a=c.c.getContext('2d').getImageData(0,0,W0,H0).data,cnt=[];let mx=0;
+  for(let y=0;y<H0;y++){let k=0;for(let x=0;x<W0;x+=2)if(a[(y*W0+x)*4+3]>128)k++;cnt.push(k);if(k>mx)mx=k}
+  let y0=0;while(y0<H0&&cnt[y0]<2)y0++;if(cut===null){cut=Math.round(H0*.55);for(let y=Math.round(H0*.3);y<H0;y++)if(cnt[y]>mx*.72){cut=y;break}}
+  const fade=Math.round(H0*.05),hh=cut+fade,[o,og]=cv(W0,hh);og.drawImage(c.c,0,0);const id=og.getImageData(0,0,W0,hh),q=id.data;
+  for(let y=cut;y<hh;y++){const f=1-(y-cut)/fade;for(let x=0;x<W0;x++)q[(y*W0+x)*4+3]*=f}og.putImageData(id,0,0);
+  const mpx=1.05/(cut-y0),w=W0*mpx,h=hh*mpx,t=new THREE.CanvasTexture(o);t.anisotropy=maxAniso;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,toneMapped:false,color:0xf2efe9,side:THREE.DoubleSide}));
+  m.position.set(0,m.userData.y0=1.0-h/2+(cut+fade*.5)*mpx,-.3);m.userData.dj=true;m.visible=v===1;g.add(m);g.userData.poses[v-1]=m;dirty=true};
  let tries=0;const load=v=>fetch('/api/personnel/dj?v='+v).then(r=>r.json()).then(d=>{if(room!==r0)return;if(d.key)cutout(d.key,'panda').then(c=>{add(v,c);if(v===1)load(2)});else if(++tries<24)setTimeout(()=>load(v),15000)}).catch(()=>{});load(1)}
 function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const P=g.userData.poses;if(!P[0])return false;const dx=me.x-g.position.x,dz=me.z-g.position.z;if(Math.hypot(dx,dz)>16)return false;
  const on=window.__sonOn&&window.__sonOn()&&window.__hasTracks&&window.__hasTracks(),beat=on?.5:2.2,k=Math.floor(now/1000/beat)%2;
- if(P[1]){P[0].visible=!k;P[1].visible=!!k}const ph=(now/1000/beat)%1;g.children.forEach(c=>{if(c.userData.dj)c.position.y=c.userData.y0+(on?Math.abs(Math.sin(ph*Math.PI))*.025:0)});return true}
+ if(P[1]){P[0].visible=!k;P[1].visible=!!k}const ph=(now/1000/beat)%1;g.userData.vin.forEach(v=>v.rotation.y-=on?.29:.03);g.children.forEach(c=>{if(c.userData.dj)c.position.y=c.userData.y0+(on?Math.abs(Math.sin(ph*Math.PI))*.025:0)});return true}
 addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='decor')applyDecor(e.data.decor);if(e.origin===location.origin&&e.data&&e.data.type==='son'&&window.__sonSet)window.__sonSet(!!e.data.on)});
 function bulbTex(){if(bulbTex.c)return bulbTex.c;const [c,g]=cv(64,64),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.18,'rgba(255,255,255,.85)');gr.addColorStop(.45,'rgba(255,255,255,.25)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return bulbTex.c=new THREE.CanvasTexture(c)}
 function glowTex(){const [c,g]=cv(256,256),gr=g.createRadialGradient(128,110,0,128,128,128);gr.addColorStop(0,'rgba(255,236,205,.9)');gr.addColorStop(.45,'rgba(255,226,190,.38)');gr.addColorStop(1,'rgba(255,220,180,0)');g.fillStyle=gr;g.fillRect(0,0,256,256);return c}
