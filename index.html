@@ -669,15 +669,18 @@ function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.pose
 function noteTex(ch,col){const k=ch+col;noteTex.c=noteTex.c||{};if(noteTex.c[k])return noteTex.c[k];const [c,x]=cv(128,128);x.font='bold 96px "Segoe UI Symbol","Noto Sans Symbols 2",serif';x.textAlign='center';x.textBaseline='middle';
  x.shadowColor=col;x.shadowBlur=18;x.fillStyle=col;x.fillText(ch,64,68);x.fillText(ch,64,68);x.shadowBlur=4;x.fillStyle="#fff";x.globalAlpha=.6;x.fillText(ch,64,68);return noteTex.c[k]=new THREE.CanvasTexture(c)}
 function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const P=g.userData.poses;if(!P[0])return false;const dx=me.x-g.position.x,dz=me.z-g.position.z;if(Math.hypot(dx,dz)>16)return false;
- const dt=Math.min(.1,(now-(g.userData.tn||now))/1000);g.userData.tn=now;
+ const dt=Math.max(0,Math.min(.1,(now-(g.userData.tn||now))/1000));g.userData.tn=now;
  // Musique en cours : vos morceaux avec le son activé, ou le lecteur Deezer/Spotify/YouTube/SoundCloud ouvert (on ne peut pas lire son état depuis le musée)
  const on=(window.__sonOn&&window.__sonOn()&&window.__hasTracks&&window.__hasTracks())||(!$('plP').hidden&&!!$('plF').querySelector('iframe')),beat=on?.5:2.2,bt=now/1000/beat,ph=bt%1,
   // Toutes les 8 temps, 2 temps de « scratch » : patte sur la platine, le disque va et vient, le panda se penche
-  scratch=on&&Math.floor(bt)%8<2,k=scratch?0:Math.floor(bt)%2;
- if(P[1]){P[0].visible=!k;P[1].visible=!!k}
+  scratch=on&&Math.floor(bt)%8<2,k=scratch?0:Math.floor(bt/2)%2;
+ if(P[1]){// fondu : la nouvelle pose apparaît par-dessus l'ancienne, qui reste pleine jusqu'à la fin du fondu (pas de transparence fantôme)
+  const kf=1-Math.exp(-dt*10),A=P[k],B=P[1-k];A.userData.w=Math.min(1,(A.userData.w??(k?0:1))+(1-(A.userData.w??(k?0:1)))*kf+.002);
+  const done=A.userData.w>.985;if(done)A.userData.w=1;B.userData.w=done?0:(B.userData.w>0?1:0);
+  [[A,A.userData.w,3],[B,B.userData.w,2]].forEach(([p,w,ro])=>{p.visible=w>.01;p.children.forEach(m=>{m.renderOrder=ro;m.material.transparent=true;m.material.opacity=p===A?w:1})})}
  const V=g.userData.vin;if(on){V.forEach((v,i)=>{if(i===1&&scratch){v.userData.sc=(v.userData.sc||0)+dt*14;v.rotation.y=(v.userData.r0??(v.userData.r0=v.rotation.y))+Math.sin(v.userData.sc)*.7}else{if(i===1)v.userData.r0=undefined;v.rotation.y-=dt*3.5}})}
- P.forEach(c=>{if(c)c.position.y=c.userData.y0+(on?Math.abs(Math.sin(ph*Math.PI))*.025:0)});
- const pg=g.userData.pg,want=angD(Math.atan2(dx,dz)-g.rotation.y);pg.rotation.y+=angD(want-pg.rotation.y)*.35;pg.rotation.z=0;
+ P.forEach(c=>{if(c)c.position.y=c.userData.y0+(on?(1-Math.cos(ph*Math.PI*2))*.012:0)});
+ const pg=g.userData.pg,want=Math.max(-.75,Math.min(.75,angD(Math.atan2(dx,dz)-g.rotation.y)));pg.rotation.y+=angD(want-pg.rotation.y)*(1-Math.exp(-dt*2.2));pg.rotation.z=0;
  // Notes : une nouvelle à chaque demi-temps, depuis une platine, qui monte en ondulant puis s'efface
  const N=g.userData.notes||(g.userData.notes=[]);if(on&&now-(g.userData.nt||0)>(scratch?160:260)){g.userData.nt=now;
   const ch=['♪','♫','♬','♩'][Math.random()*4|0],col=['#ff2d95','#22e4ff','#b46bff','#ffd23f'][Math.random()*4|0],side=scratch?1:(Math.random()<.5?-1:1);
@@ -1153,7 +1156,7 @@ function mailySetup(){maily=null;if(!SALLE||SALLE.cv!=='projets'||!frames.length
 function mailyMood(k){if(!maily||maily.mood===k)return;maily.mood=k;maily.m.material.map=mailyT(k);maily.m.material.needsUpdate=true}
 // Flotte doucement, se tourne vers le visiteur, cligne en « réfléchissant » de temps en temps, se réjouit quand on s'approche
 function mailyAnim(now){if(!maily||!maily.g.parent)return false;const g=maily.g,dx=me.x-g.position.x,dz=me.z-g.position.z,d=Math.hypot(dx,dz);if(d>14)return false;
- const t=(now-maily.t0)/1000;g.position.y=1.7+Math.sin(t*1.6)*.06;g.rotation.y=Math.atan2(dx,dz);g.rotation.z=Math.sin(t*1.1)*.06;maily.sh.scale.setScalar(1-Math.sin(t*1.6)*.12);
+ const t=(now-maily.t0)/1000,mdt=Math.max(0,Math.min(.1,(now-(maily.tl||now))/1000));maily.tl=now;g.position.y=1.7+Math.sin(t*.85)*.05;g.rotation.y+=angD(Math.atan2(dx,dz)-g.rotation.y)*(1-Math.exp(-mdt*1.6));g.rotation.z=Math.sin(t*.55)*.045;maily.sh.scale.setScalar(1-Math.sin(t*.85)*.1);
  if(d<3.2){if(!maily.greet){maily.greet=true;mailyBubble()}mailyMood('success')}else{if(d>5)maily.greet=false;mailyMood((t%6)<.35?'thinking':'happy')}
  return true}
 function mailyBubble(){const b=$('mailyB');b.hidden=false;clearTimeout(mailyBubble.t);mailyBubble.t=setTimeout(()=>{b.hidden=true},9000)}
@@ -1446,7 +1449,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   if(h&&h.floor){const p=collide({x:h.floor.x,z:h.floor.z});pre.position.x=p.x;pre.position.z=p.z;pre.material.opacity=.45}else pre.material.opacity=0}
  if(now-staffT>50){staffT=now;if(animStaff(now))dirty=true}
  if(maily&&mailyAnim(now))dirty=true;
- if(now-(djAnim.t||0)>30){djAnim.t=now;if(djAnim(now))dirty=true}
+ if(now-(djAnim.t||0)>30||now<(djAnim.t||0)){djAnim.t=now;if(djAnim(now))dirty=true}
  if(dirty)for(const v of staff){const dx=me.x-v.g.position.x,dz=me.z-v.g.position.z,d=Math.hypot(dx,dz),a=angD(Math.atan2(dx,dz)-v.yaw0),t=d<9?Math.max(-1,Math.min(1,a)):0;v.head.rotation.y+=(t-v.head.rotation.y)*.12;v.looks.rotation.y=v.head.rotation.y;if(v.faceMesh)v.faceMesh.rotation.y=0}
  if(dirty){const sp=path?me.v:Math.hypot(me.vx,me.vz);bob+=dt*sp*3.4;const by=sp>.3?Math.sin(bob)*.018:0;
   C.position.set(me.x,me.eye+by,me.z);C.lookAt(me.x+Math.sin(me.yaw)*Math.cos(me.pitch),me.eye+by+Math.sin(me.pitch),me.z+Math.cos(me.yaw)*Math.cos(me.pitch));
