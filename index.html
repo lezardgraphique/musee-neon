@@ -666,7 +666,8 @@ function noteTex(ch,col){const k=ch+col;noteTex.c=noteTex.c||{};if(noteTex.c[k])
  x.shadowColor=col;x.shadowBlur=18;x.fillStyle=col;x.fillText(ch,64,68);x.fillText(ch,64,68);x.shadowBlur=4;x.fillStyle="#fff";x.globalAlpha=.6;x.fillText(ch,64,68);return noteTex.c[k]=new THREE.CanvasTexture(c)}
 function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const P=g.userData.poses;if(!P[0])return false;const dx=me.x-g.position.x,dz=me.z-g.position.z;if(Math.hypot(dx,dz)>16)return false;
  const dt=Math.min(.1,(now-(g.userData.tn||now))/1000);g.userData.tn=now;
- const on=window.__sonOn&&window.__sonOn()&&window.__hasTracks&&window.__hasTracks(),beat=on?.5:2.2,bt=now/1000/beat,ph=bt%1,
+ // Musique en cours : vos morceaux avec le son activé, ou le lecteur Deezer/Spotify/YouTube/SoundCloud ouvert (on ne peut pas lire son état depuis le musée)
+ const on=(window.__sonOn&&window.__sonOn()&&window.__hasTracks&&window.__hasTracks())||(!$('plP').hidden&&!!$('plF').querySelector('iframe')),beat=on?.5:2.2,bt=now/1000/beat,ph=bt%1,
   // Toutes les 8 temps, 2 temps de « scratch » : patte sur la platine, le disque va et vient, le panda se penche
   scratch=on&&Math.floor(bt)%8<2,k=scratch?0:Math.floor(bt)%2;
  if(P[1]){P[0].visible=!k;P[1].visible=!!k}
