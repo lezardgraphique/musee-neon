@@ -676,23 +676,25 @@ function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const
  let bc,ph,lvl=1;if(BTx){if(BTx.last!==g.userData.bl){g.userData.bl=BTx.last;g.userData.bc=(g.userData.bc||0)+1;g.userData.beatNew=true}bc=g.userData.bc||0;ph=Math.min(1,(now-BTx.last)/1000/BTx.per);lvl=.35+BTx.lvl}
  else{const pl0=room.d&&room.d.playlist,beat=on?60/((pl0&&pl0.bpm)||100):2.6,bt=now/1000/beat;bc=Math.floor(bt);ph=bt%1;if(bc!==g.userData.bc){g.userData.bc=bc;g.userData.beatNew=true}}
  // Toutes les 8 temps, 2 temps de « scratch » : patte sur la platine, le disque va et vient
- // Moins de changements de pose (tous les 4 temps), scratch 2 temps sur 16 : des gestes posés plutôt qu'un clignotement
- const scratch=on&&bc%16<2,k=scratch?0:Math.floor(bc/4)%2;
- if(P[1]){// fondu : la nouvelle pose apparaît par-dessus l'ancienne, qui reste pleine jusqu'à la fin du fondu (pas de transparence fantôme)
-  const kf=1-Math.exp(-dt*8),A=P[k],B=P[1-k];A.userData.w=Math.min(1,(A.userData.w??(k?0:1))+(1-(A.userData.w??(k?0:1)))*kf+.002);
-  const done=A.userData.w>.985;if(done)A.userData.w=1;B.userData.w=done?0:(B.userData.w>0?1:0);
-  [[A,A.userData.w,3],[B,B.userData.w,2]].forEach(([p,w,ro])=>{p.visible=w>.01;p.children.forEach(m=>{m.renderOrder=ro;m.material.transparent=true;m.material.opacity=p===A?w:1})})}
- const V=g.userData.vin;if(on){V.forEach((v,i)=>{if(i===1&&scratch){v.rotation.y=(v.userData.r0??(v.userData.r0=v.rotation.y))+Math.sin(ph*Math.PI*2)*.7}else{if(i===1)v.userData.r0=undefined;v.rotation.y-=dt*2.4}})}
-  // Hochement continu : sur vos morceaux il suit les temps forts (montée douce, retombée amortie) ; sur un lecteur en ligne, simple balancement au tempo
- {const tgt=!on?0:BTx?.028*lvl*Math.exp(-ph*3.2):.012*(1-Math.cos(ph*Math.PI*2));g.userData.by=(g.userData.by||0)+(tgt-(g.userData.by||0))*(1-Math.exp(-dt*(tgt>(g.userData.by||0)?22:9)));
-  P.forEach(c=>{if(c)c.position.y=c.userData.y0+g.userData.by})}
+ // Comme le personnel de l'accueil : une seule pose la plupart du temps, qui respire et se balance en continu ;
+ // la patte levée n'arrive que de temps en temps (2 temps sur 16), en fondu doux, et le scratch se joue sur le disque
+ const scratch=on&&bc%16>=8&&bc%16<10,up=on&&bc%16>=14;
+ if(P[1]){const tg=up?1:0;g.userData.a=(g.userData.a??0)+(tg-(g.userData.a??0))*(1-Math.exp(-dt*6));const a=g.userData.a;
+  P[1].visible=a>.01;P[0].visible=a<.99;P[1].children.forEach(m=>{m.renderOrder=3;m.material.transparent=true;m.material.opacity=a});P[0].children.forEach(m=>{m.renderOrder=2;m.material.transparent=true;m.material.opacity=1})}
+ const V=g.userData.vin;if(on){V.forEach((v,i)=>{if(i===1&&scratch){v.rotation.y=(v.userData.r0??(v.userData.r0=v.rotation.y))+Math.sin(ph*Math.PI*2)*.6}else{if(i===1)v.userData.r0=undefined;v.rotation.y-=dt*2.4}})}
+ // Mouvement continu : phase lissée du tempo (jamais de saut), balancement sur 2 temps, respiration sur chaque temps, plus ample quand ça tape
+ {const per=BTx?BTx.per:(on?60/(((room.d&&room.d.playlist)||{}).bpm||100):2.6);g.userData.ph=(g.userData.ph||0)+dt/per;
+  if(on){const target=bc+ph;let d=target-g.userData.ph;if(Math.abs(d)>2)g.userData.ph=target;else g.userData.ph+=d*(1-Math.exp(-dt*1.5))}
+  const P2=g.userData.ph*Math.PI*2,am=on?(BTx?.55+.45*lvl:.8):.35,t=now/1000;g.userData.am=(g.userData.am||am)+(am-(g.userData.am||am))*(1-Math.exp(-dt*2));const A=g.userData.am;
+  const sw=on?Math.sin(P2/2)*.022*A:Math.sin(t*.6)*.008,br=on?(1-Math.cos(P2))*.5:(Math.sin(t*1.7)*.5+.5),hb=on?.018*A*br:0;
+  P.forEach(c=>{if(!c)return;c.position.y=c.userData.y0+hb;c.rotation.z=sw;c.scale.set(1+.004*Math.sin(P2+1)*A,1+(on?.009*A*br:.007*Math.sin(t*1.7)),1)})}
  const pg=g.userData.pg,want=Math.max(-.75,Math.min(.75,angD(Math.atan2(dx,dz)-g.rotation.y)));pg.rotation.y+=angD(want-pg.rotation.y)*(1-Math.exp(-dt*2.2));pg.rotation.z=0;
  // Notes : une nouvelle à chaque demi-temps, depuis une platine, qui monte en ondulant puis s'efface
  const N=g.userData.notes||(g.userData.notes=[]);const nb=g.userData.beatNew;g.userData.beatNew=false;if(on&&nb&&(scratch||Math.random()<.8)){g.userData.nt=now;
   const ch=['♪','♫','♬','♩'][Math.random()*4|0],col=['#ff2d95','#22e4ff','#b46bff','#ffd23f'][Math.random()*4|0],side=scratch?1:(Math.random()<.5?-1:1);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:noteTex(ch,col),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
   sp.position.set(side*.62+(Math.random()-.5)*.25,1.12,(Math.random()-.5)*.2);const s0=.24+Math.random()*.1;sp.scale.set(s0,s0,1);sp.userData={t:0,life:1.8+Math.random()*.8,sw:Math.random()*6,vx:(Math.random()-.5)*.18,s0};g.add(sp);N.push(sp)}
- (g.userData.mir||[]).forEach(([o,c])=>{c.visible=o.visible;c.position.copy(o.position);c.rotation.copy(o.rotation)});
+ (g.userData.mir||[]).forEach(([o,c])=>{c.visible=o.visible;c.position.copy(o.position);c.rotation.copy(o.rotation);c.scale.copy(o.scale)});
  for(let i=N.length-1;i>=0;i--){const sp=N[i],u=sp.userData;u.t+=dt;const f=u.t/u.life;sp.position.y+=dt*.3;sp.position.x+=dt*u.vx+Math.sin(u.t*3+u.sw)*dt*.12;
   sp.material.opacity=f<.15?f/.15:Math.max(0,1-(f-.15)/.85);const sc=u.s0*(1+f*.5);sp.scale.set(sc,sc,1);if(f>=1){g.remove(sp);sp.material.dispose();N.splice(i,1)}}
  return true}
