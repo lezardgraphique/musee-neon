@@ -6,11 +6,11 @@ const SOLS = ["parquet", "beton", "marbre", "damier"];
 const PLAFONDS = ["verriere", "sombre", "etoiles"];
 const NEONS = ["rose-cyan", "violet-vert", "orange-bleu", "rouge-or", "blanc"];
 export const DECOR0 = { mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1, murImage: "", plafondImage: "", voile: 0.55,
-  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", acoustique: "naturelle", ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: "gauche", pos: 50, rot: 0, taille: 100, recul: 0, couleur: "origine", cvSalles: [] }, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false } };
+  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", acoustique: "naturelle", ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: "gauche", pos: 50, rot: 0, taille: 100, recul: 0, couleur: "origine", cvSalles: [] as string[] }, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false } };
 const MODES = ["repeter", "miroir", "etirer"];
 // Habillage : une œuvre du musée (image servie par le site), jamais une adresse extérieure
 const IMG_OK = (v: unknown) => typeof v === "string" && /^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
-export type Decor = typeof DECOR0;
+export type Decor = typeof DECOR0 & { dj?: { on: boolean; mur: string; pos: number; rot: number; taille: number; recul: number } };
 // Playlist d'un espace : morceaux importés par l'artiste (servis par /api/audio) et/ou lien vers une playlist en ligne
 const PISTE = /^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/;
 const LIEN_OK = /^https:\/\/((open\.spotify\.com|www\.deezer\.com|deezer\.com|link\.deezer\.com|www\.youtube\.com|youtube\.com|music\.youtube\.com|youtu\.be|soundcloud\.com|on\.soundcloud\.com)\/)/;
@@ -59,6 +59,19 @@ export function cleanDecor(d: any): Decor {
     solCire: d.solCire === true,
     cordons: d.cordons === true,
     details: d.details === true,
+    // DJ panda : absent du réglage tant que l'artiste ne l'a pas réglé (le hall l'affiche alors par défaut)
+    ...(d.dj && typeof d.dj === "object"
+      ? {
+          dj: {
+            on: d.dj.on === true,
+            mur: ["gauche", "droite", "fond", "entree"].includes(d.dj.mur) ? d.dj.mur : "gauche",
+            pos: Math.max(0, Math.min(100, Math.round(Number(d.dj.pos ?? 50)) || 0)),
+            rot: Math.max(-180, Math.min(180, Math.round(Number(d.dj.rot ?? 0)) || 0)),
+            taille: Math.max(50, Math.min(200, Math.round(Number(d.dj.taille ?? 100)) || 100)),
+            recul: Math.max(0, Math.min(200, Math.round(Number(d.dj.recul ?? 0)) || 0)),
+          },
+        }
+      : {}),
     // Logo LZG en relief, debout contre un mur : mur, position le long du mur (%), rotation (°), taille (%)
     logo: {
       on: d.logo?.on === true,

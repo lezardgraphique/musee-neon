@@ -208,7 +208,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
     <div class="row" id="dPresets" style="margin-top:12px;gap:8px;align-items:center"><span class="lead" style="margin:0">Préréglages :</span>
       <button type="button" class="ghost sm" data-preset="reel">Musée réaliste</button><button type="button" class="ghost sm" data-preset="nuit">Néon de nuit</button><button type="button" class="ghost sm" data-preset="galerie">Galerie blanche</button><button type="button" class="ghost sm" data-preset="vernissage">Soir de vernissage</button></div>
     <div class="tabs" id="dTabs" role="tablist" style="margin-top:12px">
-      <button class="sm" data-g="murs" aria-pressed="true">Murs, sol, plafond</button><button class="sm" data-g="lum" aria-pressed="false">Lumière et néons</button><button class="sm" data-g="esprit" aria-pressed="false">Esprit musée</button><button class="sm" data-g="son" aria-pressed="false">Son et musique</button><button class="sm" data-g="logo" aria-pressed="false">Logo et porte</button></div>
+      <button class="sm" data-g="murs" aria-pressed="true">Murs, sol, plafond</button><button class="sm" data-g="lum" aria-pressed="false">Lumière et néons</button><button class="sm" data-g="esprit" aria-pressed="false">Esprit musée</button><button class="sm" data-g="son" aria-pressed="false">Son et musique</button><button class="sm" data-g="logo" aria-pressed="false">Logo, DJ et porte</button></div>
     <div class="deco dgrp" data-g="murs">
       <div class="full"><label id="lMur">Couleur des murs</label>
         <div class="sw" id="murs" role="group" aria-labelledby="lMur"></div></div>
@@ -294,6 +294,14 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
           <div class="row" id="lgList" style="gap:6px 18px;flex-wrap:wrap"></div>
           <p class="lead" style="margin:4px 0 0">Chaque salle garde son propre placement (réglé ci-dessous quand elle est choisie comme espace à décorer). Les salles du CV reprennent le placement du hall. Une case cochée ou décochée pour un autre espace est enregistrée aussitôt.</p>
         </fieldset>
+      <fieldset class="place" style="display:grid"><legend>DJ panda</legend>
+        <label class="chk full"><input type="checkbox" id="djOn"> <span><b>Afficher le DJ panda</b> à ses platines dans cet espace (il bouge au rythme quand la playlist joue ; le toucher ouvre la playlist)</span></label>
+        <label>Mur<select id="djMur"><option value="gauche">Mur de gauche</option><option value="droite">Mur de droite</option><option value="fond">Mur du fond</option><option value="entree">Mur d'entrée</option></select></label>
+        <label>Position le long du mur : <span class="val" id="djPosV"></span><input type="range" id="djPos" min="0" max="100" step="1"></label>
+        <label>Rotation : <span class="val" id="djRotV"></span><input type="range" id="djRot" min="-180" max="180" step="5"></label>
+        <label>Décalage du mur : <span class="val" id="djReV"></span><input type="range" id="djRe" min="0" max="200" step="5"></label>
+        <label>Taille : <span class="val" id="djTaV"></span><input type="range" id="djTa" min="50" max="200" step="5"></label>
+      </fieldset>
         <input type="checkbox" id="lgOn" hidden>
         <label>Mur<select id="lgMur"><option value="gauche">Mur de gauche</option><option value="droite">Mur de droite</option><option value="fond">Mur du fond</option><option value="entree">Mur d'entrée</option></select></label>
         <label>Position le long du mur : <span class="val" id="lgPosV"></span><input type="range" id="lgPos" min="0" max="100" step="1"></label>
@@ -536,7 +544,7 @@ function renderDeco() {
   renderPlace();
   renderPl();
   { const l = deco.logo = { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, ...(deco.logo || {}) };
-    $('lgOn').checked = l.on; renderLgWhere(); $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille; $('lgRe').value = l.recul || 0; { const c = l.couleur || 'origine', known = [...$('lgCol').options].some(o => o.value === c); $('lgCol').value = known ? c : 'perso'; $('lgColPL').hidden = known; if (!known) $('lgColP').value = c; } $('lgReV').textContent = (l.recul || 0) ? (l.recul || 0) + ' cm' : 'contre le mur';
+    $('lgOn').checked = l.on; renderLgWhere(); renderDj(); $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille; $('lgRe').value = l.recul || 0; { const c = l.couleur || 'origine', known = [...$('lgCol').options].some(o => o.value === c); $('lgCol').value = known ? c : 'perso'; $('lgColPL').hidden = known; if (!known) $('lgColP').value = c; } $('lgReV').textContent = (l.recul || 0) ? (l.recul || 0) + ' cm' : 'contre le mur';
     $('lgPosV').textContent = l.pos + ' %'; $('lgRotV').textContent = l.rot + '°'; $('lgTaV').textContent = l.taille + ' %'; }
   { const sp = $('dSpace').value, x = sals.find(y => y.id === sp), dp = $('dPorte'); $('lPorteD').hidden = !x;
     if (x) { dp.replaceChildren(...imgOptions(x.porte || '', 'Porte néon simple')); dp.value = x.porte || '';
@@ -610,6 +618,13 @@ $('saveDeco').onclick = async () => {
 $('undoDeco').onclick = () => { deco = { ...saved }; renderDeco(); pushDeco(); say($('decoM'), 'Retour au décor enregistré.'); };
 $('resetDeco').onclick = () => { deco = { ...DECOR0 }; renderDeco(); pushDeco(); say($('decoM'), 'Décor d\'origine affiché : enregistrez pour le garder.'); };
 
+// ---------- DJ panda : réglé comme le logo, présent dans le hall par défaut ----------
+const djOf = () => deco.dj || ($('dSpace').value ? { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, recul: 0 } : { on: true, mur: 'gauche', pos: 90, rot: 35, taille: 100, recul: 60 });
+function renderDj() { const j = djOf(); $('djOn').checked = j.on; $('djMur').value = j.mur; $('djPos').value = j.pos; $('djRot').value = j.rot; $('djRe').value = j.recul; $('djTa').value = j.taille;
+  $('djPosV').textContent = j.pos + ' %'; $('djRotV').textContent = j.rot + '°'; $('djReV').textContent = j.recul ? j.recul + ' cm' : 'contre le mur'; $('djTaV').textContent = j.taille + ' %'; }
+const djSet = (k, v) => { deco.dj = { ...djOf(), [k]: v }; renderDj(); pushDeco(); };
+$('djOn').onchange = e => djSet('on', e.target.checked); $('djMur').onchange = e => djSet('mur', e.target.value);
+[['djPos', 'pos'], ['djRot', 'rot'], ['djRe', 'recul'], ['djTa', 'taille']].forEach(([id, k]) => $(id).oninput = e => djSet(k, +e.target.value));
 // ---------- Logo LZG en relief : salles où il apparaît ----------
 // L'espace en cours se règle avec l'aperçu (puis « Enregistrer ») ; les autres espaces sont enregistrés aussitôt
 const CV_LOGO = [['parcours', 'CV : Parcours'], ['missions', 'CV : Missions'], ['projets', 'CV : Projets']];

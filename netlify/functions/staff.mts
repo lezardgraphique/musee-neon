@@ -2,6 +2,7 @@ import type { Config, Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { GoogleGenAI } from "@google/genai";
 import { PANDA_REF } from "../../lib/panda-ref.js";
+import { DJ_REF } from "../../lib/dj-ref.js";
 
 // Personnel du musée (agents de salle, accueil) : des personnes fictives dont le visage est créé une seule fois par IA,
 // puis gardé avec les portraits. Liste fixe : aucune autre image ne peut être demandée.
@@ -64,6 +65,16 @@ Background: perfectly flat, uniform pure green (#00FF00) everywhere outside the 
 No text, no signature, no letters, a single panda only.`;
 const PANDA_SALUT = `Same drawing, same panda, same outfit, same pencil style, same framing and the same flat pure green (#00FF00) background: now the panda raises one paw to shoulder height in a small friendly welcoming wave, with a warm smile. Whole body visible from the ears to the feet. No text, no signature.`;
 
+// DJ panda du hall : le panda de l'artiste aux platines de son dessin « Platines », deux poses qui alternent au rythme
+const DJ = `The first attached image is a graphite pencil drawing by the artist Thomas of a smiling giant panda (his own artwork). The second attached image is his pencil drawing of a DJ setup: two turntables with vinyl records and a mixer in the middle.
+Draw THIS same panda as a happy DJ, seen from the front, standing BEHIND exactly this DJ setup (same two turntables and mixer, same hand-drawn look, placed on a simple DJ table at the bottom of the image, seen slightly from above).
+The panda wears big over-ear headphones, one side pressed to one ear, a dark t-shirt, and is mixing: one paw on the left vinyl record, the other paw on a mixer knob, head slightly tilted, eyes half-closed, enjoying the music.
+Same graphite pencil technique as the two drawings (soft hatching, smudged shading, fine outlines, light paper tones), greyscale with only a very light touch of pink and cyan neon on the headphones.
+Whole panda and whole DJ table visible, centred, with a little margin. The figure and the table are fully opaque.
+Background: perfectly flat, uniform pure green (#00FF00) everywhere outside the panda and the table, no paper texture, no shadow, no floor line.
+No text, no letters, no signature, a single panda only.`;
+const DJ2 = `Same drawing, same panda DJ, same DJ table and turntables, same pencil style, same framing and the same flat pure green (#00FF00) background: now the panda raises one paw high in the air to the beat, the other paw still on the turntable, head nodding, a big smile. No text, no signature.`;
+
 async function gen(parts: any[], ratio: string) {
   const ai = new GoogleGenAI({
     apiKey: process.env.NETLIFY_AI_GATEWAY_KEY,
@@ -81,6 +92,7 @@ async function gen(parts: any[], ratio: string) {
 
 export default async (req: Request, context: Context) => {
   const id = context.params.id ?? "";
+  if (id === "dj") return dj(req);
   const vis = /^visiteur-(\d{1,2})$/.exec(id), vi = vis ? Number(vis[1]) : 0;
   if (!STAFF[id] && !(vi >= 1 && vi <= VISITEURS.length)) return Response.json({ error: "Inconnu" }, { status: 404 });
   const store = getStore({ name: "portraits", consistency: "strong" });
@@ -158,3 +170,33 @@ export default async (req: Request, context: Context) => {
 };
 
 export const config: Config = { path: "/api/personnel/:id", method: "GET" };
+
+// Le DJ panda : deux poses (aux platines, patte levée), créées une fois puis gardées
+async function dj(req: Request) {
+  const store = getStore({ name: "portraits", consistency: "strong" });
+  const v = new URL(req.url).searchParams.get("v") === "2" ? "2" : "1";
+  const key = `personnel-dj-panda-${v}.png`;
+  if (await store.getMetadata(key)) return Response.json({ key }, { headers: { "cache-control": "public, max-age=300" } });
+  const lk = `verrou-dj-${v}`, lt = Number((await store.getMetadata(lk))?.metadata?.t ?? 0);
+  if (Date.now() - lt < 180_000) return Response.json({ pending: true }, { status: 202 });
+  let base: string | null = null;
+  if (v === "2") {
+    const src = "personnel-dj-panda-1.png";
+    if (!(await store.getMetadata(src))) return Response.json({ pending: true }, { status: 202 });
+    const r = await fetch(new URL(`/.netlify/images?url=${encodeURIComponent("/api/portrait/" + src)}&w=720&fm=jpg&q=82`, req.url));
+    if (!r.ok) return Response.json({ pending: true }, { status: 202 });
+    base = Buffer.from(await r.arrayBuffer()).toString("base64");
+  }
+  await store.set(lk, "1", { metadata: { t: Date.now() } });
+  try {
+    const img = base
+      ? await gen([{ inlineData: { mimeType: "image/jpeg", data: base } }, { text: DJ2 }], "4:3")
+      : await gen([{ inlineData: { mimeType: "image/jpeg", data: PANDA_REF } }, { inlineData: { mimeType: "image/jpeg", data: DJ_REF } }, { text: DJ }], "4:3");
+    const bytes = Buffer.from(img.data, "base64");
+    await store.set(key, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, { metadata: { contentType: img.mime } });
+    return Response.json({ key });
+  } catch (e) {
+    console.error("DJ panda impossible", v, e);
+    return Response.json({ pending: true }, { status: 202 });
+  }
+}
