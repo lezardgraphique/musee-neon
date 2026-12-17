@@ -22,6 +22,8 @@ export function cleanPlaylist(p: any) {
       .map((x: any) => ({ key: String(x.key), titre: String(x.titre ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Morceau" })),
     lien: LIEN_OK.test(String(p?.lien ?? "")) ? String(p.lien).slice(0, 300) : "",
     aleatoire: p?.aleatoire === true,
+    // tempo du lecteur en ligne (BPM) pour le DJ panda ; 0 = non réglé (100 par défaut)
+    bpm: Number.isFinite(Number(p?.bpm)) ? Math.max(0, Math.min(200, Math.round(Number(p.bpm)))) : 0,
   };
 }
 

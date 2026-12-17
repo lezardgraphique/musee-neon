@@ -284,6 +284,8 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <div class="row full"><button type="button" class="ghost" id="plAdd">+ Importer des morceaux</button><input type="file" id="plFile" accept="audio/*" multiple hidden>
           <label class="chk"><input type="checkbox" id="plRnd"> <span>Lecture aléatoire</span></label></div>
         <label class="full">Ou une playlist en ligne (Spotify, Deezer, YouTube, SoundCloud) : lien à coller<input id="plLien" type="url" maxlength="300" placeholder="https://open.spotify.com/playlist/…"></label>
+        <div class="row full" style="gap:10px;align-items:flex-end"><label>Tempo de la playlist en ligne (BPM)<input id="plBpm" type="number" min="60" max="200" step="1" placeholder="100" style="width:110px"></label><button type="button" class="ghost sm" id="plTap">👆 Taper le tempo</button><span class="lead" id="plTapV" style="margin:0"></span></div>
+        <p class="lead full" style="margin:0">Le DJ panda suit tout seul le rythme de vos morceaux importés. Pour une playlist en ligne, le navigateur ne laisse pas le musée écouter le lecteur : indiquez son tempo, ou tapez le bouton en rythme pendant l'écoute.</p>
         <p class="lead full" style="margin:0">La playlist en ligne démarre seule quand le visiteur active « ♪ Son », dans un lecteur réduit qui le laisse parcourir les œuvres sans quitter le musée (Spotify ne permet pas le démarrage automatique : le visiteur appuie sur ▶). Sur Spotify et Deezer, les visiteurs non connectés n'entendent que des extraits de 30 secondes ; YouTube et SoundCloud jouent les morceaux en entier.</p>
         <p class="msg full" id="plM" role="status"></p>
       </fieldset>
@@ -660,7 +662,7 @@ $('lgColP').oninput = e => lgSet('couleur', e.target.value);
 const plOf = () => (deco.playlist = { pistes: [], lien: '', aleatoire: false, ...(deco.playlist || {}) });
 function renderPl() {
   const p = plOf();
-  $('plRnd').checked = !!p.aleatoire; if (document.activeElement !== $('plLien')) $('plLien').value = p.lien || '';
+  $('plRnd').checked = !!p.aleatoire; if (document.activeElement !== $('plBpm')) $('plBpm').value = p.bpm || ''; if (document.activeElement !== $('plLien')) $('plLien').value = p.lien || '';
   $('plL').replaceChildren(...p.pistes.map((x, i) => {
     const t = el('input', { value: x.titre, maxLength: 80, ariaLabel: 'Titre du morceau' }); t.onchange = () => { x.titre = t.value.trim() || 'Morceau'; autoSave(); };
     const play = el('audio', { controls: true, preload: 'none', src: '/api/audio/' + x.key }); play.style.height = '34px'; play.style.maxWidth = '200px';
@@ -686,6 +688,11 @@ $('plFile').onchange = async () => {
   await autoSave(); say(m, files.length > 1 ? files.length + ' morceaux ajoutés.' : 'Morceau ajouté.', 'ok');
 };
 $('plRnd').onchange = () => { plOf().aleatoire = $('plRnd').checked; autoSave(); };
+// Tempo du lecteur en ligne : saisi ou tapé en rythme (moyenne des derniers intervalles)
+$('plBpm').onchange = () => { const v = Math.round(+$('plBpm').value || 0); plOf().bpm = v ? Math.max(60, Math.min(200, v)) : 0; $('plBpm').value = plOf().bpm || ''; pushDeco(); autoSave(); };
+{ let taps = []; $('plTap').onclick = () => { const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 2000) taps = []; taps.push(t); if (taps.length > 8) taps.shift();
+  if (taps.length >= 4) { const iv = (taps[taps.length - 1] - taps[0]) / (taps.length - 1), bpm = Math.round(60000 / iv); if (bpm >= 60 && bpm <= 200) { plOf().bpm = bpm; $('plBpm').value = bpm; $('plTapV').textContent = bpm + ' BPM'; pushDeco(); clearTimeout(window.__tapT); window.__tapT = setTimeout(autoSave, 1500); } }
+  else $('plTapV').textContent = 'Encore ' + (4 - taps.length) + '…'; }; }
 $('plLien').onchange = () => { const v = $('plLien').value.trim(); plOf().lien = v; if (v && !/^https:\/\/(open\.spotify\.com|(www\.)?deezer\.com|link\.deezer\.com|(www\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com)\//.test(v)) { say($('plM'), 'Lien non reconnu : collez l\'adresse d\'une playlist Spotify, Deezer, YouTube ou SoundCloud.', 'err'); return; } autoSave(); say($('plM'), v ? 'Playlist en ligne enregistrée.' : 'Playlist en ligne retirée.', 'ok'); };
 
 // ---------- Taille du musée ----------

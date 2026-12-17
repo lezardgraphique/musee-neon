@@ -483,7 +483,7 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  o.realiste=d.realiste===true;o.solCire=d.solCire===true;o.cordons=d.cordons===true;o.details=d.details===true;
  if(['aucune','musee','galerie','vernissage','pluie','musique','nuit'].includes(d.ambiance))o.ambiance=d.ambiance;
  if(['seche','naturelle','grande','cathedrale'].includes(d.acoustique))o.acoustique=d.acoustique;if(isFinite(d.ambVol))o.ambVol=Math.max(0,Math.min(1,+d.ambVol));o.ambMix=d.ambMix===true;
- {const p=d.playlist||{};o.playlist={pistes:(Array.isArray(p.pistes)?p.pistes:[]).filter(x=>x&&/^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/.test(x.key)).slice(0,30).map(x=>({key:x.key,titre:String(x.titre||'Morceau').slice(0,80)})),
+ {const p=d.playlist||{};o.playlist={bpm:Math.max(0,Math.min(200,Math.round(+p.bpm||0))),pistes:(Array.isArray(p.pistes)?p.pistes:[]).filter(x=>x&&/^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/.test(x.key)).slice(0,30).map(x=>({key:x.key,titre:String(x.titre||'Morceau').slice(0,80)})),
   lien:/^https:\/\/(open\.spotify\.com|(www\.)?deezer\.com|link\.deezer\.com|(www\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com)\//.test(p.lien||'')?p.lien:'',aleatoire:p.aleatoire===true}}
  for(const k of ['enseigne','enseigneTrait','neonPlafond','neonPorte'])if(/^#[0-9a-f]{6}$/i.test(d[k]||''))o[k]=d[k];if(CADRES[d.cadre]||d.cadre==='aucun')o.cadre=d.cadre;
  const n=(v,a,b)=>Math.max(a,Math.min(b,Number(v)));
@@ -671,18 +671,21 @@ function noteTex(ch,col){const k=ch+col;noteTex.c=noteTex.c||{};if(noteTex.c[k])
 function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const P=g.userData.poses;if(!P[0])return false;const dx=me.x-g.position.x,dz=me.z-g.position.z;if(Math.hypot(dx,dz)>16)return false;
  const dt=Math.max(0,Math.min(.1,(now-(g.userData.tn||now))/1000));g.userData.tn=now;
  // Musique en cours : vos morceaux avec le son activé, ou le lecteur Deezer/Spotify/YouTube/SoundCloud ouvert (on ne peut pas lire son état depuis le musée)
- const on=(window.__sonOn&&window.__sonOn()&&window.__hasTracks&&window.__hasTracks())||(!$('plP').hidden&&!!$('plF').querySelector('iframe')),beat=on?.75:2.6,bt=now/1000/beat,ph=bt%1,
-  // Toutes les 8 temps, 2 temps de « scratch » : patte sur la platine, le disque va et vient, le panda se penche
-  scratch=on&&Math.floor(bt)%8<2,k=scratch?0:Math.floor(bt/2)%2;
+ // Rythme : vos morceaux sont analysés en direct (temps forts des basses) ; un lecteur en ligne suit le tempo réglé pour la playlist
+ const BTx=window.__beat&&window.__beat(),emb=!$('plP').hidden&&!!$('plF').querySelector('iframe'),on=!!BTx||emb||(window.__sonOn&&window.__sonOn()&&window.__hasTracks&&window.__hasTracks());
+ let bc,ph,lvl=1;if(BTx){if(BTx.last!==g.userData.bl){g.userData.bl=BTx.last;g.userData.bc=(g.userData.bc||0)+1;g.userData.beatNew=true}bc=g.userData.bc||0;ph=Math.min(1,(now-BTx.last)/1000/BTx.per);lvl=.35+BTx.lvl}
+ else{const pl0=room.d&&room.d.playlist,beat=on?60/((pl0&&pl0.bpm)||100):2.6,bt=now/1000/beat;bc=Math.floor(bt);ph=bt%1;if(bc!==g.userData.bc){g.userData.bc=bc;g.userData.beatNew=true}}
+ // Toutes les 8 temps, 2 temps de « scratch » : patte sur la platine, le disque va et vient
+ const scratch=on&&bc%8<2,k=scratch?0:Math.floor(bc/2)%2;
  if(P[1]){// fondu : la nouvelle pose apparaît par-dessus l'ancienne, qui reste pleine jusqu'à la fin du fondu (pas de transparence fantôme)
   const kf=1-Math.exp(-dt*5),A=P[k],B=P[1-k];A.userData.w=Math.min(1,(A.userData.w??(k?0:1))+(1-(A.userData.w??(k?0:1)))*kf+.002);
   const done=A.userData.w>.985;if(done)A.userData.w=1;B.userData.w=done?0:(B.userData.w>0?1:0);
   [[A,A.userData.w,3],[B,B.userData.w,2]].forEach(([p,w,ro])=>{p.visible=w>.01;p.children.forEach(m=>{m.renderOrder=ro;m.material.transparent=true;m.material.opacity=p===A?w:1})})}
- const V=g.userData.vin;if(on){V.forEach((v,i)=>{if(i===1&&scratch){v.userData.sc=(v.userData.sc||0)+dt*8;v.rotation.y=(v.userData.r0??(v.userData.r0=v.rotation.y))+Math.sin(v.userData.sc)*.7}else{if(i===1)v.userData.r0=undefined;v.rotation.y-=dt*2.4}})}
- P.forEach(c=>{if(c)c.position.y=c.userData.y0+(on?(1-Math.cos(ph*Math.PI*2))*.012:0)});
+ const V=g.userData.vin;if(on){V.forEach((v,i)=>{if(i===1&&scratch){v.rotation.y=(v.userData.r0??(v.userData.r0=v.rotation.y))+Math.sin(ph*Math.PI*2)*.7}else{if(i===1)v.userData.r0=undefined;v.rotation.y-=dt*2.4}})}
+ P.forEach(c=>{if(c)c.position.y=c.userData.y0+(on?Math.pow(1-ph,2.2)*.03*lvl:0)}); // petit rebond sur chaque temps, plus fort quand les basses tapent
  const pg=g.userData.pg,want=Math.max(-.75,Math.min(.75,angD(Math.atan2(dx,dz)-g.rotation.y)));pg.rotation.y+=angD(want-pg.rotation.y)*(1-Math.exp(-dt*2.2));pg.rotation.z=0;
  // Notes : une nouvelle à chaque demi-temps, depuis une platine, qui monte en ondulant puis s'efface
- const N=g.userData.notes||(g.userData.notes=[]);if(on&&now-(g.userData.nt||0)>(scratch?260:420)){g.userData.nt=now;
+ const N=g.userData.notes||(g.userData.notes=[]);const nb=g.userData.beatNew;g.userData.beatNew=false;if(on&&nb&&(scratch||Math.random()<.8)){g.userData.nt=now;
   const ch=['♪','♫','♬','♩'][Math.random()*4|0],col=['#ff2d95','#22e4ff','#b46bff','#ffd23f'][Math.random()*4|0],side=scratch?1:(Math.random()<.5?-1:1);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:noteTex(ch,col),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
   sp.position.set(side*.62+(Math.random()-.5)*.25,1.12,(Math.random()-.5)*.2);const s0=.24+Math.random()*.1;sp.scale.set(s0,s0,1);sp.userData={t:0,life:1.8+Math.random()*.8,sw:Math.random()*6,vx:(Math.random()-.5)*.18,s0};g.add(sp);N.push(sp)}
@@ -1661,7 +1664,7 @@ $('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
  let pl=null,au=null,pi=0,order=[];
  const npP=$('np'),npT=$('npT');
  function stopTrack(){if(!au)return;const a=au;au=null;let v=a.volume;const t=setInterval(()=>{v-=.08;if(v<=0){clearInterval(t);a.pause();a.src=''}else a.volume=v},60);npP.hidden=true}
- function playTrack(){if(!pl||!pl.pistes.length)return;const p=pl.pistes[order[pi%order.length]];stopTrack();const a=new Audio('/api/audio/'+p.key);a.volume=0;au=a;if(ensureAc()){try{ac.resume();ac.createMediaElementSource(a).connect(master)}catch(e){}}
+ function playTrack(){if(!pl||!pl.pistes.length)return;const p=pl.pistes[order[pi%order.length]];stopTrack();const a=new Audio('/api/audio/'+p.key);a.volume=0;au=a;if(ensureAc()){try{ac.resume();const ms=ac.createMediaElementSource(a);ms.connect(master);if(!beatAn){beatAn=ac.createAnalyser();beatAn.fftSize=1024;beatAn.smoothingTimeConstant=.2}ms.connect(beatAn)}catch(e){}}
   a.onended=()=>{if(au===a){pi++;playTrack()}};a.onerror=()=>{if(au===a){pi++;if(pi<order.length*2)playTrack()}};
   a.play().then(()=>{let v=0;const t=setInterval(()=>{v=Math.min(.85,v+.06);a.volume=v;if(v>=.85||au!==a)clearInterval(t)},60)}).catch(()=>{});npT.textContent=p.titre;npP.hidden=false}
  $('npN').onclick=()=>{pi++;playTrack()};
@@ -1676,6 +1679,12 @@ $('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
    order=pl?pl.pistes.map((_,i)=>i):[];if(pl&&pl.aleatoire)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}}
   playlistLink(p&&p.lien);sync()};
  window.__sonOn=()=>on;window.__hasTracks=()=>!!music();
+ // Rythme du morceau en cours : énergie des basses, détection des temps forts et tempo estimé (pour le DJ panda)
+ let beatAn=null;const BT={avg:0,last:0,per:.6,ints:[],lvl:0,buf:null};
+ window.__beat=()=>{if(!beatAn||!au||au.paused||!on)return null;const n=performance.now();if(!BT.buf)BT.buf=new Uint8Array(beatAn.frequencyBinCount);beatAn.getByteFrequencyData(BT.buf);
+  const hz=ac.sampleRate/beatAn.fftSize;let e=0,c=0;for(let i=1;i*hz<160;i++){e+=BT.buf[i];c++}e=e/(c||1)/255;BT.lvl+=(e-BT.lvl)*.35;
+  const since=(n-BT.last)/1000;if(e>BT.avg*1.18+.04&&e>.22&&since>Math.max(.28,BT.per*.62)){if(since<1.6){BT.ints.push(since);if(BT.ints.length>16)BT.ints.shift();const so=[...BT.ints].sort((a,b)=>a-b);BT.per=so[so.length>>1]}BT.last=n}
+  BT.avg+=(e-BT.avg)*.04;return {last:BT.last,per:BT.per,lvl:Math.min(1,BT.lvl*1.4)}};
  // Aperçu de l'artiste : écouter l'espace depuis l'administration
  window.__sonSet=v=>{on=v;paint();if(ensureAc()&&ac.state==='suspended')ac.resume();sync()};
  // Pas du visiteur : un pas tous les 75 cm, au son du sol choisi (bois sourd, béton mat, marbre et damier claquants), dans l'acoustique de la salle
