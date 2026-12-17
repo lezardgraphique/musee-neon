@@ -628,7 +628,7 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
 // Le DJ : deux poses détourées (aux platines, patte levée) qui alternent au rythme quand la musique joue, plus lentement sinon
 function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.poses=[];g.userData.vin=[];const r0=room;
  const sh=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.4,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.scale.set(1.25,.55,1);sh.position.y=.004;g.add(sh);
- const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xff2d95,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));glow.position.set(0,1.45,-.45);g.add(glow);
+ const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xff2d95,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));glow.position.set(0,1.45,-1.0);g.add(glow);
  // Cabine en volume : meuble sombre liseré de néon, deux platines blanches comme le dessin, table de mixage, vinyles qui tournent
  const bx=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(UB,m);o.scale.set(w,h,d);o.position.set(x,y,z);g.add(o);return o};
  const body=std({color:0x17131f,roughness:.55,metalness:.25}),top=std({color:0x2a2434,roughness:.4,metalness:.3}),paper=std({color:0xe4e0d8,roughness:.85}),dark=std({color:0x1c1a20,roughness:.5}),
@@ -648,14 +648,14 @@ function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.pose
    [[-.62,.41,.515,1],[.62,.44,.53,-1]].forEach(([sx,u,v,flip])=>{const d=new THREE.Mesh(new THREE.CircleGeometry(.2,48),std({map:t,roughness:.75}));d.rotation.x=-Math.PI/2;
     const p=new THREE.Group();p.position.set(sx+(u-.5)*.58,1.041,(v-.5)*.46);p.add(d);if(flip<0)d.scale.x=-1;g.add(p);g.userData.vin.push(p)});dirty=true};im.src='/dj/platine-g.jpg'}
  // Le panda, détouré au-dessus de la table (la cabine cache le reste), derrière les platines
- const pg=new THREE.Group();pg.position.z=-.48;g.add(pg);g.userData.pg=pg;
+ const pg=new THREE.Group();pg.position.z=-.48;g.add(pg);g.userData.pg=pg;bx(1.6,.2,.5,body,0,.1,-.62); // estrade : le DJ est un peu surélevé, ses pattes arrivent au niveau des platines
  // Le panda en entier, debout derrière la cabine (ses jambes passent derrière le meuble)
  const add=(v,c)=>{if(room!==r0||!g.parent)return;const o=c.c,W0=o.width,hh=o.height,pad=c.pad||0;
   // Panda en volume : façade dessinée légèrement bombée, épaisseur faite de silhouettes empilées qui s'assombrissent vers l'arrière
   const mpx=1.78/(hh-2*pad),w=W0*mpx,h=hh*mpx,t=new THREE.CanvasTexture(o);t.anisotropy=maxAniso;
   const [sc,sg]=cv(W0,hh);sg.drawImage(o,0,0);sg.globalCompositeOperation='source-in';sg.fillStyle='#fff';sg.fillRect(0,0,W0,hh);const sil=new THREE.CanvasTexture(sc);
   const geo=new THREE.PlaneGeometry(w,h,28,1),pa=geo.attributes.position;for(let i=0;i<pa.count;i++){const x=pa.getX(i)/(w/2);pa.setZ(i,-.16*x*x)}geo.computeVertexNormals();
-  const pose=new THREE.Group();pose.userData.dj=true;pose.position.y=pose.userData.y0=h/2-pad*mpx;pose.visible=v===1;
+  const pose=new THREE.Group();pose.userData.dj=true;pose.position.y=pose.userData.y0=.2+h/2-pad*mpx;pose.visible=v===1;
   const N=9;for(let k=0;k<N;k++){const f=k/(N-1),c0=.2+.45*f,m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:sil,alphaTest:.5,side:THREE.DoubleSide,color:new THREE.Color(c0,c0,c0*1.04),toneMapped:false}));m.position.z=-.2+f*.19;m.scale.setScalar(.97+.03*f);pose.add(m)}
   const front=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,toneMapped:false,color:0xf2efe9,side:THREE.DoubleSide}));front.position.z=.002;pose.add(front);
   g.userData.pg.add(pose);g.userData.poses[v-1]=pose;dirty=true};
