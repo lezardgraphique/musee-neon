@@ -1,0 +1,41 @@
+name: Audit de sécurité hebdomadaire
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Lancer l'audit
+        env:
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          MISTRAL_MODEL: ${{ vars.MISTRAL_REVIEW_MODEL }}
+        run: python3 security-agent/agent.py --mode audit --out /tmp
+
+      - name: Publier l'issue d'audit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh label create security-audit --color D93F0B --description "Audit de sécurité automatique" --force || true
+          number=$(gh issue list --repo "$REPO" --label security-audit --state open --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$REPO" --body-file /tmp/report.md
+            gh issue comment "$number" --repo "$REPO" --body "Nouvel audit exécuté — voir le rapport en tête d'issue."
+          else
+            gh issue create --repo "$REPO" --label security-audit --title "Audit de sécurité du dépôt" --body-file /tmp/report.md
+          fi
