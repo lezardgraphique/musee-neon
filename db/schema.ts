@@ -77,7 +77,7 @@ export const favorites = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.artKey] })],
 );
 
-// Profil public des visiteurs connectés : portrait stylisé généré par IA (image dans Netlify Blobs)
+// Profil public des visiteurs connectés : portrait photoréaliste généré par IA (image dans Netlify Blobs)
 export const profiles = pgTable("profiles", {
   userId: text("user_id").primaryKey(),
   avatarKey: text("avatar_key"),

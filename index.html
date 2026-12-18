@@ -1336,7 +1336,7 @@ function rng(id){let h=2166136261;for(const c of id)h=Math.imul(h^c.charCodeAt(0
 const pickR=(r,a)=>a[Math.floor(r()*a.length)];
 const portraits=new Map();
 function portrait(key){if(!portraits.has(key))portraits.set(key,new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{
-  // La photo remplace la tête : on cadre la tête et le haut du cou (rendu 3D : tête et épaules sur fond flou)
+  // La photo remplace la tête : les anciens rendus 3D gardent leur cadrage dédié.
   const r3=/-3d\.\w+$/.test(key),W=320,H=400,[c,g]=cv(W,H);
   if(r3)g.drawImage(im,im.width*.2,im.height*.02,im.width*.6,im.height*.75,0,0,W,H);else g.drawImage(im,im.width*.1,0,im.width*.8,im.height,0,0,W,H);
   // Teint des joues : les mains et les bras nus prennent la couleur de la peau de la photo
@@ -1872,7 +1872,7 @@ manifest().then(list=>{const real=!!list,all=list||SAMPLES;
       <div class="pt">
         <div class="pic" id="cpPic" role="img" aria-label="Pas encore de portrait">◍</div>
         <div>
-          <p id="cpPT">Envoyez un selfie : une IA en tire votre avatar 3D, rendu comme un vrai modèle Blender, que votre avatar porte comme visage. Les autres visiteurs vous reconnaissent dans la salle.</p>
+          <p id="cpPT">Envoyez un selfie : une IA en tire un portrait photoréaliste dans une galerie néon, que votre avatar porte comme visage. Les autres visiteurs vous reconnaissent dans la salle.</p>
           <div class="row"><label class="btn" id="cpPL">📷 <span id="cpPLt">Créer mon portrait</span><input type="file" id="cpPF" accept="image/*" capture="user" hidden></label><button type="button" id="cpPD" hidden>Retirer</button></div>
         </div>
       </div>
