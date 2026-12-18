@@ -13,6 +13,8 @@ export const visitors = pgTable(
     room: text().notNull().default(""),
     // Compte Netlify Identity du visiteur, s'il est connecté (pour afficher son portrait)
     userId: text("user_id"),
+    // Visiteur sans compte qui a créé son portrait : jeton aléatoire gardé par son navigateur
+    anon: text(),
     firstSeen: timestamp("first_seen", { withTimezone: true }).notNull().defaultNow(),
     lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
   },

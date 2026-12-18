@@ -35,3 +35,12 @@ export async function requireAdmin(req: Request) {
   if (!isAdmin(r.user)) return { error: json({ error: "Réservé à l'artiste" }, 403) };
   return r;
 }
+
+// Visiteur sans compte : jeton aléatoire gardé dans son navigateur (en-tête « x-visiteur »)
+export const ANON = /^[a-f0-9]{20,40}$/;
+export const anonOf = (req: Request) => {
+  const t = String(req.headers.get("x-visiteur") ?? "").toLowerCase();
+  return ANON.test(t) ? t : null;
+};
+export const sameSite = sameOrigin;
+export const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;

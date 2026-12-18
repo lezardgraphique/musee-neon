@@ -3,7 +3,7 @@ import { and, eq, gt, gte, lt, ne, sql } from "drizzle-orm";
 import { getUser } from "@netlify/identity";
 import { db } from "../../db/index.js";
 import { guests, profiles, visitLog, visitors } from "../../db/schema.js";
-import { isAdmin } from "../../lib/http.js";
+import { ANON, isAdmin } from "../../lib/http.js";
 
 const ID = /^[a-z0-9]{12,32}$/;
 const num = (v: unknown, min: number, max: number) => {
@@ -44,6 +44,9 @@ export default async (req: Request) => {
   const who = !!body.who;
   const user = who ? await getUser().catch(() => null) : null;
   const userId = user?.id ?? null;
+  // Visiteur sans compte : jeton aléatoire de son navigateur, pour retrouver le portrait qu'il a créé
+  const anonRaw = String(body.anon ?? "").toLowerCase();
+  const anon = who && !user && ANON.test(anonRaw) ? anonRaw : null;
 
   // Registre des comptes venus (consulté par l'artiste seule) : une visite de plus
   // si le compte n'était pas passé depuis 30 minutes. L'artiste elle-même n'y figure pas.
@@ -62,6 +65,17 @@ export default async (req: Request) => {
           lastVisit: sql`now()`,
         },
       })
+      .catch((e) => console.error("Registre des visiteurs", e));
+  }
+  // Visiteur sans compte déjà connu de l'artiste (portrait créé) : une visite de plus après 30 minutes d'absence
+  if (anon) {
+    await db
+      .update(guests)
+      .set({
+        visits: sql`${guests.visits} + case when ${guests.lastVisit} < now() - interval '30 minutes' then 1 else 0 end`,
+        lastVisit: sql`now()`,
+      })
+      .where(eq(guests.userId, `anon:${anon}`))
       .catch((e) => console.error("Registre des visiteurs", e));
   }
 
@@ -86,10 +100,10 @@ export default async (req: Request) => {
 
   const [current] = await db
     .insert(visitors)
-    .values({ id, x, z, yaw, art, room, userId })
+    .values({ id, x, z, yaw, art, room, userId, anon })
     .onConflictDoUpdate({
       target: visitors.id,
-      set: { x, z, yaw, art, room, lastSeen: sql`now()`, ...(who ? { userId } : {}) },
+      set: { x, z, yaw, art, room, lastSeen: sql`now()`, ...(who ? { userId, anon } : {}) },
     })
     .returning({ userId: visitors.userId });
   const currentKey = current.userId ? `account:${current.userId}` : `session:${id}`;
@@ -98,7 +112,7 @@ export default async (req: Request) => {
     db
       .selectDistinctOn([visitorKey], { id: visitors.id, x: visitors.x, z: visitors.z, yaw: visitors.yaw, art: visitors.art, avatar: profiles.avatarKey })
       .from(visitors)
-      .leftJoin(profiles, eq(profiles.userId, visitors.userId))
+      .leftJoin(profiles, eq(profiles.userId, sql`coalesce(${visitors.userId}, 'anon:' || ${visitors.anon})`))
       .where(and(gt(visitors.lastSeen, sql`now() - interval '12 seconds'`), ne(visitorKey, currentKey), eq(visitors.room, room)))
       .orderBy(visitorKey, visitors.id)
       .limit(60),
