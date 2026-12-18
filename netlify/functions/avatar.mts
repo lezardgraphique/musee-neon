@@ -8,18 +8,21 @@ import { db } from "../../db/index.js";
 import { guests, profiles } from "../../db/schema.js";
 import { EMAIL, anonOf, clip, json, sameSite } from "../../lib/http.js";
 
-const MODEL = "gemini-3.1-flash-image";
+// Rendu « avatar 3D façon Blender » : le modèle Gemini 3 Pro Image donne le rendu le plus proche d'un vrai modèle 3D ;
+// s'il ne répond pas, on se replie sur Nano Banana 3
+const MODELS = ["gemini-3-pro-image", "gemini-nano-banana-3"];
 const PER_DAY = 5;
 // Sans compte : en plus de la limite par navigateur, au plus 6 portraits par jour depuis une même connexion
 const ANON_PER_IP = 6;
 const MAX_BYTES = 4_000_000;
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
-const PROMPT = `Create a natural, lifelike portrait of the person in this photo, for their avatar in a virtual art museum.
-It must clearly be the same person: keep their face shape, skin tone and skin texture, eye shape and colour, eyebrows, nose, mouth, ears, hairstyle and hair colour, facial hair, glasses and any other distinctive features. Keep their real apparent age and a warm, relaxed, natural expression with a slight smile.
-Framing: tight close-up of the face only, seen straight from the front, looking at the viewer, centred. The face fills the whole square frame, from the top of the hair to the chin; no shoulders, no hands.
-Style: realistic painted portrait, natural human skin tones, soft warm museum lighting, gentle shading, only a very faint pink and cyan glow on the outer edges of the hair. Plain, even, dark neutral background.
-No text, no letters, no border, no frame, a single person only.`;
+const PROMPT = `3D avatar, rendered in Blender, blurred background, high-quality 3D model.
+Turn the person in this photo into their 3D avatar: a high-quality, slightly stylized 3D character model, sculpted, textured and rendered in Blender with Cycles, clearly a CG render and not a photograph. Smooth sculpted forms, soft subsurface scattering on the skin, groomed 3D hair strands, physically based materials, soft studio key light with a gentle rim light, shallow depth of field.
+It must clearly be the same person: keep their face shape, skin tone, eye shape and colour, eyebrows, nose, mouth, hairstyle and hair colour, facial hair, glasses and any other distinctive features, and their apparent age. Warm, friendly expression with a slight smile.
+Framing: head and top of the shoulders, seen straight from the front, looking at the viewer, centred horizontally. The top of the hair is at about 8% of the height from the top edge, the eyes at about 40% of the height, the chin at about 66% of the height; the face is about a third of the image width.
+Background: softly blurred, out-of-focus art museum interior with warm lights and faint pink and cyan neon glows.
+No text, no letters, no logo, no border, no frame, a single person only.`;
 
 const today = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 const urlOf = (key: string | null | undefined) => (key ? `/api/portrait/${key}` : null);
@@ -114,14 +117,22 @@ export default async (req: Request, context: Context) => {
       apiKey: process.env.NETLIFY_AI_GATEWAY_KEY,
       httpOptions: { baseUrl: process.env.NETLIFY_AI_GATEWAY_URL?.replace(/\/$/, "") },
     });
-    const res = await ai.models.generateContent({
-      model: MODEL,
-      contents: [{ role: "user", parts: [{ inlineData: { mimeType: m[1], data: m[2] } }, { text: PROMPT }] }],
-      config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1" } },
-    });
-    const part = (res.candidates?.[0]?.content?.parts ?? []).find((x) => x.inlineData?.data);
-    data = part?.inlineData?.data;
-    if (part?.inlineData?.mimeType) mime = part.inlineData.mimeType;
+    for (const model of MODELS) {
+      try {
+        const res = await ai.models.generateContent({
+          model,
+          contents: [{ role: "user", parts: [{ inlineData: { mimeType: m[1], data: m[2] } }, { text: PROMPT }] }],
+          config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1" } },
+        });
+        const part = (res.candidates?.[0]?.content?.parts ?? []).find((x) => x.inlineData?.data);
+        data = part?.inlineData?.data;
+        if (part?.inlineData?.mimeType) mime = part.inlineData.mimeType;
+        if (data) break;
+      } catch (e) {
+        if (model === MODELS[MODELS.length - 1]) throw e;
+        console.error(`Portrait : ${model} indisponible, essai du modèle suivant`, e);
+      }
+    }
   } catch (e) {
     console.error("Génération du portrait impossible", e);
     return json({ error: "Le portrait n'a pas pu être créé pour le moment. Réessayez dans un instant.", left: remaining - 1 }, 502);
@@ -132,7 +143,8 @@ export default async (req: Request, context: Context) => {
 
   // Sans compte, le nom du fichier est tiré au hasard : il ne révèle pas le jeton du navigateur
   const base = anon ? `v-${randomBytes(8).toString("hex")}` : uid.replace(/[^a-z0-9-]/gi, "").toLowerCase();
-  const key = `${base}-${Date.now().toString(36)}.${EXT[mime]}`;
+  // Suffixe « -3d » : le navigateur sait que le portrait est un rendu 3D sur fond flou, à recadrer sur la tête
+  const key = `${base}-${Date.now().toString(36)}-3d.${EXT[mime]}`;
   const bytes = Buffer.from(data, "base64");
   await store.set(key, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, { metadata: { contentType: mime } });
   if (p?.avatarKey) await store.delete(p.avatarKey).catch(() => {});
