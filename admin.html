@@ -97,6 +97,9 @@ textarea{min-height:80px;resize:vertical}
 .gb p{margin:6px 0 10px;white-space:pre-wrap;font-family:"Cormorant Garamond",Georgia,serif;font-size:19px;line-height:1.4}
 .badge.nw{color:var(--pink);border-color:var(--pink)}
 .badge.ac{color:var(--cyan);border-color:var(--cyan)}
+.badge.mail{color:#ffd166;border-color:#ffd166}
+.ppl a.mail{color:var(--cyan);font-size:12px;overflow-wrap:anywhere}
+.ppl a.pic{text-decoration:none}
 #apercu{width:100%;aspect-ratio:16/9;max-height:420px;border:1px solid var(--line);border-radius:12px;background:#000;display:block}
 .deco{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:14px}
 .sw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -433,8 +436,9 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
   </section>
     <section aria-labelledby="hPpl">
     <h2 id="hPpl">Visiteurs venus</h2>
-    <p class="lead">Les comptes qui sont passés dans le musée, avec le portrait de leur avatar. Vous seule voyez cette liste ; les visites sans compte ne sont pas nominatives.</p>
+    <p class="lead">Vos contacts venus au musée : les comptes, les visiteurs sans compte qui ont créé leur portrait, et ceux qui vous ont laissé leur e-mail (formulaire Contact, livre d'or). Touchez un portrait pour l'agrandir. Vous seule voyez cette liste ; les autres visites sans compte restent anonymes.</p>
     <p class="stat" id="pplStat"></p>
+    <div class="row" style="margin:0 0 12px"><button type="button" class="btn sm ghost" id="pplCsv">Télécharger la liste (CSV)</button></div>
     <ul class="ppl" id="ppl"></ul>
   </section>
     <section aria-labelledby="hJr">
@@ -1098,23 +1102,39 @@ async function loadGuests() {
   renderGuests(); renderBook();
   if (guestsData.unseen) api('guestbook/seen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
 }
+const KIND = { compte: ['compte', 'ac'], anon: ['sans compte', 'nw'], mail: ['e-mail laissé', 'mail'] };
 function renderGuests() {
   const g = guestsData.guests, ul = $('ppl'); ul.replaceChildren();
-  const here = g.filter(x => x.here).length, withPic = g.filter(x => x.avatar).length;
+  const here = g.filter(x => x.here).length, withPic = g.filter(x => x.avatar).length, withMail = g.filter(x => x.email).length;
   $('pplStat').replaceChildren(
-    el('span', {}, el('b', { textContent: g.length }), g.length > 1 ? ' comptes venus' : ' compte venu'),
+    el('span', {}, el('b', { textContent: g.length }), g.length > 1 ? ' contacts venus' : ' contact venu'),
     el('span', {}, el('b', { textContent: withPic }), ' avec portrait'),
+    el('span', {}, el('b', { textContent: withMail }), ' avec e-mail'),
     el('span', {}, el('b', { textContent: here }), ' dans la salle en ce moment'));
-  if (!g.length) { ul.append(el('li', { className: 'empty', style: 'grid-column:1/-1;border:0', textContent: 'Aucun visiteur connecté n\'est encore venu. La liste se remplit à leur prochaine visite.' })); return; }
+  if (!g.length) { ul.append(el('li', { className: 'empty', style: 'grid-column:1/-1;border:0', textContent: 'Aucun contact pour l\'instant. La liste se remplit à leur prochaine visite.' })); return; }
   for (const v of g) {
-    const pic = el('div', { className: 'pic' + (v.avatar ? '' : ' no'), textContent: v.avatar ? '' : (v.name || '?').trim().charAt(0).toUpperCase() });
-    if (v.avatar) { pic.style.backgroundImage = `url("${v.avatar}")`; pic.setAttribute('role', 'img'); pic.setAttribute('aria-label', 'Portrait de ' + v.name); }
+    const pic = el(v.avatar ? 'a' : 'div', { className: 'pic' + (v.avatar ? '' : ' no'), textContent: v.avatar ? '' : (v.name || '?').trim().charAt(0).toUpperCase() });
+    if (v.avatar) { pic.style.backgroundImage = `url("${v.avatar}")`; pic.href = v.avatar; pic.target = '_blank'; pic.rel = 'noopener'; pic.setAttribute('aria-label', 'Agrandir le portrait de ' + (v.name || 'ce visiteur')); }
+    const [kl, kc] = KIND[v.kind] || KIND.compte;
+    const del = el('button', { type: 'button', className: 'btn sm ghost', textContent: 'Oublier' });
+    del.onclick = async () => { if (!confirm('Retirer ce contact de la liste ?')) return; try { await api('visitors/' + v.ref, { method: 'DELETE' }); guestsData.guests = guestsData.guests.filter(x => x.ref !== v.ref); renderGuests(); } catch (e) { alert(e.message); } };
     ul.append(el('li', {}, pic, el('b', { textContent: v.name || 'Sans nom' }),
+      el('span', { className: 'badge ' + kc, textContent: kl }),
       v.here ? el('span', { className: 'here', textContent: 'Dans la salle' }) : null,
       el('small', { textContent: `${v.visits} visite${v.visits > 1 ? 's' : ''} · dernière ${ago(v.lastVisit)}` }),
-      v.email ? el('small', { textContent: v.email }) : null));
+      v.email ? el('a', { className: 'mail', href: 'mailto:' + v.email, textContent: v.email }) : null,
+      del));
   }
 }
+$('pplCsv').onclick = () => {
+  if (!guestsData) return;
+  const q = x => '"' + String(x ?? '').replace(/"/g, '""') + '"';
+  const rows = [['Nom', 'Type', 'E-mail', 'Visites', 'Première visite', 'Dernière visite', 'Portrait']]
+    .concat(guestsData.guests.map(v => [v.name, (KIND[v.kind] || KIND.compte)[0], v.email, v.visits, new Date(v.firstVisit).toLocaleString('fr-FR'), new Date(v.lastVisit).toLocaleString('fr-FR'), v.avatar ? location.origin + v.avatar : '']));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'contacts-musee-neon.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 function renderBook() {
   const list = guestsData.guestbook, box = $('gb'); box.replaceChildren();
   $('hGb').textContent = 'Livre d\'or' + (list.length ? ` (${list.length})` : '');

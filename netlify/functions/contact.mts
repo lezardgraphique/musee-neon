@@ -1,6 +1,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { addMessage } from "../../lib/cv.js";
+import { rememberContact } from "../../lib/contacts.js";
 
 // Salle Contact : un visiteur écrit à l'artiste. Champ piège contre les robots, 3 messages par heure et par adresse.
 export default async (req: Request, context: Context) => {
@@ -17,6 +18,7 @@ export default async (req: Request, context: Context) => {
   if (n >= 3) return Response.json({ error: "Trop de messages envoyés. Réessayez dans une heure." }, { status: 429 });
   await lim.set(k, String(n + 1));
   await addMessage({ nom, email, texte });
+  await rememberContact(nom, email);
   return Response.json({ ok: true });
 };
 

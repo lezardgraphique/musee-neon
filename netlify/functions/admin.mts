@@ -450,14 +450,15 @@ export default async (req: Request) => {
     const [people, book, [{ unseen }]] = await Promise.all([
       db
         .select({
-          userId: guests.userId,
+          ref: sql<string>`md5(${guests.userId})`,
+          kind: sql<string>`case when ${guests.userId} like 'anon:%' then 'anon' when ${guests.userId} like 'mail:%' then 'mail' else 'compte' end`,
           name: guests.name,
           email: guests.email,
           visits: guests.visits,
           firstVisit: guests.firstVisit,
           lastVisit: guests.lastVisit,
           avatar: profiles.avatarKey,
-          here: sql<boolean>`exists (select 1 from visitors v where v.user_id = ${guests.userId} and v.last_seen > now() - interval '12 seconds')`,
+          here: sql<boolean>`exists (select 1 from visitors v where coalesce(v.user_id, 'anon:' || v.anon) = ${guests.userId} and v.last_seen > now() - interval '12 seconds')`,
         })
         .from(guests)
         .leftJoin(profiles, eq(profiles.userId, guests.userId))
@@ -471,6 +472,11 @@ export default async (req: Request) => {
       guestbook: book,
       unseen,
     });
+  }
+  // Oublier un contact de la liste (il réapparaît s'il revient avec son compte ou son portrait)
+  if (res === "visitors" && idStr && /^[a-f0-9]{32}$/.test(idStr) && m === "DELETE") {
+    await db.delete(guests).where(sql`md5(${guests.userId}) = ${idStr}`);
+    return json({ ok: true });
   }
   if (res === "guestbook") {
     if (idStr === "seen" && m === "POST") {

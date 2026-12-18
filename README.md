@@ -12,7 +12,7 @@ Musée virtuel en 3D (Three.js) pour exposer mes photos et mes dessins : parquet
 
 ## Visiteurs en direct
 
-Les personnes présentes dans le musée au même moment apparaissent dans la salle et sur le plan. Chaque visiteur a un personnage à l'apparence variée (teint, coiffure, couleur de cheveux, lunettes, tenue), tirée au hasard mais stable pendant la visite. Les visiteurs connectés peuvent créer leur portrait (voir « Portrait d'avatar ») : leur personnage le porte alors comme visage. Les compteurs de présence et de visites du jour comptent chaque compte connecté une seule fois, même s'il revient ou ouvre plusieurs onglets. Les visites sans connexion sont toujours comptées par session. Le cartel signale si d'autres regardent la même œuvre. La présence passe par la fonction `netlify/functions/presence.mts` et la base Netlify Database (table `visitors`).
+Les personnes présentes dans le musée au même moment apparaissent dans la salle et sur le plan. Chaque visiteur a un personnage aux proportions humaines (bras et jambes articulés qui se balancent à la marche, buste, cou, tête ovale avec oreilles, yeux, sourcils, nez et bouche) et à l'apparence variée (teint, coiffure, couleur de cheveux, lunettes, tenue, manches courtes ou longues), tirée au hasard mais stable pendant la visite. Les visiteurs, avec ou sans compte, peuvent créer leur portrait (voir « Portrait d'avatar ») : leur personnage le porte alors comme visage, fondu dans la tête, avec le teint et la couleur de cheveux tirés du portrait. Les compteurs de présence et de visites du jour comptent chaque compte connecté une seule fois, même s'il revient ou ouvre plusieurs onglets. Les visites sans connexion sont toujours comptées par session. Le cartel signale si d'autres regardent la même œuvre. La présence passe par la fonction `netlify/functions/presence.mts` et la base Netlify Database (table `visitors`).
 
 ## Formats
 
@@ -26,7 +26,7 @@ Un compte visiteur permet de noter les œuvres et de laisser des avis signés de
 
 ## Portrait d'avatar
 
-Dans « Mon compte », un visiteur connecté envoie un selfie : une IA (Gemini, via Netlify AI Gateway) en tire un portrait illustré façon néon qui lui ressemble, et son avatar le porte comme visage dans la salle (sa pastille sur le plan aussi). La photo d'origine n'est jamais conservée : seul le portrait est gardé dans Netlify Blobs (magasin `portraits`), relié au compte dans la table `profiles`. Cinq portraits par jour et par compte au maximum ; le bouton « Retirer » supprime le portrait. Fonctions : `netlify/functions/avatar.mts` (création, suppression) et `netlify/functions/portrait.mts` (affichage).
+Dans la fenêtre « Se connecter » / « Mon compte », un visiteur envoie un selfie : une IA (Gemini, via Netlify AI Gateway) en tire un portrait réaliste qui lui ressemble, et son avatar le porte comme visage dans la salle (sa pastille sur le plan aussi). Ça marche aussi sans compte : le navigateur garde alors un jeton aléatoire (`localStorage`, clé `mn-anon`) qui relie le visiteur à son portrait, et il peut laisser, s'il le veut, un prénom et un e-mail pour l'artiste. La photo d'origine n'est jamais conservée : seul le portrait est gardé dans Netlify Blobs (magasin `portraits`), relié au compte (ou au jeton `anon:…`) dans la table `profiles`. Cinq portraits par jour et par compte ou navigateur au maximum, et six par jour depuis une même connexion sans compte ; le bouton « Retirer » supprime le portrait. Fonctions : `netlify/functions/avatar.mts` (création, suppression, coordonnées facultatives) et `netlify/functions/portrait.mts` (affichage).
 
 ## Espace artiste (/admin)
 
@@ -40,7 +40,7 @@ Depuis l'espace artiste :
 - **Ajouter une œuvre** : image (redimensionnée à 2400 px max), titre, aile, technique, texte du cartel. Les images sont stockées dans Netlify Blobs, les fiches dans Netlify Database.
 - **Gérer les œuvres** : modifier les cartels, changer l'ordre, décrocher.
 - **Modérer les avis** : approuver, retirer ou supprimer.
-- **Visiteurs venus** : les comptes passés dans le musée, avec le portrait de leur avatar, leur nombre de visites, leur dernière venue et s'ils sont dans la salle en ce moment. Liste visible de l'artiste seule (table `guests`, remplie par `presence.mts` ; une nouvelle visite est comptée après 30 minutes d'absence ; l'artiste n'y figure pas).
+- **Visiteurs venus** : les contacts passés dans le musée — comptes, visiteurs sans compte qui ont créé leur portrait, et personnes qui ont laissé leur e-mail (formulaire Contact, livre d'or) — avec leur portrait (agrandissable), leur e-mail (lien pour écrire), leur nombre de visites, leur dernière venue et s'ils sont dans la salle en ce moment. Bouton « Oublier » pour retirer un contact, export CSV de la liste. Visible de l'artiste seule (table `guests`, remplie par `presence.mts`, `avatar.mts`, `contact.mts` et `guestbook.mts` ; une nouvelle visite est comptée après 30 minutes d'absence ; l'artiste n'y figure pas).
 - **Livre d'or** : les mots laissés par les visiteurs, les nouveaux étant signalés ; on peut les supprimer.
 
 ## Livre d'or
