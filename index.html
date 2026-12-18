@@ -1511,7 +1511,7 @@ function animOthers(dt,t){let any=false;const k=1-Math.exp(-dt*2.6),ks=1-Math.ex
   if(!v.ts&&v.s<.02){if(v.bb)dropCorps(v);S.remove(v.g);v.g.traverse(o=>{if(o.material&&o.material!==discM&&o.material!==darkM)o.material.dispose()});v.dot.remove();others.delete(id);any=true;return}
   v.g.position.set(v.x,Math.abs(Math.cos(t*3.5+v.phase))*.03*v.wk,v.z);v.g.rotation.y=v.yaw;v.g.scale.setScalar(Math.max(.001,v.s));
   // Photo en pied : elle suit le visiteur, s'installe à l'échelle et regarde vers la caméra
-  if(v.bb){v.bb.position.set(v.x,Math.abs(Math.cos(t*3.5+v.phase))*.03*v.wk,v.z);v.bb.scale.setScalar(Math.max(.001,v.s));v.bb.rotation.y=Math.atan2(cam.position.x-v.x,cam.position.z-v.z)}
+  if(v.bb){v.bb.position.set(v.x,Math.abs(Math.cos(t*3.5+v.phase))*.03*v.wk,v.z);v.bb.scale.setScalar(Math.max(.001,v.s));v.bb.rotation.y=Math.atan2(C.position.x-v.x,C.position.z-v.z)}
   v.dot.style.left=px(v.x)+'px';v.dot.style.top=pz(v.z)+'px';v.dot.style.opacity=v.s;
   if(walking||Math.abs(v.ts-v.s)>.01)any=true});
  return any}
@@ -1864,7 +1864,7 @@ manifest().then(list=>{const real=!!list,all=list||SAMPLES;
 #cpt .admin{border:1px solid rgba(255,45,149,.5);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:14px}
 #cpt .admin a{color:#07060c}
 #cpt .pt{display:flex;gap:14px;align-items:center}
-#cpt .pic{flex:none;width:96px;height:96px;border-radius:50%;border:2px solid var(--cyan);box-shadow:0 0 14px rgba(34,228,255,.45);background:#15121f center/cover no-repeat;display:grid;place-items:center;font-size:40px;color:#5d5580;overflow:hidden}
+#cpt .pic{flex:none;width:96px;height:150px;border-radius:14px;border:2px solid var(--cyan);box-shadow:0 0 14px rgba(34,228,255,.45);background:#15121f center/contain no-repeat;display:grid;place-items:center;font-size:40px;color:#5d5580;overflow:hidden}
 #cpt .pic.busy{animation:pfPulse 1.4s ease-in-out infinite}
 @keyframes pfPulse{50%{box-shadow:0 0 26px rgba(255,45,149,.8);border-color:var(--pink)}}
 #cpt .pt p{margin:0 0 8px;font-size:13px;color:#a99fce}
