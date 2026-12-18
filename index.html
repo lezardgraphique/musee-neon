@@ -1327,12 +1327,8 @@ const thighG=new THREE.CylinderGeometry(.085,.072,.22,12),kneeG=new THREE.Sphere
  browG=new THREE.BoxGeometry(.04,.009,.01),mouthG=new THREE.TorusGeometry(.024,.0055,6,14,Math.PI),
  capG=(()=>{const gm=new THREE.SphereGeometry(.15,22,10,0,Math.PI*2,0,Math.PI*.46);gm.scale(.92,1.1,1);return gm})(),bigCapG=(()=>{const gm=new THREE.SphereGeometry(.17,22,12,0,Math.PI*2,0,Math.PI*.58);gm.scale(.95,1.08,1);return gm})(),
  bunG=new THREE.SphereGeometry(.065,12,8),longG=new THREE.SphereGeometry(.15,16,12),lensG=new THREE.TorusGeometry(.033,.006,6,16),bridgeG=new THREE.BoxGeometry(.03,.006,.006),
- // Portrait IA : posé sur l'avant de la tête seulement (le visage), bords fondus dans la peau
- faceG=jaw(new THREE.SphereGeometry(.1435,28,20,Math.PI*.17,Math.PI*.66,Math.PI*.06,Math.PI*.74)),
- // Cheveux du dessus, des côtés et de l'arrière du crâne, dans la couleur des cheveux du portrait (oreilles dégagées)
- backHairG=(()=>{const gm=new THREE.SphereGeometry(.146,24,14,Math.PI*1.06,Math.PI*.88,0,Math.PI*.64);gm.scale(.9,1.1,.98);return gm})(),
- sideHairG=(()=>{const gm=new THREE.SphereGeometry(.1452,28,8,Math.PI*.85,Math.PI*1.3,0,Math.PI*.37);gm.scale(.9,1.1,.98);return gm})(),
- topHairG=(()=>{const gm=new THREE.SphereGeometry(.1445,24,8,0,Math.PI*2,0,Math.PI*.17);gm.scale(.9,1.1,.98);return gm})();
+ // Photo du portrait à la place de la tête (toujours tournée vers le visiteur qui regarde)
+ photoHeadG=new THREE.PlaneGeometry(.272,.34);
 const ringG=new THREE.RingGeometry(.3,.36,36),discM=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(discTex()),transparent:true,depthWrite:false}),darkM=new THREE.MeshBasicMaterial({color:0x14121a});
 const hue=id=>parseInt(id.slice(0,6),16)%360||[...id].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,7);
 const SKIN=['#f6d9c6','#efc4a4','#dca57f','#c08259','#93603f','#65402a','#4a2e1e'],HAIR=['#16110e','#2f1d12','#5a3820','#8a5a32','#c99a5b','#e2c58c','#9c3d22','#8d8a86','#e9e5dd','#ff2d95','#22e4ff'],PANTS=['#211f2a','#2c3850','#3a2e28','#474753','#1e3a39','#5a4a3a'];
@@ -1340,26 +1336,16 @@ function rng(id){let h=2166136261;for(const c of id)h=Math.imul(h^c.charCodeAt(0
 const pickR=(r,a)=>a[Math.floor(r()*a.length)];
 const portraits=new Map();
 function portrait(key){if(!portraits.has(key))portraits.set(key,new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{
-  // Rendu 3D (fond flou, tête et épaules) : on ne garde que la tête, cadrée comme demandé à l'IA
-  const r3=/-3d\.\w+$/.test(key),N=256,[c,g]=cv(N,N);if(r3)g.drawImage(im,im.width*.27,im.height*.06,im.width*.46,im.height*.66,0,0,N,N);else g.drawImage(im,0,0,N,N);const d=g.getImageData(0,0,N,N).data;
-  const avg=(x0,y0,x1,y1)=>{let r=0,gg=0,b=0,n=0;for(let y=Math.round(y0*N);y<Math.round(y1*N);y+=2)for(let x=Math.round(x0*N);x<Math.round(x1*N);x+=2){const i=(y*N+x)*4;r+=d[i];gg+=d[i+1];b+=d[i+2];n++}return [r/n,gg/n,b/n]};
-  const col=a=>new THREE.Color(a[0]/255,a[1]/255,a[2]/255),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
-  // Teint : joues ; cheveux : haut du crâne ; fond : coins de l'image
-  const sk1=avg(.3,.56,.38,.64),sk2=avg(.62,.56,.7,.64),skin=sk1.map((v,i)=>(v+sk2[i])/2),bg=avg(0,0,.06,.06).map((v,i)=>(v+avg(.94,0,1,.06)[i])/2);
-  // Cheveux : première bande du haut de l'image qui n'est ni le fond ni la peau
-  let hairA=null;if(r3){const c=avg(.4,.07,.6,.14);if(dist(c,skin)>34)hairA=c}else for(let y=.02;y<.3&&!hairA;y+=.03){const c=avg(.42,y,.58,y+.03);if(dist(c,bg)>22&&dist(c,skin)>34)hairA=c}
-  // Fond uni du portrait rendu transparent : la peau et les cheveux de la tête prennent le relais
-  if(!r3){const id=g.getImageData(0,0,N,N),q=id.data;for(let i=0;i<q.length;i+=4){const e=Math.hypot(q[i]-bg[0],q[i+1]-bg[1],q[i+2]-bg[2]);q[i+3]=Math.round(255*Math.max(0,Math.min(1,(e-16)/26)))}g.putImageData(id,0,0)}
-  // Crâne rasé ou chauve : le haut de l'image est le fond ou la peau
-  const hair=hairA||skin.map(v=>v*.92);
-  // Masque ovale : le visage reste net, les bords se fondent dans la peau et les cheveux
-  g.save();g.globalCompositeOperation='destination-in';g.translate(N/2,N*.52);g.scale(.74,1);
-  const gr=g.createRadialGradient(0,0,N*.3,0,0,N*.48);gr.addColorStop(0,'#000');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(-N,-N,2*N,2*N);g.restore();
-  // Le haut (cheveux) reste plein, pour rejoindre le dessus du crâne
-  const [c2,g2]=cv(N,N);g2.fillStyle='#'+col(hair).getHexString();const tg=g2.createLinearGradient(0,0,0,N*.3);tg.addColorStop(0,'rgba(0,0,0,1)');tg.addColorStop(1,'rgba(0,0,0,0)');
-  g2.fillRect(0,0,N,N);g2.globalCompositeOperation='destination-in';g2.fillStyle=tg;g2.fillRect(0,0,N,N);
-  const [c3,g3]=cv(N,N);g3.drawImage(c2,0,0);g3.drawImage(c,0,0);
-  const t=new THREE.CanvasTexture(c3);t.anisotropy=4;ok({t,skin:col(skin),hair:col(hair),url:im.src})};const raw='/api/portrait/'+key;im.onerror=()=>{if(im.src.endsWith(raw))ko();else im.src=raw};im.crossOrigin='anonymous';im.src='/.netlify/images?url='+encodeURIComponent(raw)+'&w='+(/-3d\./.test(key)?640:256)+'&fm=webp'}));
+  // La photo remplace la tête : on cadre la tête et le haut du cou (rendu 3D : tête et épaules sur fond flou)
+  const r3=/-3d\.\w+$/.test(key),W=320,H=400,[c,g]=cv(W,H);
+  if(r3)g.drawImage(im,im.width*.2,im.height*.02,im.width*.6,im.height*.75,0,0,W,H);else g.drawImage(im,im.width*.1,0,im.width*.8,im.height,0,0,W,H);
+  // Teint des joues : les mains et les bras nus prennent la couleur de la peau de la photo
+  const d=g.getImageData(0,0,W,H).data,avg=(x0,y0,x1,y1)=>{let r=0,gg=0,b=0,n=0;for(let y=Math.round(y0*H);y<Math.round(y1*H);y+=2)for(let x=Math.round(x0*W);x<Math.round(x1*W);x+=2){const i=(y*W+x)*4;r+=d[i];gg+=d[i+1];b+=d[i+2];n++}return [r/n,gg/n,b/n]};
+  const sk1=avg(.3,.5,.38,.58),sk2=avg(.62,.5,.7,.58),skin=new THREE.Color((sk1[0]+sk2[0])/510,(sk1[1]+sk2[1])/510,(sk1[2]+sk2[2])/510);
+  // Photo en ovale, bord légèrement fondu
+  g.save();g.globalCompositeOperation='destination-in';g.translate(W/2,H/2);g.scale(1,H/W);
+  const gr=g.createRadialGradient(0,0,W*.44,0,0,W*.5);gr.addColorStop(0,'#000');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(-W,-W,2*W,2*W);g.restore();
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;ok({t,skin,url:im.src})};const raw='/api/portrait/'+key;im.onerror=()=>{if(im.src.endsWith(raw))ko();else im.src=raw};im.crossOrigin='anonymous';im.src='/.netlify/images?url='+encodeURIComponent(raw)+'&w='+(/-3d\./.test(key)?640:320)+'&fm=webp'}));
  return portraits.get(key)}
 // ---------- Personnel du musée : uniforme marine, badge, visage photoréaliste créé par IA (personnes fictives) ----------
 const STAFF={ines:{skin:'#c08259',nom:'Inès'},malik:{skin:'#65402a',nom:'Malik'},claire:{skin:'#f6d9c6',nom:'Claire'},theo:{skin:'#efc4a4',nom:'Théo'}},staff=[];
@@ -1433,7 +1419,7 @@ function avatar(id,face,o){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/
  const short=!o&&r()<.4,arms=[],elbows=[];
  for(const sx of [-1,1]){const sh=new THREE.Group();sh.position.set(sx*.2,1.1,0);sh.rotation.z=sx*.09;body.add(sh);add(shoulderBallG,top,0,-.01,0,sh);add(upperArmG,top,0,-.14,0,sh);
   const el=new THREE.Group();el.position.y=-.28;el.rotation.x=-.12;sh.add(el);add(elbowG,short?skin:top,0,0,0,el);add(foreArmG,short?skin:top,0,-.13,0,el);add(handG,skin,0,-.285,.005,el);arms.push(sh);elbows.push(el)}
- add(neckG,skin,0,1.24,0);
+ const neck=add(neckG,skin,0,1.24,0);
  // Tête à taille humaine (environ 1/7 de la hauteur) : visage, cheveux et lunettes suivent la tête
  const hd=new THREE.Group();hd.position.y=1.405;hd.scale.setScalar(.86);body.add(hd);
  const head=add(headG,skin,0,0,0,hd),looks=new THREE.Group();hd.add(looks);
@@ -1454,19 +1440,19 @@ function avatar(id,face,o){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/
  const rg=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,depthWrite:false}));rg.rotation.x=-Math.PI/2;rg.position.y=.01;g.add(rg);
  g.scale.setScalar(.001);S.add(g);
  const dot=document.createElement('div');dot.className='vis';dot.style.background='#'+col.getHexString();dot.style.boxShadow='0 0 6px #'+col.getHexString();plan.append(dot);
- const v={g,body,hips,knees,arms,elbows,dot,head,looks,hairG,skin,skin0:skin.color.clone(),col,face:null,faceMesh:null,faceHair:null,x:0,z:0,yaw:0,tx:0,tz:0,tyaw:0,art:-1,s:0,ts:1,sit:0,wk:0,phase:Math.random()*6};setFace(v,face);return v}
-// Pose (ou retire) le portrait IA comme visage de l'avatar : la peau prend le teint du portrait,
-// l'arrière du crâne la couleur de ses cheveux, et le visage se fond dans la tête
+ const v={g,body,hips,knees,arms,elbows,dot,neck,hd,head,looks,hairG,skin,skin0:skin.color.clone(),col,face:null,faceMesh:null,x:0,z:0,yaw:0,tx:0,tz:0,tyaw:0,art:-1,s:0,ts:1,sit:0,wk:0,phase:Math.random()*6};setFace(v,face);return v}
+// Pose (ou retire) le portrait IA : la photo remplace la tête et le cou de l'avatar,
+// les mains et les bras nus prennent le teint de la photo
 function setFace(v,key){key=key||null;if(v.face===key)return;v.face=key;
- if(v.faceMesh){v.head.remove(v.faceMesh);v.faceMesh.material.dispose();v.faceMesh=null}
- if(v.faceHair){v.faceHair.forEach(m=>v.head.remove(m));v.faceHair[0].material.dispose();v.faceHair=null}
- const plain=()=>{v.looks.visible=true;v.hairG.visible=true;v.skin.color.copy(v.skin0);v.dot.classList.remove('pf');v.dot.style.backgroundImage='';dirty=true};
+ if(v.faceMesh){v.body.remove(v.faceMesh);v.faceMesh.material.dispose();v.faceMesh=null}
+ const plain=()=>{v.head.visible=v.neck.visible=v.looks.visible=v.hairG.visible=true;v.skin.color.copy(v.skin0);v.dot.classList.remove('pf');v.dot.style.backgroundImage='';dirty=true};
  if(!key){plain();return}
  portrait(key).then(p=>{if(v.face!==key||!v.g.parent)return;
-  // Visage éclairé comme le reste de la tête : il garde le même teint que la peau autour
-  const m=new THREE.Mesh(faceG,std({map:p.t,transparent:true,depthWrite:false,roughness:.6}));m.renderOrder=1;v.head.add(m);v.faceMesh=m;
-  const hm=std({color:p.hair,roughness:.8});v.faceHair=[backHairG,sideHairG,topHairG].map(gm=>{const h=new THREE.Mesh(gm,hm);v.head.add(h);return h});
-  v.skin.color.copy(p.skin);v.looks.visible=false;v.hairG.visible=false;
+  const m=new THREE.Mesh(photoHeadG,new THREE.MeshBasicMaterial({map:p.t,transparent:true,alphaTest:.02,toneMapped:false}));
+  // Bas de la photo posé sur le haut du buste, à la hauteur d'une vraie tête
+  m.position.set(0,1.38,.02);m.onBeforeRender=(r,sc,cam)=>{m.parent.updateWorldMatrix(true,false);const q=new THREE.Quaternion();m.parent.getWorldQuaternion(q);m.quaternion.copy(q.invert().multiply(cam.quaternion));m.updateMatrixWorld()};
+  v.body.add(m);v.faceMesh=m;
+  v.skin.color.copy(p.skin);v.head.visible=v.neck.visible=v.looks.visible=v.hairG.visible=false;
   v.dot.classList.add('pf');v.dot.style.backgroundImage=`url("${p.url}")`;dirty=true}).catch(()=>{portraits.delete(key);if(v.face===key)plain()})}
 let toastT=null;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),3200)}
 function nearArt(){if(curI<0||path)return -1;const f=frames[curI];return Math.hypot(me.x-f.view.x,me.z-f.view.z)<1.6?curI:-1}
