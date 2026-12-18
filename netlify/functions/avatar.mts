@@ -17,7 +17,8 @@ const ANON_PER_IP = 6;
 const MAX_BYTES = 4_000_000;
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
-const PROMPT = `Photorealistic close-up portrait photograph of the person from the reference photo standing inside a dark contemporary neon art museum gallery. Preserve identity: keep the subject's exact facial features, likeness, bone structure, skin tone, age, and natural expression. Preserve hair and wardrobe: keep the exact hairstyle, hair color, and clothing from the reference photo. Convert any low-res, greyscale, or 3D avatar elements into real human skin with visible pores, natural texture, realistic hair strands, and authentic fabric folds. Illuminate the face and shoulders with dramatic dual-tone neon rim lighting and soft colorful reflections from glowing neon tube installations in the background, combining a deep dark gallery background (#0D0E1B) with vivid cyan (#00E5FF) and magenta (#FF2A85) neon light accents. Shallow depth of field with smooth creamy bokeh on the dark museum walls, natural shadows, shot on 85mm prime lens, f/1.8, high contrast, authentic candid photography look, RAW photo, no CGI, no 3D avatar, no plastic skin, no illustration, no UI frames or borders.`;
+// Photo en pied photoréaliste : fond vert uni, détourée côté client
+const PROMPT = `Full-length photorealistic photograph of the exact person from the reference photo, standing and facing the camera, entire body visible from the top of the head to the shoes, feet fully in frame. Preserve identity: keep the subject's exact facial features, likeness, bone structure, skin tone, age, and natural expression. Preserve hair and wardrobe: keep the exact hairstyle, hair color, and clothing from the reference photo, including trousers or skirt and shoes; if the reference photo is a close-up, infer realistic matching everyday lower-body clothing and shoes. Convert any low-res, greyscale, or 3D avatar elements into real human skin with visible pores, natural texture, realistic hair strands, and authentic fabric folds. Natural relaxed standing pose, arms hanging naturally at the sides, weight evenly on both feet, candid photography look, shot on 50mm prime lens, high contrast, RAW photo, no CGI, no 3D avatar, no plastic skin, no illustration. Background: perfectly flat, uniform pure green (#00FF00) studio background, evenly lit, no shadow on the background, no floor line, no text.`;
 
 const today = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 const urlOf = (key: string | null | undefined) => (key ? `/api/portrait/${key}` : null);
@@ -117,7 +118,7 @@ export default async (req: Request, context: Context) => {
         const res = await ai.models.generateContent({
           model,
           contents: [{ role: "user", parts: [{ inlineData: { mimeType: m[1], data: m[2] } }, { text: PROMPT }] }],
-          config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1" } },
+          config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "9:16" } },
         });
         const part = (res.candidates?.[0]?.content?.parts ?? []).find((x) => x.inlineData?.data);
         data = part?.inlineData?.data;
@@ -138,8 +139,8 @@ export default async (req: Request, context: Context) => {
 
   // Sans compte, le nom du fichier est tiré au hasard : il ne révèle pas le jeton du navigateur
   const base = anon ? `v-${randomBytes(8).toString("hex")}` : uid.replace(/[^a-z0-9-]/gi, "").toLowerCase();
-  // Suffixe « -photo » : le navigateur distingue le portrait photoréaliste du format historique « -3d ».
-  const key = `${base}-${Date.now().toString(36)}-photo.${EXT[mime]}`;
+  // Suffixe « -pied » : photo en pied sur fond vert, détourée puis posée au sol côté client.
+  const key = `${base}-${Date.now().toString(36)}-pied.${EXT[mime]}`;
   const bytes = Buffer.from(data, "base64");
   await store.set(key, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, { metadata: { contentType: mime } });
   if (p?.avatarKey) await store.delete(p.avatarKey).catch(() => {});
