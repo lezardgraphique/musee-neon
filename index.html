@@ -1440,7 +1440,24 @@ function avatar(id,face,o){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/
  const rg=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,depthWrite:false}));rg.rotation.x=-Math.PI/2;rg.position.y=.01;g.add(rg);
  g.scale.setScalar(.001);S.add(g);
  const dot=document.createElement('div');dot.className='vis';dot.style.background='#'+col.getHexString();dot.style.boxShadow='0 0 6px #'+col.getHexString();plan.append(dot);
- const v={g,body,hips,knees,arms,elbows,dot,neck,hd,head,looks,hairG,skin,skin0:skin.color.clone(),col,face:null,faceMesh:null,x:0,z:0,yaw:0,tx:0,tz:0,tyaw:0,art:-1,s:0,ts:1,sit:0,wk:0,phase:Math.random()*6};setFace(v,face);return v}
+ const v={g,body,hips,knees,arms,elbows,dot,neck,hd,head,looks,hairG,skin,skin0:skin.color.clone(),col,face:null,faceMesh:null,x:0,z:0,yaw:0,tx:0,tz:0,tyaw:0,art:-1,s:0,ts:1,sit:0,wk:0,phase:Math.random()*6};setLook(v,face);return v}
+// Photo en pied (suffixe « -pied ») : l'image détourée remplace tout le corps 3D de l'avatar,
+// des pieds à la tête, posée au sol comme pour le personnel du musée
+const PIED=/-pied\.\w+$/,VIS_H=1.7;
+function dropCorps(v){if(v.bb){S.remove(v.bb);v.bb.traverse(o=>{if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});v.bb=null}if(!v.body.visible){v.body.visible=true;dirty=true}}
+function setCorps(v,key){if(v.corps===key)return;v.corps=key;dropCorps(v);
+ if(!key){v.dot.classList.remove('pf');v.dot.style.backgroundImage='';return}
+ cutout(key,'photo').then(c=>{if(v.corps!==key||!v.g.parent)return;
+  const bb=new THREE.Group();S.add(bb);
+  const mpx=VIS_H/(c.h-2*(c.pad||0)),tex=new THREE.CanvasTexture(c.c);tex.anisotropy=maxAniso;
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.04,toneMapped:false}));
+  pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2-(c.pad||0)*mpx,0);bb.add(pl);
+  v.bb=bb;v.body.visible=false;
+  v.dot.classList.add('pf');v.dot.style.backgroundImage=`url("${c.c.toDataURL()}")`;dirty=true})
+  .catch(()=>{if(v.corps===key){v.corps=null}})}
+function setLook(v,key){const pied=key&&PIED.test(key);
+ if(pied){if(v.face)setFace(v,null);setCorps(v,key)}
+ else{if(v.corps){v.corps=null;dropCorps(v)}setFace(v,key)}}
 // Pose (ou retire) le portrait IA : la photo remplace la tête et le cou de l'avatar,
 // les mains et les bras nus prennent le teint de la photo
 function setFace(v,key){key=key||null;if(v.face===key)return;v.face=key;
@@ -1466,7 +1483,7 @@ function poolFace(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))
  return null}
 function applyPresence(data){online=true;const seen=new Set();let arrived=0;
  for(const o of data.others||[]){seen.add(o.id);let v=others.get(o.id);if(!v){v=avatar(o.id,o.avatar);v.x=v.tx=o.x;v.z=v.tz=o.z;v.yaw=v.tyaw=o.yaw;others.set(o.id,v);if(!firstPoll)arrived++}
-  v.tx=o.x;v.tz=o.z;v.tyaw=v.yaw+angD(o.yaw-v.yaw);v.art=o.art;v.ts=1;v.real=!!o.avatar;setFace(v,o.avatar||poolFace(o.id))}
+  v.tx=o.x;v.tz=o.z;v.tyaw=v.yaw+angD(o.yaw-v.yaw);v.art=o.art;v.ts=1;v.real=!!o.avatar;setLook(v,o.avatar||poolFace(o.id))}
  let left=0;others.forEach((v,id)=>{if(!seen.has(id)&&v.ts){v.ts=0;left++}});
  const n=(data.others||[]).length+1;$('nNow').textContent=n;$('nNowL').textContent=n>1?'visiteurs':'visiteur';
  if(data.rooms){const rc=JSON.stringify(data.rooms);if(rc!==JSON.stringify(roomCount)){roomCount=data.rooms;doors.forEach(d=>d.userData.draw())}}
@@ -1491,8 +1508,10 @@ function animOthers(dt,t){let any=false;const k=1-Math.exp(-dt*2.6),ks=1-Math.ex
   v.wk+=((walking?1:0)-v.wk)*(1-Math.exp(-dt*6));if(v.wk<.002)v.wk=0;else any=true;const ph=Math.sin(t*3.5+v.phase),sw=ph*.42*v.wk;
   v.hips.forEach((h,i)=>h.rotation.x=-Math.PI/2*v.sit+(i?sw:-sw));v.knees.forEach((n,i)=>n.rotation.x=Math.PI/2*v.sit+Math.max(0,i?-ph:ph)*.55*v.wk);
   v.arms.forEach((a,i)=>a.rotation.x=(i?-sw:sw)*.8-.35*v.sit);v.elbows.forEach((e,i)=>e.rotation.x=-.12-(.2+Math.max(0,i?ph:-ph)*.25)*v.wk-.9*v.sit);
-  if(!v.ts&&v.s<.02){S.remove(v.g);v.g.traverse(o=>{if(o.material&&o.material!==discM&&o.material!==darkM)o.material.dispose()});v.dot.remove();others.delete(id);any=true;return}
+  if(!v.ts&&v.s<.02){if(v.bb)dropCorps(v);S.remove(v.g);v.g.traverse(o=>{if(o.material&&o.material!==discM&&o.material!==darkM)o.material.dispose()});v.dot.remove();others.delete(id);any=true;return}
   v.g.position.set(v.x,Math.abs(Math.cos(t*3.5+v.phase))*.03*v.wk,v.z);v.g.rotation.y=v.yaw;v.g.scale.setScalar(Math.max(.001,v.s));
+  // Photo en pied : elle suit le visiteur, s'installe à l'échelle et regarde vers la caméra
+  if(v.bb){v.bb.position.set(v.x,Math.abs(Math.cos(t*3.5+v.phase))*.03*v.wk,v.z);v.bb.scale.setScalar(Math.max(.001,v.s));v.bb.rotation.y=Math.atan2(cam.position.x-v.x,cam.position.z-v.z)}
   v.dot.style.left=px(v.x)+'px';v.dot.style.top=pz(v.z)+'px';v.dot.style.opacity=v.s;
   if(walking||Math.abs(v.ts-v.s)>.01)any=true});
  return any}
@@ -1872,7 +1891,7 @@ manifest().then(list=>{const real=!!list,all=list||SAMPLES;
       <div class="pt">
         <div class="pic" id="cpPic" role="img" aria-label="Pas encore de portrait">◍</div>
         <div>
-          <p id="cpPT">Envoyez un selfie : une IA en tire un portrait photoréaliste dans une galerie néon, que votre avatar porte comme visage. Les autres visiteurs vous reconnaissent dans la salle.</p>
+          <p id="cpPT">Envoyez un selfie : une IA en tire votre photo photoréaliste en pied, des pieds à la tête, qui remplace entièrement votre avatar dans le musée. Les autres visiteurs vous reconnaissent dans la salle.</p>
           <div class="row"><label class="btn" id="cpPL">📷 <span id="cpPLt">Créer mon portrait</span><input type="file" id="cpPF" accept="image/*" capture="user" hidden></label><button type="button" id="cpPD" hidden>Retirer</button></div>
         </div>
       </div>
@@ -2009,7 +2028,10 @@ $('cpAnon').addEventListener('submit', async e => {
 });
 function paintPic() {
   const el = $('cpPic');
-  el.style.backgroundImage = pic ? `url("${pic}")` : ''; el.textContent = pic || picBusy ? '' : '◍';
+  el.style.backgroundImage = pic ? `url("${pic}")` : '';
+  // Photo en pied : on affiche la version détourée, sans le fond vert
+  if (pic && /-pied\.\w+$/.test(pic)) cutout(pic.slice('/api/portrait/'.length), 'photo').then(c => { if (pic) el.style.backgroundImage = `url("${c.c.toDataURL()}")` }).catch(() => {});
+  el.textContent = pic || picBusy ? '' : '◍';
   el.setAttribute('aria-label', pic ? 'Votre portrait' : 'Pas encore de portrait'); el.classList.toggle('busy', picBusy);
   $('cpPLt').textContent = pic ? 'Nouveau portrait' : 'Créer mon portrait';
   $('cpPD').hidden = !pic || picBusy; $('cpPL').setAttribute('aria-disabled', picBusy);
