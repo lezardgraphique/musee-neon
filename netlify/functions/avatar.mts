@@ -8,8 +8,8 @@ import { db } from "../../db/index.js";
 import { guests, profiles } from "../../db/schema.js";
 import { EMAIL, anonOf, clip, json, sameSite } from "../../lib/http.js";
 
-// Rendu « avatar 3D façon Blender » : le modèle Gemini 3 Pro Image donne le rendu le plus proche d'un vrai modèle 3D ;
-// s'il ne répond pas, on se replie sur Nano Banana 3
+// Portrait photoréaliste : le modèle Gemini 3 Pro Image a priorité ;
+// s'il ne répond pas, on se replie sur Nano Banana 3.
 const MODELS = ["gemini-3-pro-image", "gemini-nano-banana-3"];
 const PER_DAY = 5;
 // Sans compte : en plus de la limite par navigateur, au plus 6 portraits par jour depuis une même connexion
@@ -17,12 +17,7 @@ const ANON_PER_IP = 6;
 const MAX_BYTES = 4_000_000;
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
-const PROMPT = `3D avatar, rendered in Blender, blurred background, high-quality 3D model.
-Turn the person in this photo into their 3D avatar: a high-quality, slightly stylized 3D character model, sculpted, textured and rendered in Blender with Cycles, clearly a CG render and not a photograph. Smooth sculpted forms, soft subsurface scattering on the skin, groomed 3D hair strands, physically based materials, soft studio key light with a gentle rim light, shallow depth of field.
-It must clearly be the same person: keep their face shape, skin tone, eye shape and colour, eyebrows, nose, mouth, hairstyle and hair colour, facial hair, glasses and any other distinctive features, and their apparent age. Warm, friendly expression with a slight smile.
-Framing: head and top of the shoulders, seen straight from the front, looking at the viewer, centred horizontally. The top of the hair is at about 8% of the height from the top edge, the eyes at about 40% of the height, the chin at about 66% of the height; the face is about a third of the image width.
-Background: softly blurred, out-of-focus art museum interior with warm lights and faint pink and cyan neon glows.
-No text, no letters, no logo, no border, no frame, a single person only.`;
+const PROMPT = `Photorealistic close-up portrait of the person from the reference photo inside a dark contemporary neon art museum gallery. Preserve the exact facial features, identity, skin tone, age, expression, hairstyle, and clothing of the subject. Illuminate the face and shoulders with dramatic dual-tone neon rim lighting and soft colorful reflections from glowing neon tube installations in the background. Shallow depth of field with smooth bokeh on the dark gallery walls, crisp skin texture, natural shadows, shot on 85mm lens, f/1.8, high contrast, authentic candid photography look, no CGI, no illustration.`;
 
 const today = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 const urlOf = (key: string | null | undefined) => (key ? `/api/portrait/${key}` : null);
@@ -143,8 +138,8 @@ export default async (req: Request, context: Context) => {
 
   // Sans compte, le nom du fichier est tiré au hasard : il ne révèle pas le jeton du navigateur
   const base = anon ? `v-${randomBytes(8).toString("hex")}` : uid.replace(/[^a-z0-9-]/gi, "").toLowerCase();
-  // Suffixe « -3d » : le navigateur sait que le portrait est un rendu 3D sur fond flou, à recadrer sur la tête
-  const key = `${base}-${Date.now().toString(36)}-3d.${EXT[mime]}`;
+  // Suffixe « -photo » : le navigateur distingue le portrait photoréaliste du format historique « -3d ».
+  const key = `${base}-${Date.now().toString(36)}-photo.${EXT[mime]}`;
   const bytes = Buffer.from(data, "base64");
   await store.set(key, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, { metadata: { contentType: mime } });
   if (p?.avatarKey) await store.delete(p.avatarKey).catch(() => {});
