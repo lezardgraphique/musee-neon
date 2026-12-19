@@ -15,6 +15,8 @@ export const visitors = pgTable(
     userId: text("user_id"),
     // Visiteur sans compte qui a créé son portrait : jeton aléatoire gardé par son navigateur
     anon: text(),
+    // Faux pour les sessions de l'artiste : ses visites ne comptent pas dans le compteur du musée
+    counted: boolean("counted").notNull().default(true),
     firstSeen: timestamp("first_seen", { withTimezone: true }).notNull().defaultNow(),
     lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
   },
