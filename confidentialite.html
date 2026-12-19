@@ -44,16 +44,18 @@ dt{color:var(--doux)}dd{margin:0;min-width:0;overflow-wrap:anywhere}
     <li><strong>Présence dans la salle</strong> : votre navigateur crée un identifiant aléatoire, gardé seulement le temps de l’onglet. Il transmet votre position dans la salle et l’œuvre regardée, pour afficher les autres visiteurs et compter les visites du jour. Ces informations sont effacées au bout de trois jours.</li>
     <li><strong>Journal des visites</strong> : l’éditeur garde la trace de chaque visite, avec l’heure d’arrivée, la durée et le type d’appareil (ordinateur, mobile ou tablette). Sans compte, la visite reste anonyme : aucune adresse IP n’est enregistrée. Ce journal est effacé au bout de treize mois.</li>
     <li><strong>Polices et moteur 3D</strong> : la page charge ses polices chez Google Fonts et son moteur 3D (three.js) chez Cloudflare. Comme pour tout site, ces services reçoivent l’adresse IP de votre appareil.</li>
+    <li><strong>Fréquentation de l’aile CV</strong> : des compteurs anonymes (salle visitée, visite express, venue par le lien direct) sont agrégés par mois, sans identifiant ni adresse IP.</li>
   </ul>
 
   <h2>Livre d’or et formulaire de contact</h2>
   <p>Le nom et le message que vous y laissez, avec ou sans compte, ne sont lus que par l’éditeur. Si vous indiquez votre adresse e-mail (facultatif dans le livre d’or), l’éditeur la garde dans sa liste de contacts, avec votre nom et la date de votre dernier passage, pour pouvoir vous répondre.</p>
+  <p>Pour limiter les envois en rafale depuis le formulaire de contact, l’adresse IP est comptée <strong>48 heures au maximum</strong>, sans être reliée à votre message.</p>
   <h2>Portrait d’avatar sans compte (facultatif)</h2>
   <ul>
     <li>Le selfie que vous envoyez est transmis à Google Gemini, par l’intermédiaire de Netlify, pour créer un portrait. Le selfie n’est pas conservé ; seul le portrait l’est, jusqu’à ce que vous le retiriez ou le remplaciez.</li>
     <li>Votre navigateur garde un identifiant aléatoire (stockage local) qui relie votre visite à votre portrait, pour que votre avatar le porte à chaque visite sur cet appareil.</li>
     <li>Le portrait est visible des visiteurs présents dans la salle et de l’éditeur, dans sa liste des visiteurs venus, avec le nombre et la date de vos visites. Le prénom et l’adresse e-mail que vous pouvez y ajouter sont facultatifs et ne sont vus que par l’éditeur.</li>
-    <li>Pour limiter les abus, le nombre de portraits créés par jour depuis une même connexion est compté brièvement (adresse IP), sans être relié à votre portrait.</li>
+    <li>Pour limiter les abus, le nombre de portraits créés par jour depuis une même connexion est compté <strong>48 heures au maximum</strong> (adresse IP), sans être relié à votre portrait.</li>
   </ul>
 
   <h2>Avec un compte visiteur (facultatif)</h2>
@@ -65,11 +67,33 @@ dt{color:var(--doux)}dd{margin:0;min-width:0;overflow-wrap:anywhere}
   </ul>
   <p>Ces échanges passent par une connexion chiffrée (HTTPS). Les données sont hébergées par Netlify.</p>
 
+  <h2>Cookies et stockage local</h2>
+  <ul>
+    <li><strong>Session de compte</strong> : si vous vous connectez, deux cookies techniques (<code>nf_jwt</code>, <code>nf_refresh</code>) maintiennent votre session pendant <strong>un an</strong> pour rester connecté ; ils sont strictement nécessaires à cette fonction et ne servent à aucun autre usage.</li>
+    <li><strong>Stockage local</strong> : votre navigateur y garde vos préférences (son) et, si vous créez un portrait sans compte, l’identifiant aléatoire qui relie votre visite à votre portrait.</li>
+  </ul>
+  <h2>Bases légales</h2>
+  <ul>
+    <li>Visite, présence dans la salle et compteur de visites : l’intérêt légitime de l’éditeur à faire vivre la salle et à en mesurer la fréquentation.</li>
+    <li>Compte, avis et favoris : l’exécution du service que vous demandez en créant un compte.</li>
+    <li>Portrait et adresse e-mail facultative : votre <strong>consentement</strong>, retirable à tout moment (bouton « Retirer », ou demande via le livre d’or).</li>
+    <li>Compteurs anti-abus (adresses IP) et statistiques anonymes : l’intérêt légitime de l’éditeur à protéger le service.</li>
+  </ul>
+  <h2>Durées de conservation</h2>
+  <ul>
+    <li>Présence dans la salle : 3 jours ; journal des visites : 13 mois ; compteurs IP anti-abus : 48 heures au maximum.</li>
+    <li>Portraits : jusqu’à leur retrait ou remplacement par vos soins.</li>
+    <li>Liste de contacts (nom, e-mail, nombre de visites) : <strong>3 ans</strong> après votre dernier passage, puis suppression ; suppression immédiate sur simple demande.</li>
+    <li>Livre d’or et messages de contact : le temps de l’échange avec l’éditeur, et suppression sur demande.</li>
+    <li>Statistiques de l’aile CV : compteurs anonymes agrégés par mois, sans donnée personnelle.</li>
+  </ul>
+  <h2>Prestataires hors Union européenne</h2>
+  <p>L’hébergement (Netlify), la création des portraits (Google Gemini) et le chargement des polices et du moteur 3D (Google Fonts, Cloudflare) peuvent impliquer des traitements hors de l’Union européenne ; ces prestataires encadrent ces transferts par des clauses contractuelles types adoptées par la Commission européenne.</p>
   <h2>Vos droits et contact</h2>
   <p>Vous pouvez demander à consulter, corriger ou supprimer vos données, ou la suppression de votre compte, par le livre d’or du musée (bouton « Livre d’or » dans la salle) ou sur Instagram : <a href="https://www.instagram.com/thomas_lzg/" rel="noopener">@thomas_lzg</a>. Vous pouvez aussi saisir la <a href="https://www.cnil.fr/" rel="noopener">CNIL</a>.</p>
   <p>Voir aussi les <a href="mentions-legales.html">mentions légales</a> (éditeur et hébergeur).</p>
 
-  <p class="maj">Dernière mise à jour : 18 décembre 2026.</p>
+  <p class="maj">Dernière mise à jour : 19 décembre 2026.</p>
   <a class="retour" href="/">← Retour au musée</a>
 </main>
 </body>

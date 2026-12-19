@@ -6,7 +6,7 @@ import { GoogleGenAI } from "@google/genai";
 import { eq } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { guests, profiles } from "../../db/schema.js";
-import { EMAIL, anonOf, clip, json, sameSite } from "../../lib/http.js";
+import { EMAIL, anonOf, clip, json, purgeLimites, sameSite } from "../../lib/http.js";
 
 // Portrait photoréaliste : le modèle Gemini 3 Pro Image a priorité ;
 // s'il ne répond pas, on se replie sur Nano Banana 3.
@@ -81,6 +81,7 @@ export default async (req: Request, context: Context) => {
   }
 
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
+  purgeLimites().catch(() => {});
 
   const b = await req.json().catch(() => null);
   const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b?.image ?? ""));

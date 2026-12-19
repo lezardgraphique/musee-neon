@@ -1933,7 +1933,7 @@ function setUser(u, isAdm) {
   $('acct').classList.toggle('on', !!u);
   $('depot').hidden = !admin;
   pic = null; picLeft = 5; picFor = null;
-  if (u) { loadFavs(); loadPic(); } else { favs = []; paintFav(); if (anonId()) loadPic(); }
+  if (u) { loadFavs(); loadPic(); } else { favs = []; paintFav(); if (anonId()) loadPic(); else invitePortrait(); }
   document.dispatchEvent(new Event('compte-change'));
 }
 
@@ -2013,6 +2013,13 @@ function avFetch(url, opts = {}) {
   if (!t) return Promise.reject(new Error('Votre navigateur bloque l\'enregistrement local : créez un compte pour avoir un portrait.'));
   return fetch(url, { credentials: 'same-origin', ...opts, headers: { ...(opts.headers || {}), 'x-visiteur': t } });
 }
+// Invitation facultative et non contraignante à créer son portrait : une fois par onglet,
+// jamais pour l'éditeur, et seulement si le visiteur n'a pas encore de portrait.
+function invitePortrait() {
+  if (admin) return;
+  try { if (sessionStorage.getItem('mn-invite')) return; sessionStorage.setItem('mn-invite', '1'); } catch { return; }
+  setTimeout(() => { if (!pic && !dlg.open) toast('💡 Facultatif : créez votre portrait depuis le bouton ◉ en haut de l’écran pour être reconnaissable dans la salle.'); }, 8000);
+}
 async function loadPic() {
   const who = user ? 'user' : 'anon';
   try {
@@ -2021,6 +2028,7 @@ async function loadPic() {
       if (d.contact && !user) { const a = $('cpAnon'); if (!a.name.value) a.name.value = d.contact.name === 'Visiteur sans compte' ? '' : d.contact.name || ''; if (!a.email.value) a.email.value = d.contact.email || ''; } }
   } catch {}
   paintPic();
+  if (!pic) invitePortrait();
 }
 $('cpAnon').addEventListener('submit', async e => {
   e.preventDefault(); const a = e.target, m = $('cpPM'), email = a.email.value.trim();

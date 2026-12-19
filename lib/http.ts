@@ -1,4 +1,5 @@
 import { getUser } from "@netlify/identity";
+import { getStore } from "@netlify/blobs";
 import { isAdminEmail } from "./roles.js";
 
 export const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -44,3 +45,24 @@ export const anonOf = (req: Request) => {
 };
 export const sameSite = sameOrigin;
 export const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
+
+// Limitation des abus : les compteurs IP du store « limites » portent leur date dans leur nom
+// (portrait-AAAA-MM-JJ-ip, contact-AAAA-MM-JJTHH-ip) et ne servent que dans leur fenêtre
+// temporelle. On supprime occasionnellement ceux de plus de 48 h pour borner la conservation
+// des adresses IP (RGPD, art. 5(1)(e)) — la politique de confidentialité l'annonce.
+export async function purgeLimites() {
+  if (Math.random() >= 0.02) return;
+  try {
+    const lim = getStore({ name: "limites", consistency: "strong" });
+    const { blobs } = await lim.list();
+    const now = Date.now();
+    await Promise.all(
+      blobs.map((b) => {
+        const m = /^(?:portrait|contact)-(\d{4}-\d{2}-\d{2})(?:T(\d{2}))?-/.exec(b.key);
+        if (!m) return null;
+        const t = Date.parse(`${m[1]}T${m[2] ?? "00"}:00:00Z`);
+        return now - t > 48 * 3600 * 1000 ? lim.delete(b.key).catch(() => {}) : null;
+      }),
+    );
+  } catch {}
+}
