@@ -1452,7 +1452,7 @@ function setCorps(v,key){if(v.corps===key)return;v.corps=key;dropCorps(v);
   const mpx=VIS_H/(c.h-2*(c.pad||0)),tex=new THREE.CanvasTexture(c.c);tex.anisotropy=maxAniso;
   const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.04,toneMapped:false}));
   pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2-(c.pad||0)*mpx,0);bb.add(pl);
-  v.bb=bb;v.body.visible=false;
+  v.bb=bb;v.bby=Math.atan2(C.position.x-v.x,C.position.z-v.z);v.body.visible=false;
   v.dot.classList.add('pf');v.dot.style.backgroundImage=`url("${c.c.toDataURL()}")`;dirty=true})
   .catch(()=>{if(v.corps===key){v.corps=null}})}
 function setLook(v,key){const pied=key&&PIED.test(key);
@@ -1510,8 +1510,14 @@ function animOthers(dt,t){let any=false;const k=1-Math.exp(-dt*2.6),ks=1-Math.ex
   v.arms.forEach((a,i)=>a.rotation.x=(i?-sw:sw)*.8-.35*v.sit);v.elbows.forEach((e,i)=>e.rotation.x=-.12-(.2+Math.max(0,i?ph:-ph)*.25)*v.wk-.9*v.sit);
   if(!v.ts&&v.s<.02){if(v.bb)dropCorps(v);S.remove(v.g);v.g.traverse(o=>{if(o.material&&o.material!==discM&&o.material!==darkM)o.material.dispose()});v.dot.remove();others.delete(id);any=true;return}
   v.g.position.set(v.x,Math.abs(Math.cos(t*3.5+v.phase))*.03*v.wk,v.z);v.g.rotation.y=v.yaw;v.g.scale.setScalar(Math.max(.001,v.s));
-  // Photo en pied : elle suit le visiteur, s'installe à l'échelle et regarde vers la caméra
-  if(v.bb){v.bb.position.set(v.x,Math.abs(Math.cos(t*3.5+v.phase))*.03*v.wk,v.z);v.bb.scale.setScalar(Math.max(.001,v.s));v.bb.rotation.y=Math.atan2(C.position.x-v.x,C.position.z-v.z)}
+  // Photo en pied : elle suit le visiteur, pivote en douceur pour rester face à la caméra
+  // et respire légèrement à proximité pour ne pas rester statique (comme le personnel)
+  if(v.bb){const dx=C.position.x-v.x,dz=C.position.z-v.z,d=angD(Math.atan2(dx,dz)-v.bby);
+   v.bby+=d*(1-Math.exp(-dt*5));if(Math.abs(d)>.002)any=true;
+   v.bb.position.set(v.x,Math.abs(Math.cos(t*3.5+v.phase))*.03*v.wk,v.z);v.bb.rotation.y=v.bby;
+   const s=Math.max(.001,v.s);
+   if(Math.hypot(dx,dz)<14){v.bb.scale.set(s*(1+.004*Math.sin(t*1.7+v.phase+1)),s*(1+.007*Math.sin(t*1.7+v.phase)),s);v.bb.rotation.z=.008*Math.sin(t*.6+v.phase);any=true}
+   else{v.bb.scale.setScalar(s);v.bb.rotation.z=0}}
   v.dot.style.left=px(v.x)+'px';v.dot.style.top=pz(v.z)+'px';v.dot.style.opacity=v.s;
   if(walking||Math.abs(v.ts-v.s)>.01)any=true});
  return any}
