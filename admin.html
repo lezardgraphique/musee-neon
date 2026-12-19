@@ -51,9 +51,17 @@ textarea{min-height:80px;resize:vertical}
 .tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .tabs button[aria-pressed=true]{background:var(--pink);color:#07060c;border-color:var(--pink)}
 .list{display:flex;flex-direction:column;gap:12px;list-style:none;margin:0;padding:0}
-.art{display:grid;grid-template-columns:110px 1fr;gap:14px;border:1px solid var(--line);border-radius:12px;padding:12px}
-.art img{width:110px;height:110px;object-fit:contain;background:#000;border-radius:6px}
+.art{display:grid;grid-template-columns:72px 1fr;gap:10px 14px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.art img{width:72px;height:72px;object-fit:contain;background:#000;border-radius:6px}
 .art .f{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.artform{grid-column:1/-1}
+.artrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.artnum{color:var(--mute);font-variant-numeric:tabular-nums;min-width:2.2ch;text-align:right}
+.artrow strong{flex:1;min-width:140px;overflow-wrap:anywhere}
+.artsalle{list-style:none;margin:16px 0 0;padding:0 0 6px;border-bottom:1px solid var(--line)}
+.artsalle h3{margin:0 0 2px;font-size:1.05rem;color:var(--pink)}
+.artwing{list-style:none;margin:8px 0 0;padding:0}
+.artwing h4{margin:0 0 2px;font-size:.9rem;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid}
 .badge.ph{color:var(--pink);border-color:var(--pink)}.badge.dr{color:var(--cyan);border-color:var(--cyan)}
 .com{border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -113,7 +121,7 @@ input[type=range]{padding:0;accent-color:var(--pink)}
 .habs li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 8px 6px 6px;font-size:14px}
 .habs img{width:48px;height:48px;object-fit:cover;border-radius:6px;background:#000}
 .place legend{padding:0 6px;font-size:14px;color:var(--cyan)}
-@media(max-width:560px){.art{grid-template-columns:1fr}.art img{width:100%;height:180px}}
+@media(max-width:560px){.art{grid-template-columns:56px 1fr}.art img{width:56px;height:56px}}
 .tabbar{position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:10px 0;background:var(--bg,#0a0812);border-bottom:1px solid var(--line);margin-bottom:6px;overflow-x:auto}
 .tabbar button{min-height:40px;padding:0 16px;border-color:var(--line);white-space:nowrap;gap:8px}
 .tabbar button[aria-current=page]{background:var(--pink);color:#07060c;border-color:var(--pink);font-weight:600}
@@ -176,7 +184,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
   </section>
     <section aria-labelledby="hArt">
     <h2 id="hArt">Œuvres accrochées</h2>
-    <p class="lead">Modifiez les cartels, changez l'ordre d'accrochage ou décrochez une œuvre.</p>
+    <p class="lead">Les œuvres sont groupées par salle puis par aile, dans l’ordre d’accrochage. Dépliez « Modifier » pour changer un cartel, utilisez ↑ ↓ pour changer l’ordre dans l’aile, ou décrochez une œuvre.</p>
     <label style="max-width:360px">Afficher<select id="artF"></select></label>
     <ul class="list" id="arts"></ul>
   </section>
@@ -752,34 +760,73 @@ $('addF').addEventListener('submit', async e => {
   } catch (err) { say(m, err.message, 'err'); } finally { $('addB').disabled = false; }
 });
 
-// ---------- Liste des œuvres ----------
+// ---------- Liste des œuvres : groupées par salle puis par aile, dans l'ordre d'accrochage ----------
 function renderArts() {
   const ul = $('arts'); ul.replaceChildren();
   if (!state.artworks.length) { ul.append(el('li', { className: 'empty', textContent: 'Aucune œuvre ajoutée depuis cet espace. Tant qu\'il n\'y en a aucune (ni dans oeuvres.json), le musée montre des œuvres d\'exemple.' })); return; }
-  const count = {}, sal = salList(), salOf = a => sal.some(x => x.id === a.salle) ? a.salle : sal[0].id, only = $('artF').value;
-  for (const a of state.artworks) {
-    const sid = salOf(a); const n = count[sid] = (count[sid] || 0) + 1, ph = a.wing === 'Photographie';
-    if (only && only !== sid) continue;
-    const salle = el('select', {}, ...sal.map(x => el('option', { value: x.id, textContent: x.nom, selected: x.id === sid })));
-    const title = el('input', { value: a.title, maxLength: 120 }), tech = el('input', { value: a.technique, maxLength: 120, placeholder: 'Technique, année' });
-    const wing = el('select', {}, el('option', { textContent: 'Photographie', selected: ph }), el('option', { textContent: 'Dessin', selected: !ph }));
-    const desc = el('textarea', { value: a.description, maxLength: 600 });
-    const msg = el('p', { className: 'msg' });
-    const save = el('button', { className: 'sm main', textContent: 'Enregistrer' });
-    save.onclick = async () => { try { await send('artworks/' + a.id, 'PATCH', { title: title.value, technique: tech.value, wing: wing.value, description: desc.value, salle: salle.value }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
-    const mv = dir => async () => { try { await send(`artworks/${a.id}/move`, 'POST', { dir }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
-    const del = el('button', { className: 'sm danger', textContent: 'Décrocher' });
-    del.onclick = async () => { if (!confirm(`Décrocher « ${a.title} » ? L'image et ses avis seront supprimés.`)) return; try { await api('artworks/' + a.id, { method: 'DELETE' }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
-    const up = el('button', { className: 'sm ghost', textContent: '↑', title: 'Avancer vers l\'entrée' }); up.setAttribute('aria-label', 'Monter ' + a.title); up.onclick = mv(-1);
-    const dn = el('button', { className: 'sm ghost', textContent: '↓', title: 'Reculer vers le fond' }); dn.setAttribute('aria-label', 'Descendre ' + a.title); dn.onclick = mv(1);
-    ul.append(el('li', { className: 'art' },
-      el('img', { src: a.src, alt: a.title, loading: 'lazy' }),
-      el('div', {},
-        el('p', { style: 'margin:0 0 8px' }, el('span', { className: 'badge ' + (ph ? 'ph' : 'dr'), textContent: (sal.find(x => x.id === sid) || {}).nom + ' · n° ' + n + ' · ' + a.wing })),
-        el('div', { className: 'f' }, el('label', {}, 'Titre', title), el('label', {}, 'Type', wing), el('label', {}, 'Salle', salle), el('label', { className: 'full', style: 'grid-column:1/-1' }, 'Technique', tech), el('label', { style: 'grid-column:1/-1' }, 'Texte du cartel', desc)),
-        musee(a, msg),
-        el('div', { className: 'row', style: 'margin-top:10px' }, save, up, dn, del), msg)));
+  const sal = salList(), salOf = a => sal.some(x => x.id === a.salle) ? a.salle : sal[0].id, only = $('artF').value;
+  // Position de chaque œuvre dans son aile (ordre global aile + position, comme le serveur) pour borner les flèches
+  const wingPos = new Map();
+  for (const w of ['Photographie', 'Dessin']) {
+    const arr = state.artworks.filter(a => (a.wing === 'Dessin' ? 'Dessin' : 'Photographie') === w);
+    arr.forEach((a, i) => wingPos.set(a.id, { i, n: arr.length }));
   }
+  // Regrouper par salle puis par aile ; state.artworks arrive trié par aile puis position
+  const groups = new Map();
+  for (const a of state.artworks) {
+    const sid = salOf(a);
+    if (only && only !== sid) continue;
+    if (!groups.has(sid)) groups.set(sid, { Photographie: [], Dessin: [] });
+    groups.get(sid)[a.wing === 'Dessin' ? 'Dessin' : 'Photographie'].push(a);
+  }
+  for (const s of sal) {
+    const g = groups.get(s.id);
+    if (!g) continue;
+    const total = g.Photographie.length + g.Dessin.length;
+    ul.append(el('li', { className: 'artsalle' }, el('h3', { textContent: s.nom + ' — ' + total + ' œuvre' + (total > 1 ? 's' : '') })));
+    for (const w of ['Photographie', 'Dessin']) {
+      const list = g[w];
+      if (!list.length) continue;
+      ul.append(el('li', { className: 'artwing' }, el('h4', { textContent: 'Aile ' + w.toLowerCase() + ' — ' + list.length + ' œuvre' + (list.length > 1 ? 's' : '') })));
+      list.forEach((a, i) => ul.append(artRow(a, s, sal, w, i + 1, wingPos.get(a.id) || { i: 0, n: 1 })));
+    }
+  }
+}
+
+// Une ligne compacte par œuvre ; le formulaire complet se déplie avec « Modifier »
+function artRow(a, s, sal, w, num, wp) {
+  const ph = a.wing === 'Photographie';
+  const msg = el('p', { className: 'msg' });
+  const mv = dir => async () => { try { await send(`artworks/${a.id}/move`, 'POST', { dir }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
+  const up = el('button', { className: 'sm ghost', textContent: '↑', title: 'Monter dans l\'aile ' + w.toLowerCase() });
+  up.setAttribute('aria-label', 'Monter ' + a.title); up.disabled = wp.i === 0; up.onclick = mv(-1);
+  const dn = el('button', { className: 'sm ghost', textContent: '↓', title: 'Descendre dans l\'aile ' + w.toLowerCase() });
+  dn.setAttribute('aria-label', 'Descendre ' + a.title); dn.disabled = wp.i >= wp.n - 1; dn.onclick = mv(1);
+  const salle = el('select', {}, ...sal.map(x => el('option', { value: x.id, textContent: x.nom, selected: x.id === s.id })));
+  const title = el('input', { value: a.title, maxLength: 120 }), tech = el('input', { value: a.technique, maxLength: 120, placeholder: 'Technique, année' });
+  const wing = el('select', {}, el('option', { textContent: 'Photographie', selected: ph }), el('option', { textContent: 'Dessin', selected: !ph }));
+  const desc = el('textarea', { value: a.description, maxLength: 600 });
+  const save = el('button', { className: 'sm main', textContent: 'Enregistrer' });
+  save.onclick = async () => { try { await send('artworks/' + a.id, 'PATCH', { title: title.value, technique: tech.value, wing: wing.value, description: desc.value, salle: salle.value }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
+  const del = el('button', { className: 'sm danger', textContent: 'Décrocher' });
+  del.onclick = async () => { if (!confirm(`Décrocher « ${a.title} » ? L'image et ses avis seront supprimés.`)) return; try { await api('artworks/' + a.id, { method: 'DELETE' }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
+  const form = el('div', { className: 'artform', hidden: true },
+    el('div', { className: 'f' }, el('label', {}, 'Titre', title), el('label', {}, 'Type', wing), el('label', {}, 'Salle', salle), el('label', { className: 'full', style: 'grid-column:1/-1' }, 'Technique', tech), el('label', { style: 'grid-column:1/-1' }, 'Texte du cartel', desc)),
+    musee(a, msg),
+    el('div', { className: 'row', style: 'margin-top:10px' }, save, del));
+  const edit = el('button', { className: 'sm ghost', textContent: 'Modifier' });
+  edit.setAttribute('aria-expanded', 'false');
+  edit.onclick = () => { form.hidden = !form.hidden; edit.textContent = form.hidden ? 'Modifier' : 'Réduire'; edit.setAttribute('aria-expanded', String(!form.hidden)); };
+  return el('li', { className: 'art' },
+    el('img', { src: a.src, alt: a.title, loading: 'lazy' }),
+    el('div', {},
+      el('div', { className: 'artrow' },
+        el('span', { className: 'artnum', textContent: num + '.' }),
+        el('strong', { textContent: a.title }),
+        el('span', { className: 'badge ' + (ph ? 'ph' : 'dr'), textContent: w })),
+      el('div', { className: 'row', style: 'gap:6px;margin-top:6px' }, up, dn, edit),
+      msg),
+    form);
 }
 // Mise en valeur d'une œuvre : phare, vitrine, esquisse liée, audioguide (voix de l'artiste)
 function musee(a, msg) {
