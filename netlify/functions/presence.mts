@@ -98,12 +98,14 @@ export default async (req: Request) => {
       .catch((e) => console.error("Journal des visites", e));
   }
 
+  // L'artiste connectée n'est pas comptabilisée dans le compteur des visites :
+  // la marque est posée à chaque requête authentifiée (arrivée, connexion) et conservée ensuite.
   const [current] = await db
     .insert(visitors)
-    .values({ id, x, z, yaw, art, room, userId, anon })
+    .values({ id, x, z, yaw, art, room, userId, anon, ...(who ? { counted: !isAdmin(user) } : {}) })
     .onConflictDoUpdate({
       target: visitors.id,
-      set: { x, z, yaw, art, room, lastSeen: sql`now()`, ...(who ? { userId, anon } : {}) },
+      set: { x, z, yaw, art, room, lastSeen: sql`now()`, ...(who ? { userId, anon, counted: !isAdmin(user) } : {}) },
     })
     .returning({ userId: visitors.userId });
   const currentKey = current.userId ? `account:${current.userId}` : `session:${id}`;
@@ -119,7 +121,12 @@ export default async (req: Request) => {
     db
       .select({ today: sql<number>`count(distinct ${visitorKey})::int` })
       .from(visitors)
-      .where(gte(visitors.firstSeen, sql`date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris'`)),
+      .where(
+        and(
+          gte(visitors.firstSeen, sql`date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris'`),
+          eq(visitors.counted, true),
+        ),
+      ),
     // Visiteurs présents dans chaque espace (affichés sur les portes du hall)
     db
       .select({ room: visitors.room, n: sql<number>`count(distinct ${visitorKey})::int` })
