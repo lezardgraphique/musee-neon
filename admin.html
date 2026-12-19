@@ -51,17 +51,21 @@ textarea{min-height:80px;resize:vertical}
 .tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .tabs button[aria-pressed=true]{background:var(--pink);color:#07060c;border-color:var(--pink)}
 .list{display:flex;flex-direction:column;gap:12px;list-style:none;margin:0;padding:0}
-.art{display:grid;grid-template-columns:72px 1fr;gap:10px 14px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-.art img{width:72px;height:72px;object-fit:contain;background:#000;border-radius:6px}
+.art{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.art img{width:44px;height:44px;object-fit:contain;background:#000;border-radius:6px;flex:none}
 .art .f{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
-.artform{grid-column:1/-1}
-.artrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.artnum{color:var(--mute);font-variant-numeric:tabular-nums;min-width:2.2ch;text-align:right}
-.artrow strong{flex:1;min-width:140px;overflow-wrap:anywhere}
-.artsalle{list-style:none;margin:16px 0 0;padding:0 0 6px;border-bottom:1px solid var(--line)}
-.artsalle h3{margin:0 0 2px;font-size:1.05rem;color:var(--pink)}
-.artwing{list-style:none;margin:8px 0 0;padding:0}
-.artwing h4{margin:0 0 2px;font-size:.9rem;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.artform{flex-basis:100%;margin-top:4px}
+.artnum{color:var(--mute);font-variant-numeric:tabular-nums;min-width:2ch;text-align:right;flex:none}
+.arttitle{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.art .msg{flex-basis:100%;margin:0}
+.art .msg:empty{display:none}
+.art button.sm{min-height:30px;padding:0 9px;font-size:13px}
+#arts{gap:6px}
+.artsalle{list-style:none;margin:14px 0 2px;padding:0 0 4px;border-bottom:1px solid var(--line)}
+.artsalle:first-child{margin-top:0}
+.artsalle h3{margin:0;font-size:1.05rem;color:var(--pink)}
+.artwing{list-style:none;margin:8px 0 2px;padding:0}
+.artwing h4{margin:0;font-size:.85rem;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid}
 .badge.ph{color:var(--pink);border-color:var(--pink)}.badge.dr{color:var(--cyan);border-color:var(--cyan)}
 .com{border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -121,7 +125,7 @@ input[type=range]{padding:0;accent-color:var(--pink)}
 .habs li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 8px 6px 6px;font-size:14px}
 .habs img{width:48px;height:48px;object-fit:cover;border-radius:6px;background:#000}
 .place legend{padding:0 6px;font-size:14px;color:var(--cyan)}
-@media(max-width:560px){.art{grid-template-columns:56px 1fr}.art img{width:56px;height:56px}}
+@media(max-width:560px){.art{gap:6px 8px;padding:5px 8px}.art img{width:40px;height:40px}.art button.sm{min-height:28px;padding:0 7px;font-size:12px}}
 .tabbar{position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:10px 0;background:var(--bg,#0a0812);border-bottom:1px solid var(--line);margin-bottom:6px;overflow-x:auto}
 .tabbar button{min-height:40px;padding:0 16px;border-color:var(--line);white-space:nowrap;gap:8px}
 .tabbar button[aria-current=page]{background:var(--pink);color:#07060c;border-color:var(--pink);font-weight:600}
@@ -819,13 +823,10 @@ function artRow(a, s, sal, w, num, wp) {
   edit.onclick = () => { form.hidden = !form.hidden; edit.textContent = form.hidden ? 'Modifier' : 'Réduire'; edit.setAttribute('aria-expanded', String(!form.hidden)); };
   return el('li', { className: 'art' },
     el('img', { src: a.src, alt: a.title, loading: 'lazy' }),
-    el('div', {},
-      el('div', { className: 'artrow' },
-        el('span', { className: 'artnum', textContent: num + '.' }),
-        el('strong', { textContent: a.title }),
-        el('span', { className: 'badge ' + (ph ? 'ph' : 'dr'), textContent: w })),
-      el('div', { className: 'row', style: 'gap:6px;margin-top:6px' }, up, dn, edit),
-      msg),
+    el('span', { className: 'artnum', textContent: num + '.' }),
+    el('strong', { className: 'arttitle', textContent: a.title, title: a.title }),
+    up, dn, edit,
+    msg,
     form);
 }
 // Mise en valeur d'une œuvre : phare, vitrine, esquisse liée, audioguide (voix de l'artiste)
