@@ -79,9 +79,21 @@ export default async (req: Request) => {
       .catch((e) => console.error("Registre des visiteurs", e));
   }
 
+  // L'artiste connectée est exclue des présences et des visites comptabilisées :
+  // la marque est posée à chaque requête authentifiée (arrivée, connexion) et conservée ensuite.
+  const [current] = await db
+    .insert(visitors)
+    .values({ id, x, z, yaw, art, room, userId, anon, ...(who ? { counted: !isAdmin(user) } : {}) })
+    .onConflictDoUpdate({
+      target: visitors.id,
+      set: { x, z, yaw, art, room, lastSeen: sql`now()`, ...(who ? { userId, anon, counted: !isAdmin(user) } : {}) },
+    })
+    .returning({ userId: visitors.userId, counted: visitors.counted });
+  const currentKey = current.userId ? `account:${current.userId}` : `session:${id}`;
+
   // Journal des visites : une ligne par onglet, mise à jour au plus toutes les 30 s (ou à la connexion).
   // L'artiste connectée n'y figure pas.
-  if (user && isAdmin(user)) {
+  if (!current.counted) {
     await db.delete(visitLog).where(eq(visitLog.sessionId, id)).catch(() => {});
   } else {
     const ua = req.headers.get("user-agent") || "";
@@ -98,24 +110,12 @@ export default async (req: Request) => {
       .catch((e) => console.error("Journal des visites", e));
   }
 
-  // L'artiste connectée n'est pas comptabilisée dans le compteur des visites :
-  // la marque est posée à chaque requête authentifiée (arrivée, connexion) et conservée ensuite.
-  const [current] = await db
-    .insert(visitors)
-    .values({ id, x, z, yaw, art, room, userId, anon, ...(who ? { counted: !isAdmin(user) } : {}) })
-    .onConflictDoUpdate({
-      target: visitors.id,
-      set: { x, z, yaw, art, room, lastSeen: sql`now()`, ...(who ? { userId, anon, counted: !isAdmin(user) } : {}) },
-    })
-    .returning({ userId: visitors.userId });
-  const currentKey = current.userId ? `account:${current.userId}` : `session:${id}`;
-
   const [others, counts, rooms] = await Promise.all([
     db
       .selectDistinctOn([visitorKey], { id: visitors.id, x: visitors.x, z: visitors.z, yaw: visitors.yaw, art: visitors.art, avatar: profiles.avatarKey })
       .from(visitors)
       .leftJoin(profiles, eq(profiles.userId, sql`coalesce(${visitors.userId}, 'anon:' || ${visitors.anon})`))
-      .where(and(gt(visitors.lastSeen, sql`now() - interval '12 seconds'`), ne(visitorKey, currentKey), eq(visitors.room, room)))
+      .where(and(gt(visitors.lastSeen, sql`now() - interval '12 seconds'`), ne(visitorKey, currentKey), eq(visitors.room, room), eq(visitors.counted, true)))
       .orderBy(visitorKey, visitors.id)
       .limit(60),
     db
@@ -131,7 +131,7 @@ export default async (req: Request) => {
     db
       .select({ room: visitors.room, n: sql<number>`count(distinct ${visitorKey})::int` })
       .from(visitors)
-      .where(gt(visitors.lastSeen, sql`now() - interval '12 seconds'`))
+      .where(and(gt(visitors.lastSeen, sql`now() - interval '12 seconds'`), eq(visitors.counted, true)))
       .groupBy(visitors.room),
   ]);
 
@@ -141,7 +141,7 @@ export default async (req: Request) => {
     await db.delete(visitLog).where(lt(visitLog.startedAt, sql`now() - interval '13 months'`));
   }
 
-  return json({ others, today: counts[0]?.today ?? 0, rooms: Object.fromEntries(rooms.map((x) => [x.room, x.n])) });
+  return json({ others, today: counts[0]?.today ?? 0, rooms: Object.fromEntries(rooms.map((x) => [x.room, x.n])), counted: current.counted });
 };
 
 export const config: Config = { path: "/api/presence" };
