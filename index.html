@@ -44,6 +44,11 @@ header .acts a.btn{box-shadow:0 0 10px rgba(255,45,149,.45)}
 header #crowd{min-height:36px;padding:0 12px;font-size:13px}header #crowd b{font-size:15px}
 header h1{font-size:clamp(22px,5vw,36px)}
 @media(max-width:560px){header .acts button,header .acts a.btn{min-height:34px;padding:0 11px;font-size:13px}}
+header .more{position:relative}
+#moreB[aria-expanded=true]{background:rgba(255,45,149,.16);border-color:var(--pink)}
+#moreM{position:absolute;top:calc(100% + 8px);right:0;min-width:210px;max-width:calc(100vw - 28px);display:flex;flex-direction:column;gap:6px;padding:10px;background:rgba(7,6,12,.96);border:1px solid rgba(255,45,149,.6);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.55);z-index:60}
+#moreM button,#moreM a.btn{width:100%;min-height:38px;justify-content:flex-start;box-shadow:none}
+#moreM a.btn{box-shadow:none}
 h1{margin:0;font:400 clamp(26px,6vw,44px)/1.05 "Monoton",sans-serif;color:#ffd6ec;text-shadow:0 0 6px var(--pink),0 0 18px var(--pink)}
 .sub{margin:2px 0 0;font-size:13px;color:#c9c0e8}
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -72,12 +77,17 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   </div>
   <div class="acts">
     <a id="toHall" class="btn" href="#hall" hidden><span aria-hidden="true">‹</span> Hall d'accueil</a>
-    <a id="depot" class="btn" href="/admin" hidden>＋ Accrocher un tableau</a>
-    <button id="xpB" type="button" hidden title="Visite express du CV, environ 2 minutes">⚡ CV express</button>
     <button id="sonB" type="button" aria-pressed="false" title="Ambiance sonore"><span aria-hidden="true">♪</span> <span id="sonL">Son</span></button>
-    <button id="plB" type="button" aria-expanded="false" aria-controls="plP" hidden><span aria-hidden="true">🎧</span> Playlist</button>
-    <button id="loBtn" type="button" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Livre d'or</button>
-    <button id="sigGo" type="button" aria-pressed="false" hidden title="Laissez votre signature sur un mur, hors des œuvres"><span aria-hidden="true">✍</span> Signer un mur</button>
+    <div class="more">
+      <button id="moreB" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="moreM"><span aria-hidden="true">☰</span> <span>Plus</span></button>
+      <div id="moreM" hidden>
+        <button id="xpB" type="button" hidden title="Visite express du CV, environ 2 minutes">⚡ CV express</button>
+        <button id="plB" type="button" aria-expanded="false" aria-controls="plP" hidden><span aria-hidden="true">🎧</span> Playlist</button>
+        <a id="depot" class="btn" href="/admin" hidden>＋ Accrocher un tableau</a>
+        <button id="loBtn" type="button" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Livre d'or</button>
+        <button id="sigGo" type="button" aria-pressed="false" hidden title="Laissez votre signature sur un mur, hors des œuvres"><span aria-hidden="true">✍</span> Signer un mur</button>
+      </div>
+    </div>
     <button id="acct" type="button" aria-haspopup="dialog"><span aria-hidden="true">◉</span> <span id="acctL">Se connecter</span></button>
     <div id="crowd" role="status" aria-live="polite"><span class="live"></span><span><b id="nNow">1</b> <span id="nNowL">visiteur</span> <span id="nWhere">ici</span></span><span class="day" id="nDay"></span></div>
   </div>
@@ -2232,6 +2242,15 @@ function openLo() {
   (who ? f.body : (f.name.value ? f.body : f.name)).focus();
 }
 $('loBtn').onclick = openLo;
+const moreB = $('moreB'), moreM = $('moreM');
+function moreSet(open) { moreB.setAttribute('aria-expanded', String(open)); moreM.hidden = !open; }
+function moreEmpty() { return !moreM.querySelector(':scope > :not([hidden])'); }
+moreB.onclick = () => moreSet(moreM.hidden);
+moreM.addEventListener('click', e => { if (e.target.closest('button, a.btn')) moreSet(false); });
+document.addEventListener('pointerdown', e => { if (moreM.hidden) return; if (!e.target.closest('header .more')) moreSet(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !moreM.hidden) { moreSet(false); moreB.focus(); } });
+new MutationObserver(() => { if (moreEmpty()) moreSet(false); moreB.hidden = moreEmpty(); }).observe(moreM, { attributes: true, attributeFilter: ['hidden'], subtree: false });
+moreB.hidden = moreEmpty();
 $('loX').onclick = () => lo.close();
 $('loAgain').onclick = openLo;
 lo.addEventListener('click', e => { if (e.target === lo) lo.close(); });
