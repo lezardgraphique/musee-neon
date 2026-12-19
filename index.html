@@ -337,12 +337,22 @@ function cvGroupes(){return cvBlocks(CVD.competences).map(b=>({...b,obj:'',tags:
 function cvSalles(){if(!CVD||!CVD.actif)return [];const out=[];
  for(const [k,nom] of CV_ROOMS){const has=k==='missions'?(cvBlocks(CVD.missions).length||cvGroupes().length):cvBlocks(k==='parcours'?CVD.parcours+'\n\n'+(CVD.formation||''):CVD[k]).length;if(!has)continue;
   const hl=(HALL_DECOR&&HALL_DECOR.logo)||{};out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),logo:{...hl,on:(hl.cvSalles||[]).includes(k)},murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:{pistes:[],lien:'',aleatoire:false}}),porte:(CVD.portes&&CVD.portes[k])||'',intro:cvIntro(k)})}return out}
-// Fil conducteur du CV aux passions : la porte du fond annonce la salle suivante par une phrase de transition
-function filRouge(a,b){const n=(b.nom||'')+' '+(b.id||'');
- if(b.cv==='missions')return 'Du parcours au quotidien';if(b.cv==='projets')return 'Quand le métier devient création';
- if(a&&a.cv&&!b.cv&&/dessin/i.test(n))return 'Avant les outils, il y avait le crayon…';
- if(/dessin/i.test(n))return 'Tout commence par un trait';if(/black|noir|blanc/i.test(n))return 'Du trait à la lumière';if(/galerie|couleur|photo/i.test(n))return 'Puis la couleur s’est allumée';
- return 'Suite de l’exposition'}
+// Fil conducteur commun : chapitres, introductions par défaut et transitions entre les salles
+const FIL_CV={
+ parcours:{etape:'Prologue · Parcours'},
+ missions:{etape:'Chapitre 1 · Missions',arrivee:'Du parcours au quotidien'},
+ projets:{etape:'Chapitre 2 · Projets',arrivee:'Le métier devient création'}
+};
+const FIL_PASSIONS={
+ dessin:{etape:'Chapitre 3 · Le trait',arrivee:'Retour au trait',titre:'Le geste avant la lumière',texte:n=>`Après les projets, retour aux origines du geste : une série de ${n} dessin${n>1?'s':''} explore les portraits, les personnages et les scènes imaginées. Le crayon y construit déjà les contrastes et les atmosphères.\n\nFil conducteur : du métier aux passions, le trait devient le premier langage de la lumière.`},
+ noir:{etape:'Chapitre 4 · La lumière',arrivee:'Du trait à la lumière',titre:'La lumière sans la couleur',texte:n=>`Le dessin laisse place à la photographie : une série de ${n} image${n>1?'s':''} en noir et blanc isole les contrastes, les reflets et les silhouettes parisiennes.\n\nFil conducteur : après le trait, la lumière sculpte le sujet ; la couleur reste encore en retrait.`},
+ couleur:{etape:'Chapitre 5 · La couleur',arrivee:'Puis la couleur',titre:'Puis la couleur s’allume',texte:n=>`Dernière étape du parcours : une série de ${n} photographie${n>1?'s':''} couleur prolonge les contrastes de la salle précédente avec les néons, les reflets et les décors parisiens.\n\nFil conducteur : du geste au regard, du noir et blanc aux couleurs du néon. La porte du fond ramène au hall pour choisir une autre salle.`}
+};
+function filDe(sl){if(!sl)return {};if(sl.cv)return FIL_CV[sl.cv]||{};const n=(sl.id+' '+sl.nom).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+ if(/dessin|crayon/.test(n))return FIL_PASSIONS.dessin;if(/black|noir|blanc|contrast/.test(n))return FIL_PASSIONS.noir;if(/galerie|couleur|photo|neon/.test(n))return FIL_PASSIONS.couleur;return {}}
+function introDe(sl){if(!sl)return null;const fil=filDe(sl),perso=sl.intro&&(sl.intro.titre||sl.intro.texte);if(perso)return {...sl.intro,etape:fil.etape||''};if(!fil.titre)return sl.intro||null;
+ return {etape:fil.etape||'',titre:fil.titre,texte:fil.texte(sl.n||0)}}
+function filRouge(sl){return filDe(sl).arrivee||'Suite de l’exposition'}
 // Texte de salle de l'aile CV : qui, quoi, et comment parcourir la salle
 // Sous-titre de porte : ce que contient la salle
 function cvSub(k){const n=(a,s,p)=>a+' '+(a>1?p:s);
@@ -841,7 +851,7 @@ function fit(f,tex){tex.anisotropy=maxAniso;f.a=tex.image.width/tex.image.height
  if(!f.art.visible){f.art.visible=true;if(f.refl&&f.refl.children[4])f.refl.children[4].visible=true;f.art.material.transparent=true;f.art.material.opacity=0;fades.push(f.art.material)}f.art.material.needsUpdate=true;layout(f);if(curI===frames.indexOf(f))show(curI,true)}
 
 function build(list){
- const ph=list.filter(w=>w.wing===PH),dr=list.filter(w=>w.wing===DR);
+ const ph=list.filter(w=>w.wing===PH),dr=list.filter(w=>w.wing===DR),intro=SALLE?introDe(SALLE):null;
  // Salle : œuvres réparties librement sur les deux murs ; hall : une porte par salle
  // Vitrines : œuvres posées au centre (une travée sur deux, en alternance avec les bancs)
  const vitL=SALLE?list.filter(w=>w.vitrine):[],vitIds=new Set(vitL);
@@ -926,8 +936,8 @@ function build(list){
  const here=SALLE?SALLE.id:'',neonC=(NEONS[(decor&&decor.neon)||'rose-cyan']||NEONS['rose-cyan']);
  textes.filter(t=>(t.espace||'')===here&&!(t.place==='fond-centre'&&!SALLE&&ecran.liens.length)).forEach(t=>{
   // Murs latéraux : près de l'entrée ou près du fond, sans empiéter sur les œuvres, les portes ni le texte de salle
-  if(t.place.startsWith('cote-')){const sd=t.place.includes('gauche')?-1:1,fondL=t.place.endsWith('fond'),k=Math.min(1.5,Math.max(.5,+t.taille||1)),intro=SALLE&&SALLE.intro&&(SALLE.intro.titre||SALLE.intro.texte)&&sd<0&&!fondL;
-   const pw=Math.min(intro?1.7:2.4,2.2*k),ph=Math.min(1.9,pw*.72),z=fondL?-L+1.55:intro?ZS-1.05:ZS-2.1;
+  if(t.place.startsWith('cote-')){const sd=t.place.includes('gauche')?-1:1,fondL=t.place.endsWith('fond'),k=Math.min(1.5,Math.max(.5,+t.taille||1)),aIntro=!!(intro&&(intro.titre||intro.texte)&&sd<0&&!fondL);
+   const pw=Math.min(aIntro?1.7:2.4,2.2*k),ph=Math.min(1.9,pw*.72),z=fondL?-L+1.55:aIntro?ZS-1.05:ZS-2.1;
    const [tc,tg]=cv(1024,Math.round(1024*ph/pw)),tx=new THREE.CanvasTexture(tc);tx.anisotropy=maxAniso;
    const draw=()=>{drawTexte(tg,tc.width,tc.height,t,neonC);tx.needsUpdate=true;dirty=true};draw();redraws.push(draw);if(t.signature&&!sigImg.complete)sigImg.addEventListener('load',draw,{once:true});
    const mat=t.style!=='neon'?new THREE.MeshStandardMaterial({map:tx,transparent:true,roughness:.85,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}):new THREE.MeshBasicMaterial({map:tx,transparent:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
@@ -994,23 +1004,24 @@ function build(list){
  // ---------- Vrai musée : texte de salle, parcours, porte suivante, agent, boutique, cordons, détails, reflets ----------
  const dc=cleanDecor(decor),flat=(m,x,y,z,w,h,ry)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.position.set(x,y,z);o.rotation.y=ry||0;S.add(o);return o};
  // Texte de salle : titre de l'exposition, dates, introduction, sur le mur gauche à l'entrée
- if(SALLE&&SALLE.intro&&(SALLE.intro.titre||SALLE.intro.texte)){const [c,g]=cv(1024,1300),e=expo(SALLE);
+ if(intro&&(intro.titre||intro.texte)){const [c,g]=cv(1024,1300),e=expo(SALLE);
   g.fillStyle='#f6f2ea';g.fillRect(0,0,1024,1300);g.fillStyle='#1b1712';g.textAlign='left';
+  if(intro.etape){g.font='600 23px Outfit, sans-serif';g.fillStyle='#147d8c';g.fillText(intro.etape.toUpperCase(),80,70)}
   g.font='600 30px Outfit, sans-serif';g.fillStyle='#8a1d4a';g.fillText(SALLE.nom.toUpperCase(),80,120);
-  g.fillStyle='#1b1712';g.font='600 76px "Cormorant Garamond", Georgia, serif';const n1=wrap(g,SALLE.intro.titre||SALLE.nom,80,220,860,78,3);
+  g.fillStyle='#1b1712';g.font='600 76px "Cormorant Garamond", Georgia, serif';const n1=wrap(g,intro.titre||SALLE.nom,80,220,860,78,3);
   let y=220+n1*78+10;const dts=SALLE.debut&&SALLE.fin?'Du '+frDate(SALLE.debut)+' au '+frDate(SALLE.fin):e.txt;
   if(dts){g.font='500 32px Outfit, sans-serif';g.fillStyle='#6b6458';g.fillText(dts,80,y);y+=40}
   g.fillStyle='#c9b98f';g.fillRect(80,y+10,120,4);y+=80;g.fillStyle='#2d2820';g.font='400 44px Outfit, sans-serif';
-  for(const para of (SALLE.intro.texte||'').split('\n')){if(y>1220)break;const k=wrap(g,para,80,y,860,58,Math.floor((1250-y)/58));y+=k*58+24}
+  for(const para of (intro.texte||'').split('\n')){if(y>1220)break;const k=wrap(g,para,80,y,860,58,Math.floor((1250-y)/58));y+=k*58+24}
   const t=new THREE.CanvasTexture(c);t.anisotropy=maxAniso;flat(po(std({map:t,roughness:.9}),1),-W/2+.015,1.8,ZS-2.9,1.7,2.16,Math.PI/2)}
  // Parcours fléché au sol, vers la suite de l'exposition
  if(SALLE){const [c,g]=cv(256,256);g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=22;g.lineCap='round';g.lineJoin='round';
   for(const y0 of [150,90]){g.beginPath();g.moveTo(60,y0+50);g.lineTo(128,y0-10);g.lineTo(196,y0+50);g.stroke()}
   const am=po(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:.28,depthWrite:false}),1);
   for(let z=ZS-2;z>-L+3;z-=STEP){const o=new THREE.Mesh(UP,am);o.rotation.x=-Math.PI/2;o.scale.set(.7,.7,1);o.position.set(0,.006,z-.9);S.add(o)}}
- // Porte « Suite de l'exposition » au fond d'une salle, vers la salle suivante
- const si=SALLE?salles.findIndex(x=>x.id===SALLE.id):-1,nx=si>=0?salles.slice(si+1).find(x=>expo(x).open):null;
- if(nx&&!textes.some(t=>(t.espace||'')===SALLE.id&&t.place==='fond-centre')){door(nx.nom,filRouge(SALLE,nx),nx.id,0,-L+.012,0,'#22e4ff',nx.porte||'');const g=doors[doors.length-1].parent;g.scale.setScalar(.7)}
+ // Au fond d'une salle : porte vers la salle suivante ou conclusion du parcours vers le hall
+ const si=SALLE?salles.findIndex(x=>x.id===SALLE.id):-1,nx=si>=0?salles.slice(si+1).find(x=>expo(x).open):null,porteLibre=SALLE&&!textes.some(t=>(t.espace||'')===SALLE.id&&t.place==='fond-centre');
+ if(porteLibre&&(nx||filDe(SALLE).etape)){const fin=!nx;door(fin?"Hall d'accueil":nx.nom,fin?'Fin du parcours':filRouge(nx),fin?null:nx.id,0,-L+.012,0,'#22e4ff',fin?'':(nx.porte||''));const g=doors[doors.length-1].parent;g.scale.setScalar(.7)}
  // Aile CV, salle Parcours : frise lumineuse au sol et un objet sur socle à côté de chaque étape
  if(SALLE&&(SALLE.cv==='parcours'||SALLE.cv==='missions'))cvParcours(box,SALLE.cv==='parcours');
  // Agent de salle, près de l'entrée
