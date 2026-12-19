@@ -44,9 +44,9 @@ header .acts a.btn{box-shadow:0 0 10px rgba(255,45,149,.45)}
 header #crowd{min-height:36px;padding:0 12px;font-size:13px}header #crowd b{font-size:15px}
 header h1{font-size:clamp(22px,5vw,36px)}
 @media(max-width:560px){header .acts button,header .acts a.btn{min-height:34px;padding:0 11px;font-size:13px}}
-header .more{position:relative}
+
 #moreB[aria-expanded=true]{background:rgba(255,45,149,.16);border-color:var(--pink)}
-#moreM{position:absolute;top:calc(100% + 8px);right:0;min-width:210px;max-width:calc(100vw - 28px);display:flex;flex-direction:column;gap:6px;padding:10px;background:rgba(7,6,12,.96);border:1px solid rgba(255,45,149,.6);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.55);z-index:60}
+#moreM{position:fixed;width:230px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;gap:6px;padding:10px;background:rgba(7,6,12,.96);border:1px solid rgba(255,45,149,.6);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.55);z-index:60}
 #moreM button,#moreM a.btn{width:100%;min-height:38px;justify-content:flex-start;box-shadow:none}
 #moreM a.btn{box-shadow:none}
 h1{margin:0;font:400 clamp(26px,6vw,44px)/1.05 "Monoton",sans-serif;color:#ffd6ec;text-shadow:0 0 6px var(--pink),0 0 18px var(--pink)}
@@ -2243,12 +2243,19 @@ function openLo() {
 }
 $('loBtn').onclick = openLo;
 const moreB = $('moreB'), moreM = $('moreM');
-function moreSet(open) { moreB.setAttribute('aria-expanded', String(open)); moreM.hidden = !open; }
+function morePlace() {
+  const r = moreB.getBoundingClientRect();
+  const w = Math.min(230, innerWidth - 16);
+  moreM.style.top = Math.min(r.bottom + 8, innerHeight - 60) + 'px';
+  moreM.style.left = Math.max(8, Math.min(r.right - w, innerWidth - 8 - w)) + 'px';
+}
+function moreSet(open) { moreB.setAttribute('aria-expanded', String(open)); moreM.hidden = !open; if (open) morePlace(); }
 function moreEmpty() { return !moreM.querySelector(':scope > :not([hidden])'); }
 moreB.onclick = () => moreSet(moreM.hidden);
 moreM.addEventListener('click', e => { if (e.target.closest('button, a.btn')) moreSet(false); });
 document.addEventListener('pointerdown', e => { if (moreM.hidden) return; if (!e.target.closest('header .more')) moreSet(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !moreM.hidden) { moreSet(false); moreB.focus(); } });
+addEventListener('resize', () => { if (!moreM.hidden) morePlace(); });
 new MutationObserver(() => { if (moreEmpty()) moreSet(false); moreB.hidden = moreEmpty(); }).observe(moreM, { attributes: true, attributeFilter: ['hidden'], subtree: false });
 moreB.hidden = moreEmpty();
 $('loX').onclick = () => lo.close();
