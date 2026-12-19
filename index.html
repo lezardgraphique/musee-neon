@@ -1444,15 +1444,18 @@ function avatar(id,face,o){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/
 // Photo en pied (suffixe « -pied ») : l'image détourée remplace tout le corps 3D de l'avatar,
 // des pieds à la tête, posée au sol comme pour le personnel du musée
 const PIED=/-pied\.\w+$/,VIS_H=1.7;
-function dropCorps(v){if(v.bb){S.remove(v.bb);v.bb.traverse(o=>{if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});v.bb=null}if(!v.body.visible){v.body.visible=true;dirty=true}}
+function dropCorps(v){if(v.bb){S.remove(v.bb);v.bb.traverse(o=>{if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});v.bb=null;v.bmat=null}if(v.bm){for(const m of v.bm){m.opacity=1;m.transparent=false;m.needsUpdate=true}v.bm=null}if(!v.body.visible){v.body.visible=true;dirty=true}}
 function setCorps(v,key){if(v.corps===key)return;v.corps=key;dropCorps(v);
  if(!key){v.dot.classList.remove('pf');v.dot.style.backgroundImage='';return}
  cutout(key,'photo').then(c=>{if(v.corps!==key||!v.g.parent)return;
   const bb=new THREE.Group();S.add(bb);
   const mpx=VIS_H/(c.h-2*(c.pad||0)),tex=new THREE.CanvasTexture(c.c);tex.anisotropy=maxAniso;
-  const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.04,toneMapped:false}));
+  const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.04,toneMapped:false});
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),mat);
   pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2-(c.pad||0)*mpx,0);bb.add(pl);
-  v.bb=bb;v.bby=Math.atan2(C.position.x-v.x,C.position.z-v.z);v.body.visible=false;
+  // Hybride photo/corps 3D : on garde la main sur les matériaux du corps pour les fondus de profil
+  if(!v.bm){const seen=new Set();v.body.traverse(o=>{if(o.material&&!seen.has(o.material)){seen.add(o.material);o.material.transparent=true;o.material.needsUpdate=true}});v.bm=[...seen]}
+  v.bb=bb;v.bmat=mat;v.bby=Math.atan2(C.position.x-v.x,C.position.z-v.z);v.body.visible=false;
   v.dot.classList.add('pf');v.dot.style.backgroundImage=`url("${c.c.toDataURL()}")`;dirty=true})
   .catch(()=>{if(v.corps===key){v.corps=null}})}
 function setLook(v,key){const pied=key&&PIED.test(key);
@@ -1510,14 +1513,21 @@ function animOthers(dt,t){let any=false;const k=1-Math.exp(-dt*2.6),ks=1-Math.ex
   v.arms.forEach((a,i)=>a.rotation.x=(i?-sw:sw)*.8-.35*v.sit);v.elbows.forEach((e,i)=>e.rotation.x=-.12-(.2+Math.max(0,i?ph:-ph)*.25)*v.wk-.9*v.sit);
   if(!v.ts&&v.s<.02){if(v.bb)dropCorps(v);S.remove(v.g);v.g.traverse(o=>{if(o.material&&o.material!==discM&&o.material!==darkM)o.material.dispose()});v.dot.remove();others.delete(id);any=true;return}
   v.g.position.set(v.x,Math.abs(Math.cos(t*3.5+v.phase))*.03*v.wk,v.z);v.g.rotation.y=v.yaw;v.g.scale.setScalar(Math.max(.001,v.s));
-  // Photo en pied : elle suit le visiteur, pivote en douceur pour rester face à la caméra
-  // et respire légèrement à proximité pour ne pas rester statique (comme le personnel)
-  if(v.bb){const dx=C.position.x-v.x,dz=C.position.z-v.z,d=angD(Math.atan2(dx,dz)-v.bby);
+  // Photo en pied, hybride : de face la photo (qui pivote en douceur vers la caméra et respire
+  // à proximité), de dos le corps 3D, avec un fondu en profil selon l'orientation du visiteur
+  if(v.bb){const dx=C.position.x-v.x,dz=C.position.z-v.z,dl=Math.hypot(dx,dz)||1,d=angD(Math.atan2(dx,dz)-v.bby);
    v.bby+=d*(1-Math.exp(-dt*5));if(Math.abs(d)>.002)any=true;
+   // 1 = le visiteur nous fait face, 0 = il nous tourne le dos, fondu entre les deux en profil
+   const dot=(Math.sin(v.yaw)*dx+Math.cos(v.yaw)*dz)/dl,f=Math.max(0,Math.min(1,(dot+.34)/.68)),ph=f*f*(3-2*f),bo=1-ph;
    v.bb.position.set(v.x,Math.abs(Math.cos(t*3.5+v.phase))*.03*v.wk,v.z);v.bb.rotation.y=v.bby;
+   v.bb.visible=ph>.01;if(v.bmat)v.bmat.opacity=ph;
+   if(v.bm)for(const m of v.bm)m.opacity=bo;
+   v.body.visible=bo>.01;
+   if(ph>.01&&ph<.99)any=true;
+   if(bo>.01&&Math.abs(angD(v.tyaw-v.yaw))>.01)any=true;
    const s=Math.max(.001,v.s);
-   if(Math.hypot(dx,dz)<14){v.bb.scale.set(s*(1+.004*Math.sin(t*1.7+v.phase+1)),s*(1+.007*Math.sin(t*1.7+v.phase)),s);v.bb.rotation.z=.008*Math.sin(t*.6+v.phase);any=true}
-   else{v.bb.scale.setScalar(s);v.bb.rotation.z=0}}
+   if(v.bb.visible&&dl<14){v.bb.scale.set(s*(1+.004*Math.sin(t*1.7+v.phase+1)),s*(1+.007*Math.sin(t*1.7+v.phase)),s);v.bb.rotation.z=.008*Math.sin(t*.6+v.phase);any=true}
+   else if(v.bb.visible){v.bb.scale.setScalar(s);v.bb.rotation.z=0}}
   v.dot.style.left=px(v.x)+'px';v.dot.style.top=pz(v.z)+'px';v.dot.style.opacity=v.s;
   if(walking||Math.abs(v.ts-v.s)>.01)any=true});
  return any}
