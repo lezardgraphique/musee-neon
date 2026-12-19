@@ -1499,7 +1499,7 @@ function applyPresence(data){online=true;const seen=new Set();let arrived=0;
  for(const o of data.others||[]){seen.add(o.id);let v=others.get(o.id);if(!v){v=avatar(o.id,o.avatar);v.x=v.tx=o.x;v.z=v.tz=o.z;v.yaw=v.tyaw=o.yaw;others.set(o.id,v);if(!firstPoll)arrived++}
   v.tx=o.x;v.tz=o.z;v.tyaw=v.yaw+angD(o.yaw-v.yaw);v.art=o.art;v.ts=1;v.real=!!o.avatar;setLook(v,o.avatar||poolFace(o.id))}
  let left=0;others.forEach((v,id)=>{if(!seen.has(id)&&v.ts){v.ts=0;left++}});
- const n=(data.others||[]).length+1;$('nNow').textContent=n;$('nNowL').textContent=n>1?'visiteurs':'visiteur';
+ const n=(data.others||[]).length+(data.counted===false?0:1);$('nNow').textContent=n;$('nNowL').textContent=n>1?'visiteurs':'visiteur';
  if(data.rooms){const rc=JSON.stringify(data.rooms);if(rc!==JSON.stringify(roomCount)){roomCount=data.rooms;doors.forEach(d=>d.userData.draw())}}
  $('nDay').textContent=data.today?`· ${data.today} visite${data.today>1?'s':''} aujourd'hui`:'';$('crowd').classList.add('on');
  if(arrived)toast(arrived>1?`${arrived} visiteurs viennent d'entrer dans la salle`:'Un visiteur vient d\'entrer dans la salle');else if(left&&!firstPoll)toast(left>1?`${left} visiteurs ont quitté la salle`:'Un visiteur a quitté la salle');
