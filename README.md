@@ -1,5 +1,5 @@
 # Musée néon
-[![Fait avec ❤️ & néon](https://img.shields.io/badge/Fait_avec-%E2%9D%A4%EF%B8%8F_%26_n%C3%A9on-FF2D95?style=flat-square&labelColor=0D0221)](https://github.com/lezardgraphique)
+[![Fait avec ❤️, bienveillance & un brin de néon](https://img.shields.io/badge/Fait_avec-%E2%9D%A4%EF%B8%8F%2C_bienveillance_%26_un_brin_de_n%C3%A9on-FF2D95?style=flat-square&labelColor=0D0221)](https://github.com/lezardgraphique)
 
 
 Musée virtuel en 3D (Three.js) pour exposer mes photos et mes dessins : parquet, cimaises blanc cassé, verrière, projecteurs sur rail, bancs et cartels, avec des touches néon rose et cyan.
