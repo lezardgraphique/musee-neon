@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { and, eq, gt, gte, lt, ne, sql } from "drizzle-orm";
-import { getUser } from "@netlify/identity";
+import { getUser, refreshSession } from "@netlify/identity";
 import { db } from "../../db/index.js";
 import { guests, profiles, visitLog, visitors } from "../../db/schema.js";
 import { ANON, isAdmin } from "../../lib/http.js";
@@ -39,10 +39,10 @@ export default async (req: Request) => {
   const art = Math.trunc(num(body.art, -1, 9999));
   // Espace visité : "" = hall d'accueil, sinon identifiant de salle
   const room = /^[a-z0-9-]{1,40}$/.test(String(body.room ?? "")) ? String(body.room) : "";
-  // Compte connecté : vérifié seulement quand le navigateur le demande (arrivée, connexion,
-  // déconnexion, nouveau portrait) pour ne pas interroger Identity toutes les 2 s.
+  // Compte connecté : jeton renouvelé puis vérifié seulement quand le navigateur le demande
+  // (arrivée, connexion, déconnexion, nouveau portrait), pas toutes les 2 s.
   const who = !!body.who;
-  const user = who ? await getUser().catch(() => null) : null;
+  const user = who ? await refreshSession().catch(() => null).then(() => getUser()).catch(() => null) : null;
   const userId = user?.id ?? null;
   // Visiteur sans compte : jeton aléatoire de son navigateur, pour retrouver le portrait qu'il a créé
   const anonRaw = String(body.anon ?? "").toLowerCase();
