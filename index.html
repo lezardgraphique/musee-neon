@@ -585,6 +585,8 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
    m.needsUpdate=true}}
  if(o.sol!==d.sol){const t=new THREE.CanvasTexture(solTex(d.sol));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(W/3.2,room.LEN/3.2);t.anisotropy=maxAniso;
   const fm=floor.material;if(fm.map)fm.map.dispose();fm.map=t;if('roughness' in fm){fm.roughness=d.sol==='marbre'?.2:d.sol==='beton'?.7:d.sol==='damier'?.3:.42}fm.needsUpdate=true}
+ // Reflet de la verrière au sol : seulement quand la verrière est active (plafond « verrière »), pas pour un plafond sombre ou étoilé
+ room.reflGrp.children.forEach(o=>{if(o.userData.skyRefl)o.visible=d.plafond==='verriere'});
  // Plafond : l'habillage couvre la verrière, le plafond autour, ou les deux
  const zone=d.plafondImage?d.plafZone:'',inSky=!!d.plafondImage&&zone!=='autour',inCeil=!!d.plafondImage&&zone!=='verriere';
  // Couleur du plafond autour de la verrière : choisie par l'artiste, sinon selon le type de plafond
@@ -1105,7 +1107,7 @@ function build(list){
    const pl=new THREE.Mesh(new THREE.PlaneGeometry(.24,.24),po(new THREE.MeshBasicMaterial({map:signT}),1));pl.position.set(sx*(W/2-.012),1.32,fz);pl.rotation.y=-sx*Math.PI/2;detGrp.add(pl)}
   const sockM=std({color:0xf4f1ea,roughness:.6});for(let z=-1;z>-L+1;z-=STEP)for(const sx of [-1,1]){const o=new THREE.Mesh(UB,sockM);o.scale.set(.012,.08,.08);o.position.set(sx*(W/2-.006),.3,z);detGrp.add(o)}}
  // Reflets : verrière, néons du plafond, portes, enseigne et textes, copiés sous le sol
- {const sky=S.children.find(o=>o.material===skyM);if(sky){const c=sky.clone();c.position.y=-sky.position.y;c.rotation.x=-Math.PI/2;toRefl(c)}
+ {const sky=S.children.find(o=>o.material===skyM);if(sky){const c=sky.clone();c.position.y=-sky.position.y;c.rotation.x=-Math.PI/2;c.userData.skyRefl=true;toRefl(c)}
   S.children.filter(o=>o.isMesh&&(o.material===ceilA||o.material===ceilB||o.material===sgA||o.material===sgB)).forEach(mirror);
   doors.forEach(p=>mirror(p.parent));S.children.filter(o=>o.isMesh&&o.material&&o.material.map&&o.position.y>1&&o.position.y<4&&o.material.transparent&&!o.userData.shop).forEach(mirror)}
  Object.assign(room,{cordGrp,detGrp,cordObs});
