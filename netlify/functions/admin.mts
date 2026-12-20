@@ -239,6 +239,46 @@ export default async (req: Request) => {
     return new Response(null, { status: 204 });
   }
 
+  // Musique automatique : morceaux d'artistes indépendants trouvés sur Audius selon une ambiance, lus en entier dans le musée.
+  // L'API ouverte d'Audius est gratuite ; on garde le titre, l'artiste et le lien de sa page pour le créditer.
+  if (res === "musique-auto" && m === "GET") {
+    const AMB: Record<string, string[]> = {
+      calme: ["ambient piano", "ambient calm"],
+      lofi: ["lofi chill", "lofi beats"],
+      jazz: ["jazz lounge", "smooth jazz"],
+      electro: ["chillwave", "chill electronic"],
+      synthwave: ["synthwave", "retrowave"],
+      classique: ["classical piano", "neoclassical"],
+      vernissage: ["deep house lounge", "nu disco"],
+    };
+    const amb = AMB[String(url.searchParams.get("ambiance"))] ? String(url.searchParams.get("ambiance")) : "calme";
+    const n = Math.max(1, Math.min(10, Number(url.searchParams.get("n")) || 6));
+    const exclure = new Set(String(url.searchParams.get("sauf") ?? "").split(",").filter(Boolean));
+    const found: any[] = [];
+    for (const q of AMB[amb]) {
+      const r = await fetch(`https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=40&app_name=MuseeNeon`).catch(() => null);
+      const j: any = r && r.ok ? await r.json().catch(() => null) : null;
+      for (const t of j?.data ?? []) {
+        if (!t?.id || t.is_streamable === false || t.stream_conditions || t.is_delete || exclure.has(t.id)) continue;
+        if (!(t.duration >= 90 && t.duration <= 480)) continue;
+        if (found.some((f) => f.audius === t.id)) continue;
+        found.push({
+          audius: String(t.id),
+          titre: String(t.title ?? "Morceau").slice(0, 80),
+          artiste: String(t.user?.name ?? "").slice(0, 60),
+          lien: t.permalink ? `https://audius.co${t.permalink}` : "",
+          bpm: Math.round(Number(t.bpm) || 0),
+          plays: Number(t.play_count) || 0,
+        });
+      }
+    }
+    if (!found.length) return json({ error: "Aucun morceau trouvé pour cette ambiance pour le moment. Réessayez dans un instant." }, 502);
+    // Les plus écoutés d'abord, puis un peu de hasard pour varier d'un clic à l'autre
+    found.sort((a, b) => b.plays - a.plays);
+    const pool = found.slice(0, Math.max(n * 3, 12)).sort(() => Math.random() - 0.5).slice(0, n).map(({ plays, ...t }) => t);
+    return json({ ambiance: amb, pistes: pool });
+  }
+
   // Signatures des visiteurs sur les murs : réglages, dessin (même en attente), validation, suppression
   if (res === "signatures") {
     if (!idStr && m === "PUT") return json(await setCfg(await req.json().catch(() => ({}))));
@@ -428,6 +468,8 @@ export default async (req: Request) => {
           startedAt: visitLog.startedAt,
           seconds: sql<number>`extract(epoch from ${visitLog.lastSeen} - ${visitLog.startedAt})::int`,
           here: sql<boolean>`${visitLog.lastSeen} > now() - interval '45 seconds'`,
+          rooms: visitLog.rooms,
+          seen: sql<number>`case when ${visitLog.seen} = '' then 0 else array_length(string_to_array(${visitLog.seen}, ','), 1) end`,
         })
         .from(visitLog)
         .where(gte(visitLog.startedAt, since))

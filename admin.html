@@ -93,7 +93,8 @@ textarea{min-height:80px;resize:vertical}
 @media(max-width:560px){.jr thead{display:none}.jr,.jr tbody{display:block}
 .jr tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
 .jr td{border:0;padding:0}.jr td:nth-child(1){grid-row:2;color:var(--mute);font-size:13px}.jr td:nth-child(2){grid-row:1}
-.jr td:nth-child(3){grid-column:2;grid-row:1;text-align:right}.jr td:nth-child(4){grid-column:2;grid-row:2;text-align:right;color:var(--mute);font-size:13px}}
+.jr td:nth-child(3){grid-column:2;grid-row:1;text-align:right}.jr td:nth-child(5){grid-column:2;grid-row:2;text-align:right;color:var(--mute);font-size:13px}.jr td.pc{grid-column:1/-1;grid-row:3;color:var(--mute);font-size:13px}}
+.jr td.pc{white-space:normal;max-width:340px}
 .ppl{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));list-style:none;margin:0;padding:0}
 .ppl li{border:1px solid var(--line);border-radius:14px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
 .ppl .pic{width:84px;height:84px;border-radius:50%;border:2px solid var(--cyan);box-shadow:0 0 12px rgba(34,228,255,.35);background:#15121f center/cover no-repeat;display:grid;place-items:center;font:600 32px "Outfit",sans-serif;color:#7d73a8}
@@ -296,8 +297,14 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
       <fieldset class="place" style="display:grid"><legend>Playlist</legend>
         <p class="lead full" style="margin:0">Vos morceaux jouent à la suite quand le visiteur active « ♪ Son » ; l'ambiance sonore s'efface (ou reste en fond si vous cochez « Garder l'ambiance sous la musique »). Importez uniquement de la musique dont vous avez les droits (la vôtre, ou libre de droits). 5,5 Mo par morceau au plus, environ 5 minutes en MP3.</p>
         <ol class="pl full" id="plL"></ol>
-        <div class="row full"><button type="button" class="ghost" id="plAdd">+ Importer des morceaux</button><input type="file" id="plFile" accept="audio/*" multiple hidden>
-          <label class="chk"><input type="checkbox" id="plRnd"> <span>Lecture aléatoire</span></label></div>
+        <div class="row full" id="plDrop"><button type="button" class="ghost" id="plAdd">+ Importer des morceaux</button><input type="file" id="plFile" accept="audio/*" multiple hidden><span class="lead" style="margin:0">ou déposez plusieurs fichiers ici : titre et artiste sont lus dans les fichiers</span></div>
+        <div class="row full" style="gap:10px;align-items:flex-end"><label>Musique automatique selon l'ambiance<select id="plAmb"><option value="calme">Calme (ambient, piano)</option><option value="lofi">Lo-fi chill</option><option value="jazz">Jazz lounge</option><option value="electro">Électro douce</option><option value="synthwave">Synthwave néon</option><option value="classique">Néo-classique</option><option value="vernissage">Vernissage (house lounge)</option></select></label>
+          <label>Nombre<select id="plNb"><option>3</option><option selected>6</option><option>10</option></select></label><button type="button" class="ghost" id="plAuto">✨ Ajouter des musiques</button></div>
+        <p class="lead full" style="margin:0">Morceaux d'artistes indépendants trouvés sur Audius, lus en entier et gratuitement ; le titre et l'artiste s'affichent pendant l'écoute. Écoutez-les, retirez ceux qui ne vous plaisent pas.</p>
+        <div class="row full">
+          <label class="chk"><input type="checkbox" id="plRnd"> <span>Lecture aléatoire</span></label>
+          <label class="chk"><input type="checkbox" id="plAutoOn"> <span>Lecture automatique dès l'arrivée</span></label></div>
+        <p class="lead full" style="margin:0">Lecture automatique : la musique démarre au premier geste du visiteur (toucher, clic ou touche), car les navigateurs bloquent le son avant ; un visiteur qui coupe le son n'est plus relancé.</p>
         <label class="full">Ou une playlist en ligne (Spotify, Deezer, YouTube, SoundCloud) : lien à coller<input id="plLien" type="url" maxlength="300" placeholder="https://open.spotify.com/playlist/…"></label>
         <div class="row full" style="gap:10px;align-items:flex-end"><label>Tempo de la playlist en ligne (BPM)<input id="plBpm" type="number" min="60" max="200" step="1" placeholder="100" style="width:110px"></label><button type="button" class="ghost sm" id="plTap">👆 Taper le tempo</button><span class="lead" id="plTapV" style="margin:0"></span></div>
         <p class="lead full" style="margin:0">Le DJ panda suit tout seul le rythme de vos morceaux importés. Pour une playlist en ligne, le navigateur ne laisse pas le musée écouter le lecteur : indiquez son tempo, ou tapez le bouton en rythme pendant l'écoute.</p>
@@ -455,14 +462,14 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
   </section>
     <section aria-labelledby="hJr">
     <h2 id="hJr">Journal des visites</h2>
-    <p class="lead">Chaque passage dans le musée, avec ou sans compte : l'heure d'arrivée, la durée, l'appareil, et le nom pour les visiteurs connectés. Vos propres visites n'y figurent pas.</p>
+    <p class="lead">Chaque passage dans le musée, avec ou sans compte : l'heure d'arrivée, la durée, les espaces traversés et le nombre d'œuvres regardées de près, l'appareil, et le nom pour les visiteurs connectés. Vos propres visites n'y figurent pas.</p>
     <div class="row">
       <label>Période<select id="jrDays"><option value="1">Aujourd'hui et hier</option><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">3 derniers mois</option><option value="365">12 derniers mois</option></select></label>
       <label>Visiteurs<select id="jrWho"><option value="all">Tous</option><option value="in">Connectés</option><option value="anon">Sans compte</option></select></label>
       <button class="ghost" id="jrRe" type="button">Actualiser</button>
     </div>
     <div class="jstats" id="jrStats"></div>
-    <div class="scroll"><table class="jr"><thead><tr><th>Arrivée</th><th>Visiteur</th><th>Durée</th><th>Appareil</th></tr></thead><tbody id="jrBody"></tbody></table></div>
+    <div class="scroll"><table class="jr"><thead><tr><th>Arrivée</th><th>Visiteur</th><th>Durée</th><th>Parcours</th><th>Appareil</th></tr></thead><tbody id="jrBody"></tbody></table></div>
     <p class="stat" id="jrMsg"></p>
   </section>
   </div>
@@ -678,32 +685,64 @@ $('lgColP').oninput = e => lgSet('couleur', e.target.value);
 const plOf = () => (deco.playlist = { pistes: [], lien: '', aleatoire: false, ...(deco.playlist || {}) });
 function renderPl() {
   const p = plOf();
-  $('plRnd').checked = !!p.aleatoire; if (document.activeElement !== $('plBpm')) $('plBpm').value = p.bpm || ''; if (document.activeElement !== $('plLien')) $('plLien').value = p.lien || '';
+  $('plRnd').checked = !!p.aleatoire; $('plAutoOn').checked = !!p.auto; if (document.activeElement !== $('plBpm')) $('plBpm').value = p.bpm || ''; if (document.activeElement !== $('plLien')) $('plLien').value = p.lien || '';
   $('plL').replaceChildren(...p.pistes.map((x, i) => {
     const t = el('input', { value: x.titre, maxLength: 80, ariaLabel: 'Titre du morceau' }); t.onchange = () => { x.titre = t.value.trim() || 'Morceau'; autoSave(); };
-    const play = el('audio', { controls: true, preload: 'none', src: '/api/audio/' + x.key }); play.style.height = '34px'; play.style.maxWidth = '200px';
+    const play = el('audio', { controls: true, preload: 'none', src: x.audius ? 'https://api.audius.co/v1/tracks/' + x.audius + '/stream?app_name=MuseeNeon' : '/api/audio/' + x.key }); play.style.height = '34px'; play.style.maxWidth = '200px';
+    const cr = x.audius ? el('a', { href: x.lien || 'https://audius.co', target: '_blank', rel: 'noopener', className: 'lead', style: 'margin:0;font-size:12px', textContent: (x.artiste || 'Artiste') + ' · Audius ↗' }) : null;
     const mv = d => () => { const j = i + d; if (j < 0 || j >= p.pistes.length) return; [p.pistes[i], p.pistes[j]] = [p.pistes[j], p.pistes[i]]; renderPl(); autoSave(); };
     const up = el('button', { type: 'button', className: 'sm ghost', textContent: '↑', ariaLabel: 'Monter ' + x.titre }); up.onclick = mv(-1);
     const dn = el('button', { type: 'button', className: 'sm ghost', textContent: '↓', ariaLabel: 'Descendre ' + x.titre }); dn.onclick = mv(1);
     const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' });
-    del.onclick = async () => { if (!confirm(`Retirer « ${x.titre} » de la playlist et le supprimer ?`)) return; p.pistes.splice(i, 1); renderPl(); await autoSave(); api('pistes/' + x.key, { method: 'DELETE' }).catch(() => {}); };
-    return el('li', {}, t, play, el('div', { className: 'row', style: 'gap:6px' }, up, dn, del));
+    del.onclick = async () => { if (!confirm(`Retirer « ${x.titre} » de la playlist${x.audius ? '' : ' et le supprimer'} ?`)) return; p.pistes.splice(i, 1); renderPl(); await autoSave(); if (x.key) api('pistes/' + x.key, { method: 'DELETE' }).catch(() => {}); };
+    return el('li', {}, t, cr, play, el('div', { className: 'row', style: 'gap:6px' }, up, dn, del));
   }));
-  $('plAdd').disabled = p.pistes.length >= 30;
+  $('plAdd').disabled = $('plAuto').disabled = p.pistes.length >= 60;
 }
 // Les changements de playlist s'enregistrent tout de suite avec le décor de l'espace
 async function autoSave() { pushDeco(); await $('saveDeco').onclick(); }
 $('plAdd').onclick = () => $('plFile').click();
-$('plFile').onchange = async () => {
-  const p = plOf(), m = $('plM'), files = [...$('plFile').files].slice(0, 30 - p.pistes.length); $('plFile').value = '';
+// Titre et artiste lus dans les étiquettes ID3 du fichier (MP3), sinon tirés du nom du fichier
+async function tags(f) {
+  try {
+    const b = new Uint8Array(await f.slice(0, 256 * 1024).arrayBuffer()); if (b[0] !== 73 || b[1] !== 68 || b[2] !== 51) return {};
+    const v = b[3], end = 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]), out = {}; let i = 10;
+    const txt = (s, e) => { const enc = b[s], d = b.slice(s + 1, e); try { return new TextDecoder(enc === 1 ? 'utf-16' : enc === 2 ? 'utf-16be' : enc === 3 ? 'utf-8' : 'latin1').decode(d).replace(/\0/g, '').trim(); } catch (e) { return ''; } };
+    while (i + 10 < Math.min(end, b.length)) {
+      const id = String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]); if (!/^[A-Z0-9]{4}$/.test(id)) break;
+      const sz = v === 4 ? (b[i + 4] << 21) | (b[i + 5] << 14) | (b[i + 6] << 7) | b[i + 7] : (b[i + 4] << 24) | (b[i + 5] << 16) | (b[i + 6] << 8) | b[i + 7];
+      if (id === 'TIT2') out.titre = txt(i + 10, i + 10 + sz); if (id === 'TPE1') out.artiste = txt(i + 10, i + 10 + sz); i += 10 + sz;
+    }
+    return out;
+  } catch (e) { return {}; }
+}
+async function importer(list) {
+  const p = plOf(), m = $('plM'), files = [...list].filter(f => /^audio\//.test(f.type) || /\.(mp3|m4a|ogg|wav|webm)$/i.test(f.name)).slice(0, 60 - p.pistes.length);
+  if (!files.length) return say(m, 'Aucun fichier audio reconnu.', 'err');
   for (const [k, f] of files.entries()) {
     say(m, `Envoi ${k + 1}/${files.length} : ${f.name}…`, 'ok');
-    const fd = new FormData(); fd.append('audio', f); fd.append('titre', f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' '));
+    const tg = await tags(f), titre = (tg.titre ? tg.titre + (tg.artiste ? ' — ' + tg.artiste : '') : f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ')).slice(0, 80);
+    const fd = new FormData(); fd.append('audio', f); fd.append('titre', titre);
     try { const r = await api('pistes', { method: 'POST', body: fd }); p.pistes.push(r); renderPl(); } catch (e) { say(m, f.name + ' : ' + e.message, 'err'); return; }
   }
   await autoSave(); say(m, files.length > 1 ? files.length + ' morceaux ajoutés.' : 'Morceau ajouté.', 'ok');
+}
+$('plFile').onchange = () => { const l = [...$('plFile').files]; $('plFile').value = ''; importer(l); };
+// Glisser-déposer plusieurs fichiers sur la zone d'import
+['dragover', 'dragenter'].forEach(ev => $('plDrop').addEventListener(ev, e => { e.preventDefault(); $('plDrop').style.outline = '2px dashed var(--cyan)'; }));
+['dragleave', 'drop'].forEach(ev => $('plDrop').addEventListener(ev, e => { e.preventDefault(); $('plDrop').style.outline = ''; if (ev === 'drop') importer(e.dataTransfer.files); }));
+// Musique automatique : des morceaux trouvés selon l'ambiance choisie, ajoutés à la suite (sans doublon)
+$('plAuto').onclick = async () => {
+  const p = plOf(), m = $('plM'), b = $('plAuto'); b.disabled = true; say(m, 'Recherche de morceaux…', 'ok');
+  try {
+    const sauf = p.pistes.filter(x => x.audius).map(x => x.audius).join(',');
+    const r = await api('musique-auto?ambiance=' + $('plAmb').value + '&n=' + $('plNb').value + '&sauf=' + encodeURIComponent(sauf));
+    const add = r.pistes.slice(0, 60 - p.pistes.length); p.pistes.push(...add); renderPl(); await autoSave();
+    say(m, add.length + ' morceau' + (add.length > 1 ? 'x' : '') + ' ajouté' + (add.length > 1 ? 's' : '') + ' : écoutez-les ci-dessus.', 'ok');
+  } catch (e) { say(m, e.message, 'err'); } finally { b.disabled = p.pistes.length >= 60; }
 };
 $('plRnd').onchange = () => { plOf().aleatoire = $('plRnd').checked; autoSave(); };
+$('plAutoOn').onchange = () => { plOf().auto = $('plAutoOn').checked; autoSave(); };
 // Tempo du lecteur en ligne : saisi ou tapé en rythme (moyenne des derniers intervalles)
 $('plBpm').onchange = () => { const v = Math.round(+$('plBpm').value || 0); plOf().bpm = v ? Math.max(60, Math.min(200, v)) : 0; $('plBpm').value = plOf().bpm || ''; pushDeco(); autoSave(); };
 { let taps = []; $('plTap').onclick = () => { const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 2000) taps = []; taps.push(t); if (taps.length > 8) taps.shift();
@@ -1122,6 +1161,12 @@ async function loadJournal() {
   try { journal = await api('journal?jours=' + $('jrDays').value); } catch (e) { $('jrMsg').textContent = e.message; return; }
   renderJournal();
 }
+// Parcours d'une visite : noms des espaces traversés (dans l'ordre) et œuvres regardées de près
+function parcours(v) {
+  const nom = id => id === 'hall' ? 'Hall' : id.startsWith('cv-') ? 'CV ' + id.slice(3) : ((typeof salList === 'function' ? salList() : []).find(x => x.id === id) || {}).nom || id;
+  const r = String(v.rooms || '').split(',').filter(Boolean).map(nom);
+  return (r.length ? r.join(' → ') : '—') + (v.seen ? ' · ' + v.seen + ' œuvre' + (v.seen > 1 ? 's' : '') : '');
+}
 function renderJournal() {
   if (!journal) return;
   const st = journal.stats || {}, who = $('jrWho').value;
@@ -1132,6 +1177,7 @@ function renderJournal() {
     el('td', { textContent: dfmt.format(new Date(v.startedAt)) }),
     el('td', { className: 'n' }, el('span', { className: v.connected ? 'in' : 'anon', textContent: v.connected ? (v.name || 'Compte sans nom') : 'Visiteur sans compte' }), ...(v.here ? [el('span', { className: 'live', textContent: 'dans la salle' })] : [])),
     el('td', { textContent: dur(v.seconds || 0) }),
+    el('td', { className: 'pc', textContent: parcours(v) }),
     el('td', { textContent: v.device || '—' }))));
   $('jrMsg').textContent = rows.length ? (journal.visits.length >= 1000 ? 'Les 1 000 visites les plus récentes sont affichées.' : '') : 'Aucune visite sur cette période.';
 }

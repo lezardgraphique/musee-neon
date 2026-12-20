@@ -99,13 +99,20 @@ export default async (req: Request) => {
     const ua = req.headers.get("user-agent") || "";
     const device = /iPad|Tablet/i.test(ua) ? "tablette" : /Mobi|Android|iPhone/i.test(ua) ? "mobile" : "ordinateur";
     const name = user ? String(user.name || String(user.email ?? "").split("@")[0]).slice(0, 60) : "";
+    // Parcours : chaque espace traversé et chaque œuvre regardée de près, ajoutés une fois (listes bornées)
+    const place = room || "hall", artTag = art >= 0 ? String(art) : "";
+    const inList = (col: any, v: string) => sql`position(${"," + v + ","} in ',' || ${col} || ',') > 0`;
+    const addTo = (col: any, v: string, max: number) =>
+      v ? sql`case when ${inList(col, v)} or length(${col}) > ${max} then ${col} else trim(both ',' from ${col} || ',' || ${v}) end` : sql`${col}`;
     await db
       .insert(visitLog)
-      .values({ sessionId: id, userId, name, device })
+      .values({ sessionId: id, userId, name, device, rooms: place, seen: artTag })
       .onConflictDoUpdate({
         target: visitLog.sessionId,
-        set: { lastSeen: sql`now()`, ...(user ? { userId, name } : {}) },
-        setWhere: who ? undefined : sql`${visitLog.lastSeen} < now() - interval '30 seconds'`,
+        set: { lastSeen: sql`now()`, rooms: addTo(visitLog.rooms, place, 600), seen: addTo(visitLog.seen, artTag, 1500), ...(user ? { userId, name } : {}) },
+        setWhere: who
+          ? undefined
+          : sql`${visitLog.lastSeen} < now() - interval '30 seconds' or not ${inList(visitLog.rooms, place)}${artTag ? sql` or not ${inList(visitLog.seen, artTag)}` : sql``}`,
       })
       .catch((e) => console.error("Journal des visites", e));
   }

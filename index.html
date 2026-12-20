@@ -93,13 +93,14 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   </div>
 </header>
 <div id="toast" role="status"></div>
-<div id="plP" hidden><div class="ph"><b id="plT">Playlist de la salle</b><button type="button" id="plR" aria-expanded="true" aria-label="Réduire le lecteur">–</button><button type="button" id="plX" aria-label="Fermer la playlist">×</button></div><div id="plF"></div></div>
+<div id="plP" hidden><div class="ph"><b id="plT">Playlist de la salle</b><button type="button" id="plR" aria-expanded="true" aria-label="Réduire le lecteur">–</button><button type="button" id="plX" aria-label="Fermer la playlist">×</button></div><div id="plF"></div><p id="plHint" hidden>Extraits de 30 s : pour écouter les morceaux en entier, <a id="plLog" href="https://www.deezer.com/login" target="_blank" rel="noopener">connectez-vous à Deezer</a> dans ce navigateur, puis relancez la lecture.</p></div>
 <style>
 #np{margin:4px 0 0;font-size:13px;color:#bff6ff;display:inline-flex;gap:6px;align-items:center;padding:2px 4px 2px 10px;border:1px solid rgba(34,228,255,.45);border-radius:999px;background:rgba(7,6,12,.6);pointer-events:auto;max-width:min(92vw,420px)}
 #np #npT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #np button{min-height:28px;min-width:28px;padding:0;justify-content:center;border:0;background:transparent;font-size:14px}
 #plB[aria-expanded=true]{background:rgba(34,228,255,.16);border-color:var(--cyan)}
 #plP{position:fixed;left:12px;top:150px;z-index:6;width:min(300px,calc(100vw - 24px));background:rgba(14,12,24,.82);backdrop-filter:blur(6px);border:1px solid rgba(34,228,255,.45);border-radius:12px;box-shadow:0 0 18px rgba(34,228,255,.15);overflow:hidden}
+#plP #plHint{margin:0;padding:6px 10px 8px;font-size:12px;line-height:1.35;color:#d8d2f0}#plP #plHint a{color:#ff5fb0;font-weight:600}#plP.min #plHint{max-width:270px}
 #plP.min{width:auto}#plP.min #plF{height:0}#plP.min #plT{max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #plF{transition:height .25s ease;overflow:hidden}
 #plP .ph{display:flex;gap:4px;align-items:center;padding:3px 4px 3px 10px;font-size:13px}#plP .ph b{flex:1;font-weight:600}
@@ -504,8 +505,8 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  o.realiste=d.realiste===true;o.solCire=d.solCire===true;o.cordons=d.cordons===true;o.details=d.details===true;
  if(['aucune','musee','galerie','vernissage','pluie','musique','nuit'].includes(d.ambiance))o.ambiance=d.ambiance;
  if(['seche','naturelle','grande','cathedrale'].includes(d.acoustique))o.acoustique=d.acoustique;if(isFinite(d.ambVol))o.ambVol=Math.max(0,Math.min(1,+d.ambVol));o.ambMix=d.ambMix===true;
- {const p=d.playlist||{};o.playlist={bpm:Math.max(0,Math.min(200,Math.round(+p.bpm||0))),pistes:(Array.isArray(p.pistes)?p.pistes:[]).filter(x=>x&&/^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/.test(x.key)).slice(0,30).map(x=>({key:x.key,titre:String(x.titre||'Morceau').slice(0,80)})),
-  lien:/^https:\/\/(open\.spotify\.com|(www\.)?deezer\.com|link\.deezer\.com|(www\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com)\//.test(p.lien||'')?p.lien:'',aleatoire:p.aleatoire===true}}
+ {const p=d.playlist||{};o.playlist={bpm:Math.max(0,Math.min(200,Math.round(+p.bpm||0))),pistes:(Array.isArray(p.pistes)?p.pistes:[]).filter(x=>x&&(/^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/.test(x.key)||/^[A-Za-z0-9]{3,16}$/.test(x.audius||''))).slice(0,60).map(x=>x.audius?{audius:x.audius,titre:String(x.titre||'Morceau').slice(0,80),artiste:String(x.artiste||'').slice(0,60),lien:/^https:\/\/audius\.co\//.test(x.lien||'')?x.lien:'',bpm:+x.bpm||0}:{key:x.key,titre:String(x.titre||'Morceau').slice(0,80)}),
+  lien:/^https:\/\/(open\.spotify\.com|(www\.)?deezer\.com|link\.deezer\.com|(www\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com)\//.test(p.lien||'')?p.lien:'',aleatoire:p.aleatoire===true,auto:p.auto===true}}
  for(const k of ['enseigne','enseigneTrait','neonPlafond','neonPorte'])if(/^#[0-9a-f]{6}$/i.test(d[k]||''))o[k]=d[k];if(CADRES[d.cadre]||d.cadre==='aucun')o.cadre=d.cadre;
  const n=(v,a,b)=>Math.max(a,Math.min(b,Number(v)));
  if(isFinite(d.lumiere))o.lumiere=n(d.lumiere,.3,1.6);if(isFinite(d.neonForce))o.neonForce=n(d.neonForce,0,1.5);
@@ -1717,6 +1718,7 @@ function openPl(auto,mini){const e=embedOf(plLien);if(!e)return;const p=$('plP')
  if(plOpen!==plLien){const f=document.createElement('iframe');f.src=e.src+(auto&&e.auto?e.auto:'');f.style.height=e.h+'px';
   f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');f.title='Playlist de l\u2019espace';
   $('plF').replaceChildren(f);plOpen=plLien}
+ {const dz=/deezer\./.test(plLien),sp=/spotify\./.test(plLien);$('plHint').hidden=!(dz||sp);if(dz||sp){$('plLog').href=dz?'https://www.deezer.com/login':'https://accounts.spotify.com/login';$('plLog').textContent='connectez-vous à '+(dz?'Deezer':'Spotify')}}
  $('plT').textContent='Playlist · '+(SALLE?SALLE.nom:'Hall d\u2019accueil');p.style.top=Math.round(document.querySelector('header').getBoundingClientRect().bottom+6)+'px';
  p.hidden=false;$('plB').setAttribute('aria-expanded','true');setMini(!!mini&&!!e.auto);
  if(auto&&!e.auto)toast('Appuyez sur ▶ dans le lecteur pour lancer la playlist')}
@@ -1784,9 +1786,13 @@ $('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
  let pl=null,au=null,pi=0,order=[];
  const npP=$('np'),npT=$('npT');
  function stopTrack(){if(!au)return;const a=au;au=null;let v=a.volume;const t=setInterval(()=>{v-=.08;if(v<=0){clearInterval(t);a.pause();a.src=''}else a.volume=v},60);npP.hidden=true}
- function playTrack(){if(!pl||!pl.pistes.length)return;const p=pl.pistes[order[pi%order.length]];stopTrack();const a=new Audio('/api/audio/'+p.key);a.volume=0;au=a;if(ensureAc()){try{ac.resume();const ms=ac.createMediaElementSource(a);ms.connect(master);if(!beatAn){beatAn=ac.createAnalyser();beatAn.fftSize=1024;beatAn.smoothingTimeConstant=.2}ms.connect(beatAn)}catch(e){}}
-  a.onended=()=>{if(au===a){pi++;playTrack()}};a.onerror=()=>{if(au===a){pi++;if(pi<order.length*2)playTrack()}};
-  a.play().then(()=>{let v=0;const t=setInterval(()=>{v=Math.min(.85,v+.06);a.volume=v;if(v>=.85||au!==a)clearInterval(t)},60)}).catch(()=>{});npT.textContent=p.titre;npP.hidden=false}
+ // Morceaux importés (servis par le musée) ou morceaux Audius (lus en entier depuis Audius, crédit de l'artiste affiché).
+ // Si un serveur refuse l'analyse (CORS), le morceau est rejoué sans effet de salle plutôt que de rester muet.
+ function playTrack(plain){if(!pl||!pl.pistes.length)return;const p=pl.pistes[order[pi%order.length]];stopTrack();
+  const a=new Audio();if(p.audius&&!plain)a.crossOrigin='anonymous';a.src=p.audius?'https://api.audius.co/v1/tracks/'+p.audius+'/stream?app_name=MuseeNeon':'/api/audio/'+p.key;a.volume=0;au=a;
+  if(!plain&&ensureAc()){try{ac.resume();const ms=ac.createMediaElementSource(a);ms.connect(master);if(!beatAn){beatAn=ac.createAnalyser();beatAn.fftSize=1024;beatAn.smoothingTimeConstant=.2}ms.connect(beatAn)}catch(e){}}
+  a.onended=()=>{if(au===a){pi++;playTrack()}};a.onerror=()=>{if(au!==a)return;if(p.audius&&!plain)return playTrack(true);pi++;if(pi<order.length*2)playTrack()};
+  a.play().then(()=>{let v=0;const t=setInterval(()=>{v=Math.min(.85,v+.06);a.volume=v;if(v>=.85||au!==a)clearInterval(t)},60)}).catch(()=>{});npT.textContent=p.titre+(p.artiste?' — '+p.artiste:'');npT.title=p.audius?'Morceau de '+(p.artiste||'l’artiste')+', diffusé via Audius':'';npP.hidden=false}
  $('npN').onclick=()=>{pi++;playTrack()};
  const music=()=>pl&&pl.pistes.length;
  function sync(){if(on&&music()&&!document.hidden){if(cur&&(!ambMix||cur.kind!==want)){cur.stop();cur=null}if(ambMix&&want!=='aucune'&&!cur&&ensureAc())cur={kind:want,stop:make(want)};ambLevel();if(!au)playTrack();else if(au.paused)au.play().catch(()=>{});return}
@@ -1795,7 +1801,7 @@ $('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
   if(!ensureAc())return;
   if(ac.state==='suspended')ac.resume();if(cur&&cur.kind===want)return;if(cur)cur.stop();cur={kind:want,stop:make(want)}}
  window.__ambiance=(k,p,d)=>{want=k||'aucune';sonB.hidden=APERCU;if(d){acou=d.acoustique||'naturelle';ambVol=d.ambVol==null?.7:d.ambVol;ambMix=!!d.ambMix}if(ac){room();ambLevel()}
-  const key=p&&p.pistes?p.pistes.map(x=>x.key).join(','):'';if(key!==(pl&&pl.key)){if(au)stopTrack();pl=p&&p.pistes.length?{...p,key}:null;pi=0;
+  const key=p&&p.pistes?p.pistes.map(x=>x.key||x.audius).join(','):'';if(p&&p.auto&&!APERCU)setTimeout(armAuto,0);if(key!==(pl&&pl.key)){if(au)stopTrack();pl=p&&p.pistes.length?{...p,key}:null;pi=0;
    order=pl?pl.pistes.map((_,i)=>i):[];if(pl&&pl.aleatoire)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}}
   playlistLink(p&&p.lien);sync()};
  window.__sonOn=()=>on;window.__hasTracks=()=>!!music();
@@ -1815,6 +1821,10 @@ $('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
   if(sol==='parquet'){hit(220,1.1,.32,.11,'lowpass');hit(900,1.5,.05,.05)}else if(sol==='beton'){hit(380,1,.22,.08);hit(1800,1.4,.06,.04)}else{hit(480,1.2,.18,.07);hit(3200,2,hard?.1:.06,.06)}},60)}
  // Son resté activé depuis la dernière visite : la musique reprend au premier geste du visiteur (règle des navigateurs)
  const kick=e=>{if(e.target&&e.target.closest&&e.target.closest('#sonB'))return;removeEventListener('pointerdown',kick,true);if(!on)return;sync();if(plLien&&!music()&&$('plP').hidden)openPl(true,true)};addEventListener('pointerdown',kick,true);
+ let armed=false;function armAuto(){if(armed)return;armed=true;let off=false;try{off=localStorage.getItem('mn-son')==='0'}catch(e){}if(off)return;
+  const go=()=>{['pointerdown','keydown','touchstart'].forEach(t=>removeEventListener(t,go,true));if(!on&&(music()||plLien))sonB.onclick()};
+  ['pointerdown','keydown','touchstart'].forEach(t=>addEventListener(t,go,{capture:true,passive:true}))}
+ window.__autoMusique=armAuto;
  sonB.onclick=()=>{on=!on;try{localStorage.setItem('mn-son',on?'1':'0')}catch(e){}paint();sync();if(plLien&&!music()){if(on)openPl(true,true);else closePl()}if(on&&want==='aucune'&&!music()&&!plLien)toast('Pas d’ambiance sonore dans cet espace')};
  document.addEventListener('visibilitychange',sync)}
 

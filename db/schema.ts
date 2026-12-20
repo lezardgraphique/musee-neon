@@ -126,6 +126,9 @@ export const visitLog = pgTable(
     userId: text("user_id"),
     name: text().notNull().default(""),
     device: text().notNull().default(""),
+    // Parcours discret : espaces traversés et œuvres regardées (identifiants), sans donnée personnelle
+    rooms: text().notNull().default(""),
+    seen: text().notNull().default(""),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
   },

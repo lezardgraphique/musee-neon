@@ -13,15 +13,26 @@ const IMG_OK = (v: unknown) => typeof v === "string" && /^(\/api\/image\/[A-Za-z
 export type Decor = typeof DECOR0 & { dj?: { on: boolean; mur: string; pos: number; rot: number; taille: number; recul: number } };
 // Playlist d'un espace : morceaux importés par l'artiste (servis par /api/audio) et/ou lien vers une playlist en ligne
 const PISTE = /^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/;
+const AUDIUS_ID = /^[A-Za-z0-9]{3,16}$/;
 const LIEN_OK = /^https:\/\/((open\.spotify\.com|www\.deezer\.com|deezer\.com|link\.deezer\.com|www\.youtube\.com|youtube\.com|music\.youtube\.com|youtu\.be|soundcloud\.com|on\.soundcloud\.com)\/)/;
 export function cleanPlaylist(p: any) {
   return {
     pistes: (Array.isArray(p?.pistes) ? p.pistes : [])
-      .filter((x: any) => PISTE.test(String(x?.key ?? "")))
-      .slice(0, 30)
-      .map((x: any) => ({ key: String(x.key), titre: String(x.titre ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Morceau" })),
+      .filter((x: any) => PISTE.test(String(x?.key ?? "")) || AUDIUS_ID.test(String(x?.audius ?? "")))
+      .slice(0, 60)
+      .map((x: any) => {
+        const titre = String(x.titre ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Morceau";
+        if (!AUDIUS_ID.test(String(x?.audius ?? ""))) return { key: String(x.key), titre };
+        // Morceau d'un artiste indépendant diffusé par Audius : on garde le crédit et le lien vers sa page
+        const artiste = String(x.artiste ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+        const lien = /^https:\/\/audius\.co\/[\w\-./%]+$/.test(String(x.lien ?? "")) ? String(x.lien).slice(0, 200) : "";
+        const bpm = Math.max(0, Math.min(220, Math.round(Number(x.bpm) || 0)));
+        return { audius: String(x.audius), titre, artiste, lien, bpm };
+      }),
     lien: LIEN_OK.test(String(p?.lien ?? "")) ? String(p.lien).slice(0, 300) : "",
     aleatoire: p?.aleatoire === true,
+    // la musique démarre d'elle-même au premier geste du visiteur
+    auto: p?.auto === true,
     // tempo du lecteur en ligne (BPM) pour le DJ panda ; 0 = non réglé (100 par défaut)
     bpm: Number.isFinite(Number(p?.bpm)) ? Math.max(0, Math.min(200, Math.round(Number(p.bpm)))) : 0,
   };
