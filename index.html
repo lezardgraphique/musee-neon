@@ -500,6 +500,7 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(['parquet','beton','marbre','damier'].includes(d.sol))o.sol=d.sol;
  if(['verriere','sombre','etoiles'].includes(d.plafond))o.plafond=d.plafond;
  if(/^#[0-9a-f]{6}$/i.test(d.plafCouleur||''))o.plafCouleur=d.plafCouleur;
+ o.accessoires=(Array.isArray(d.accessoires)?d.accessoires:[]).filter(a=>a&&['kakemono','chevalet','panneau','totem','plante','banc'].includes(a.t)).slice(0,12).map(a=>({t:a.t,x:Math.max(-100,Math.min(100,+a.x||0)),p:Math.max(0,Math.min(100,a.p==null?50:+a.p||0)),rot:Math.max(-180,Math.min(180,+a.rot||0)),taille:Math.max(50,Math.min(200,+a.taille||100)),img:typeof a.img==='string'&&/^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(a.img)?a.img:'',texte:String(a.texte||'').slice(0,60),couleur:/^#[0-9a-f]{6}$/i.test(a.couleur||'')?a.couleur:'#ff2d95'}));
  if(d.dj&&typeof d.dj==='object'){const j=d.dj;o.dj={on:j.on===true,mur:['gauche','droite','fond','entree'].includes(j.mur)?j.mur:'gauche',pos:Math.max(0,Math.min(100,+(j.pos??50)||0)),rot:Math.max(-180,Math.min(180,+j.rot||0)),taille:Math.max(50,Math.min(200,+j.taille||100)),recul:Math.max(0,Math.min(200,+j.recul||0))}}
  {const l=d.logo||{};o.logo={on:l.on===true,mur:['gauche','droite','fond','entree'].includes(l.mur)?l.mur:'gauche',pos:l.pos==null?50:Math.max(0,Math.min(100,+l.pos||0)),rot:Math.max(-180,Math.min(180,+l.rot||0)),taille:Math.max(40,Math.min(250,+l.taille||100)),recul:Math.max(0,Math.min(200,+l.recul||0)),couleur:(l.couleur==='neon'||/^#[0-9a-f]{6}$/i.test(l.couleur||''))?l.couleur:'origine',cvSalles:Array.isArray(l.cvSalles)?l.cvSalles.filter(k=>['parcours','missions','projets'].includes(k)):[]}}
  o.realiste=d.realiste===true;o.solCire=d.solCire===true;o.cordons=d.cordons===true;o.details=d.details===true;
@@ -640,6 +641,8 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
   // Reflet sur le sol ciré : copie inversée qui suit le logo
   const rl=room.logoR;if(rl){rl.visible=l.on;rl.position.set(x,0,z);rl.rotation.y=lg.rotation.y;const sc=l.taille/100;rl.scale.set(sc,-sc,sc)}room.logoTone&&room.logoTone(d);room.logoColour&&room.logoColour(d);
   for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].logo)obstacles.splice(k,1);if(l.on){const r=.6*l.taille/100;obstacles.push({x0:x-r,x1:x+r,z0:z-r,z1:z+r,logo:true})}}
+ // Accessoires de décor posés au sol (kakémono, chevalet, panneau, totem néon, plante, banc), reconstruits quand la liste change
+ {const key=JSON.stringify(d.accessoires||[]);if(room.accKey!==key){room.accKey=key;buildAcc(d.accessoires||[])}}
  // DJ panda aux platines de l'artiste : réglé comme le logo (mur, position, rotation, décalage, taille) ; dans le hall par défaut
  {const j=d.dj||(SALLE?{on:false}:{on:true,mur:'fond',pos:84,rot:-20,taille:100,recul:110});if(j.on&&!room.djG)djBuild();
   if(room.djG){const g=room.djG,p=(j.pos??50)/100,off=.75+(j.recul||0)/100,RL=room.LEN-ZS;g.visible=!!j.on;let x,z,ry;
@@ -650,6 +653,46 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
    for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].dj)obstacles.splice(k,1);if(j.on){const r=1.1*sc;obstacles.push({x0:x-r,x1:x+r,z0:z-r,z1:z+r,dj:true})}}}
  if(window.__ambiance)window.__ambiance(d.ambiance,d.playlist,d);
  room.d=d;placeAll(d);dirty=true}
+// ---- Accessoires de décor ----
+const ACC_TYPES=['kakemono','chevalet','panneau','totem','plante','banc'];
+function accTextTex(w,h,txt,col,{bg='#0e0b18',size=.16,arrow=false,vertical=false}={}){const [c,x]=cv(w,h);x.fillStyle=bg;x.fillRect(0,0,w,h);x.strokeStyle=col;x.lineWidth=Math.max(4,w*.012);x.shadowColor=col;x.shadowBlur=w*.03;x.strokeRect(x.lineWidth*1.5,x.lineWidth*1.5,w-x.lineWidth*3,h-x.lineWidth*3);
+ x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';const fs=Math.round((vertical?w:h)*size);x.font=`600 ${fs}px Outfit,system-ui,sans-serif`;x.shadowBlur=fs*.5;
+ if(vertical){x.save();x.translate(w/2,h/2);x.rotate(-Math.PI/2);x.fillText(txt,0,0);x.restore()}else{const words=String(txt).split(' '),lines=[];let l='';for(const wd of words){const t=l?l+' '+wd:wd;if(x.measureText(t).width>w*(arrow?.62:.84)&&l){lines.push(l);l=wd}else l=t}if(l)lines.push(l);
+  const lh=fs*1.15,y0=h/2-(lines.length-1)*lh/2;lines.slice(0,4).forEach((ln,i)=>x.fillText(ln,arrow?w*.42:w/2,y0+i*lh))}
+ if(arrow){x.fillStyle=col;x.beginPath();const ax=w*.84,ay=h/2,s=h*.22;x.moveTo(ax-s,ay-s);x.lineTo(ax+s*.6,ay);x.lineTo(ax-s,ay+s);x.closePath();x.fill()}
+ const t=new THREE.CanvasTexture(c);t.anisotropy=maxAniso;return t}
+function accImg(mesh,src,w,h){loadImg(src,1024).then(im=>{if(!mesh.parent)return;const [c,x]=cv(Math.round(512*w/h),512),r=Math.max(c.width/im.width,c.height/im.height),iw=im.width*r,ih=im.height*r;x.drawImage(im,(c.width-iw)/2,(c.height-ih)/2,iw,ih);
+ const t=new THREE.CanvasTexture(c);t.anisotropy=maxAniso;mesh.material.map=t;mesh.material.color.set(0xffffff);mesh.material.needsUpdate=true;dirty=true}).catch(()=>{})}
+function buildAcc(list){if(room.accG){S.remove(room.accG);room.accG.traverse(o=>{if(o.material&&o.material.map)o.material.map.dispose()})}for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].acc)obstacles.splice(k,1);
+ const G=new THREE.Group();S.add(G);room.accG=G;const RL=room.LEN-ZS;
+ const metal=std({color:0xb9bcc4,metalness:.75,roughness:.3}),dark=std({color:0x1b1822,roughness:.6}),wood=std({color:0x8a5a34,roughness:.7});
+ list.slice(0,12).forEach(a=>{if(!ACC_TYPES.includes(a.t))return;const g=new THREE.Group(),sc=(a.taille||100)/100,col=/^#[0-9a-f]{6}$/i.test(a.couleur||'')?a.couleur:'#ff2d95';
+  const box=(w,h,dd,m,x,y,z)=>{const o=new THREE.Mesh(UB,m);o.scale.set(w,h,dd);o.position.set(x,y,z);g.add(o);return o},plane=(w,h,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.position.set(x,y,z);g.add(o);return o};
+  let r=.5;
+  if(a.t==='kakemono'){// enrouleur : socle, mât, bâche imprimée
+   box(.9,.07,.26,metal,0,.035,0);box(.02,2.05,.02,metal,0,1.06,-.05);box(.88,.025,.03,metal,0,2.08,-.035);
+   const m=new THREE.MeshBasicMaterial({color:0x22202a,side:THREE.DoubleSide,toneMapped:false});const b=plane(.85,1.98,m,0,1.07,-.02);
+   if(a.img)accImg(b,a.img,.85,1.98);else{m.map=accTextTex(340,792,a.texte||'Musée néon',col,{size:.07});m.color.set(0xffffff)}r=.5}
+  if(a.t==='chevalet'){// chevalet en bois, toile posée
+   for(const sx of [-1,1]){const l=box(.04,1.75,.04,wood,sx*.32,.86,.05);l.rotation.z=sx*.12;l.rotation.x=-.12}const bk=box(.04,1.65,.04,wood,0,.8,-.32);bk.rotation.x=.32;
+   box(.82,.04,.08,wood,0,.72,.0);const m=std({color:0xf2efe9,roughness:.9});const cvs=box(.8,.62,.03,m,0,1.06,.02);cvs.rotation.x=-.12;
+   if(a.img){const f=new THREE.Mesh(new THREE.PlaneGeometry(.76,.58),new THREE.MeshBasicMaterial({color:0x777777,toneMapped:false}));f.position.set(0,1.06,.045);f.rotation.x=-.12;g.add(f);accImg(f,a.img,.76,.58)}r=.55}
+  if(a.t==='panneau'){// panneau directionnel sur pied
+   box(.36,.03,.36,dark,0,.015,0);box(.04,1.5,.04,metal,0,.76,0);const m=new THREE.MeshBasicMaterial({map:accTextTex(512,192,a.texte||'Par ici',col,{size:.26,arrow:true}),toneMapped:false,side:THREE.DoubleSide});plane(.9,.34,m,0,1.55,.03);box(.92,.36,.02,dark,0,1.55,.01);r=.45}
+  if(a.t==='totem'){// totem lumineux : colonne sombre, texte néon vertical, arêtes lumineuses
+   box(.42,1.7,.42,dark,0,.85,0);const m=new THREE.MeshBasicMaterial({map:accTextTex(128,512,a.texte||'NÉON',col,{size:.3,vertical:true}),toneMapped:false});
+   for(const [ry,z,x] of [[0,.212,0],[Math.PI,-.212,0],[Math.PI/2,0,.212],[-Math.PI/2,0,-.212]]){const p=plane(.36,1.5,m,x,.9,z);p.rotation.y=ry}
+   const nm=new THREE.MeshBasicMaterial({color:col,toneMapped:false});for(const [x,z] of [[.21,.21],[-.21,.21],[.21,-.21],[-.21,-.21]])box(.015,1.7,.015,nm,x,.85,z);r=.4}
+  if(a.t==='plante'){// grande plante en pot
+   const pot=new THREE.Mesh(new THREE.CylinderGeometry(.24,.18,.5,24),std({color:0x1d1a22,roughness:.5,metalness:.2}));pot.position.y=.25;g.add(pot);
+   const lm=std({color:0x2f6b3c,roughness:.8});for(let i=0;i<9;i++){const lf=new THREE.Mesh(new THREE.SphereGeometry(.16+(i%3)*.04,12,8),lm);const ang=i*2.4;lf.position.set(Math.cos(ang)*.13*(i%3),.62+i*.11,Math.sin(ang)*.13*(i%3));lf.scale.set(1,1.35,.7);lf.rotation.y=ang;g.add(lf)}
+   box(.025,.9,.025,std({color:0x4a3524}),0,.75,0);r=.35}
+  if(a.t==='banc'){// banc de musée capitonné
+   box(1.6,.12,.5,std({color:0x2b2633,roughness:.85}),0,.44,0);for(const sx of [-.7,.7])box(.06,.38,.42,metal,sx,.19,0);r=.85}
+  const x=Math.max(-1,Math.min(1,(a.x||0)/100))*(W/2-.7),z=(ZS-1.5)+(-RL+1.5-(ZS-1.5))*Math.max(0,Math.min(1,(a.p??50)/100));
+  g.position.set(x,0,z);g.rotation.y=(a.rot||0)*Math.PI/180;g.scale.setScalar(sc);G.add(g);
+  const rr=r*sc;obstacles.push({x0:x-rr,x1:x+rr,z0:z-rr,z1:z+rr,acc:true})});
+ G.traverse(o=>{if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial!==undefined){}});dirty=true}
 // Le DJ : deux poses détourées (aux platines, patte levée) qui alternent au rythme quand la musique joue, plus lentement sinon
 function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.poses=[];g.userData.vin=[];const r0=room;
  // Reflet sur le sol ciré : copie inversée de la cabine, des disques et du panda, tenue à jour à chaque image

@@ -85,6 +85,20 @@ export function cleanDecor(d: any): Decor {
           },
         }
       : {}),
+    // Accessoires posés au sol : kakémono, chevalet, panneau, totem néon, plante, banc (12 au maximum)
+    accessoires: (Array.isArray(d.accessoires) ? d.accessoires : [])
+      .filter((a: any) => a && ["kakemono", "chevalet", "panneau", "totem", "plante", "banc"].includes(a.t))
+      .slice(0, 12)
+      .map((a: any) => ({
+        t: String(a.t),
+        x: Math.max(-100, Math.min(100, Math.round(Number(a.x)) || 0)),
+        p: Math.max(0, Math.min(100, Math.round(Number(a.p ?? 50)) || 0)),
+        rot: Math.max(-180, Math.min(180, Math.round(Number(a.rot)) || 0)),
+        taille: Math.max(50, Math.min(200, Math.round(Number(a.taille ?? 100)) || 100)),
+        img: IMG_OK(a.img) ? a.img : "",
+        texte: String(a.texte ?? "").replace(/[<>]/g, "").slice(0, 60),
+        couleur: /^#[0-9a-f]{6}$/i.test(String(a.couleur)) ? String(a.couleur) : "#ff2d95",
+      })),
     // Logo LZG en relief, debout contre un mur : mur, position le long du mur (%), rotation (°), taille (%)
     logo: {
       on: d.logo?.on === true,

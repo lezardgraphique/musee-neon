@@ -326,6 +326,11 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <label>Décalage du mur : <span class="val" id="djReV"></span><input type="range" id="djRe" min="0" max="200" step="5"></label>
         <label>Taille : <span class="val" id="djTaV"></span><input type="range" id="djTa" min="50" max="200" step="5"></label>
       </fieldset>
+      <fieldset class="place" style="display:grid"><legend>Accessoires</legend>
+        <p class="lead full" style="margin:0">Posez au sol des éléments de décor (12 au maximum par espace). Les visiteurs les contournent.</p>
+        <div class="row full" id="accAdd" style="gap:6px;flex-wrap:wrap"></div>
+        <div class="full" id="accList" style="display:grid;gap:10px"></div>
+      </fieldset>
         <input type="checkbox" id="lgOn" hidden>
         <label>Mur<select id="lgMur"><option value="gauche">Mur de gauche</option><option value="droite">Mur de droite</option><option value="fond">Mur du fond</option><option value="entree">Mur d'entrée</option></select></label>
         <label>Position le long du mur : <span class="val" id="lgPosV"></span><input type="range" id="lgPos" min="0" max="100" step="1"></label>
@@ -569,7 +574,7 @@ function renderDeco() {
   renderPlace();
   renderPl();
   { const l = deco.logo = { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, ...(deco.logo || {}) };
-    $('lgOn').checked = l.on; renderLgWhere(); renderDj(); $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille; $('lgRe').value = l.recul || 0; { const c = l.couleur || 'origine', known = [...$('lgCol').options].some(o => o.value === c); $('lgCol').value = known ? c : 'perso'; $('lgColPL').hidden = known; if (!known) $('lgColP').value = c; } $('lgReV').textContent = (l.recul || 0) ? (l.recul || 0) + ' cm' : 'contre le mur';
+    $('lgOn').checked = l.on; renderLgWhere(); renderDj(); renderAcc(); $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille; $('lgRe').value = l.recul || 0; { const c = l.couleur || 'origine', known = [...$('lgCol').options].some(o => o.value === c); $('lgCol').value = known ? c : 'perso'; $('lgColPL').hidden = known; if (!known) $('lgColP').value = c; } $('lgReV').textContent = (l.recul || 0) ? (l.recul || 0) + ' cm' : 'contre le mur';
     $('lgPosV').textContent = l.pos + ' %'; $('lgRotV').textContent = l.rot + '°'; $('lgTaV').textContent = l.taille + ' %'; }
   { const sp = $('dSpace').value, x = sals.find(y => y.id === sp), dp = $('dPorte'); $('lPorteD').hidden = !x;
     if (x) { dp.replaceChildren(...imgOptions(x.porte || '', 'Porte néon simple')); dp.value = x.porte || '';
@@ -650,6 +655,32 @@ function renderDj() { const j = djOf(); $('djOn').checked = j.on; $('djMur').val
 const djSet = (k, v) => { deco.dj = { ...djOf(), [k]: v }; renderDj(); pushDeco(); };
 $('djOn').onchange = e => djSet('on', e.target.checked); $('djMur').onchange = e => djSet('mur', e.target.value);
 [['djPos', 'pos'], ['djRot', 'rot'], ['djRe', 'recul'], ['djTa', 'taille']].forEach(([id, k]) => $(id).oninput = e => djSet(k, +e.target.value));
+// ---------- Accessoires de décor posés au sol ----------
+const ACC = { kakemono: ['🎌', 'Kakémono', 'Bâche enroulable avec une image ou un texte'], chevalet: ['🎨', 'Chevalet', 'Chevalet en bois avec une toile'],
+  panneau: ['➡️', 'Panneau', 'Panneau directionnel « Par ici »'], totem: ['🔆', 'Totem néon', 'Colonne lumineuse avec un mot vertical'],
+  plante: ['🪴', 'Plante', 'Grande plante en pot'], banc: ['🪑', 'Banc', 'Banc de musée pour s\'asseoir'] };
+const accList = () => deco.accessoires || (deco.accessoires = []);
+function accSet(i, k, v, redraw) { accList()[i][k] = v; if (redraw) renderAcc(); pushDeco(); }
+function renderAcc() {
+  const L = accList(), full = L.length >= 12;
+  $('accAdd').replaceChildren(...Object.entries(ACC).map(([t, [ic, nom, tip]]) => { const b = el('button', { type: 'button', className: 'sm', textContent: ic + ' ' + nom, title: tip, disabled: full });
+    b.onclick = () => { L.push({ t, x: 0, p: 50, rot: 0, taille: 100, img: '', texte: t === 'panneau' ? 'Par ici' : t === 'totem' ? 'NÉON' : '', couleur: '#ff2d95' }); renderAcc(); pushDeco(); }; return b; }));
+  const habs = state.habillages || [];
+  const imgOpts = cur => [el('option', { value: '', textContent: 'Aucune (texte)' }),
+    ...(habs.length ? [el('optgroup', { label: 'Mes images d\'habillage' }, ...habs.map(h => el('option', { value: h.src, textContent: h.name })))] : []),
+    el('optgroup', { label: 'Œuvres du musée' }, ...state.artworks.map(w => el('option', { value: w.src, textContent: w.title })))];
+  const range = (lab, i, k, min, max, step, fmt) => { const v = el('span', { className: 'val', textContent: fmt(L[i][k]) }), r = el('input', { type: 'range', min, max, step, value: L[i][k] });
+    r.oninput = () => { v.textContent = fmt(+r.value); accSet(i, k, +r.value); }; return el('label', {}, lab + ' : ', v, r); };
+  $('accList').replaceChildren(...L.map((a, i) => {
+    const [ic, nom] = ACC[a.t] || ['?', a.t], kids = [el('b', { textContent: ic + ' ' + nom + ' ' + (i + 1) })];
+    if (a.t === 'kakemono' || a.t === 'chevalet') { const s = el('select', {}, ...imgOpts()); s.value = a.img || ''; s.onchange = () => accSet(i, 'img', s.value, true); kids.push(el('label', {}, 'Image', s)); }
+    if ((a.t === 'kakemono' && !a.img) || a.t === 'panneau' || a.t === 'totem') { const t = el('input', { type: 'text', maxLength: a.t === 'totem' ? 14 : 60, value: a.texte || '' }); t.oninput = () => accSet(i, 'texte', t.value); kids.push(el('label', {}, 'Texte', t)); }
+    if (a.t === 'kakemono' || a.t === 'panneau' || a.t === 'totem') { const c = el('input', { type: 'color', value: a.couleur || '#ff2d95' }); c.oninput = () => accSet(i, 'couleur', c.value); kids.push(el('label', {}, 'Couleur du néon', c)); }
+    kids.push(range('Gauche ↔ droite', i, 'x', -100, 100, 1, v => v < -5 ? 'à gauche (' + -v + ' %)' : v > 5 ? 'à droite (' + v + ' %)' : 'au centre'),
+      range("De l'entrée au fond", i, 'p', 0, 100, 1, v => v + ' %'), range('Rotation', i, 'rot', -180, 180, 5, v => v + '°'), range('Taille', i, 'taille', 50, 200, 5, v => v + ' %'));
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' }); del.onclick = () => { L.splice(i, 1); renderAcc(); pushDeco(); }; kids.push(del);
+    return el('div', { style: 'display:grid;gap:6px;padding:10px;border:1px solid #ffffff22;border-radius:10px' }, ...kids); }));
+}
 // ---------- Logo LZG en relief : salles où il apparaît ----------
 // L'espace en cours se règle avec l'aperçu (puis « Enregistrer ») ; les autres espaces sont enregistrés aussitôt
 const CV_LOGO = [['parcours', 'CV : Parcours'], ['missions', 'CV : Missions'], ['projets', 'CV : Projets']];
