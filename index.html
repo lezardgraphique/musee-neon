@@ -16,6 +16,8 @@ button:hover,label.btn:hover{border-color:var(--pink);box-shadow:0 0 14px rgba(2
 button:focus-visible,label.btn:focus-within{outline:2px solid var(--cyan);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 html.safe .live,html.safe #vern.live,html.safe #cpt .pic.busy,html.safe #crowd .live{animation:none!important}
+/* Protection anti-copie : les images et le rendu 3D ne peuvent être ni glissés, ni enregistrés par appui long */
+img,canvas,#zoom img,.vis,.pf{-webkit-user-drag:none;-webkit-touch-callout:none;user-select:none}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -322,6 +324,9 @@ applySafe();
 (function(){const e=$('entry');if(!e)return;const apercu=new URLSearchParams(location.search).has('apercu');let chosen=false;try{chosen=localStorage.getItem('mn-safe')!=null}catch(err){}
  if(apercu||chosen){e.hidden=true}else{e.hidden=false;$('entryNormal').onclick=()=>{setSafe(false);e.hidden=true};$('entrySafe').onclick=()=>{setSafe(true);e.hidden=true}}})();
 if($('safeB'))$('safeB').onclick=()=>setSafe(!SAFE);
+// Protection anti-copie : pas de menu clic droit (sauf dans les champs de saisie) ni de glisser-déposer des images
+addEventListener('contextmenu',e=>{if(!(e.target&&e.target.closest&&e.target.closest('input,textarea')))e.preventDefault()});
+addEventListener('dragstart',e=>e.preventDefault());
 const PINK=0xff2d95,CYAN=0x22e4ff;
 const W=12,H=5,STEP=6,EYE=1.65,CENTER=1.6,ZS=6,RAD=.38;
 const PH='Photographie',DR='Dessin';
