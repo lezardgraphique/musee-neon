@@ -1378,6 +1378,8 @@ plan.addEventListener('click',e=>{if(e.target!==plan)return;const r=plan.getBoun
 
 // ---------- Visiteurs en direct ----------
 const myId=(()=>{try{let v=sessionStorage.getItem('mn-id');if(!v){v=[...crypto.getRandomValues(new Uint8Array(10))].map(b=>b.toString(16).padStart(2,'0')).join('');sessionStorage.setItem('mn-id',v)}return v}catch(e){return Math.random().toString(36).slice(2,14).padEnd(14,'0')}})();
+// Arrivée signalée tout de suite (avant le chargement de la scène) : une visite courte compte aussi au journal
+if(!APERCU)try{fetch('/api/presence',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({id:myId,hello:1})}).catch(()=>{})}catch(e){}
 const anonTok=()=>{try{const t=localStorage.getItem('mn-anon')||'';return /^[a-f0-9]{20,40}$/.test(t)?t:''}catch(e){return ''}};
 const others=new Map();let whoV=1,whoSent=0;document.addEventListener('compte-change',()=>{whoV++});let online=false,pollT=null,firstPoll=true;
 // Personnages : chaque visiteur a une apparence variée (teint, cheveux, tenue) tirée de son identifiant ;

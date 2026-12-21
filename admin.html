@@ -78,6 +78,8 @@ textarea{min-height:80px;resize:vertical}
 .links .t{grid-column:1/-1}
 .links .acts{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
 @media(max-width:560px){.links li{grid-template-columns:1fr}}
+.days tbody tr{cursor:pointer}.days tbody tr:hover td,.days tbody tr.on td{background:rgba(255,46,160,.12)}.days td.z{color:var(--mute)}
+h3.sub{margin:22px 0 6px;font-size:17px}
 .jstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
 .jstats div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .jstats b{display:block;font-size:26px;line-height:1.1;color:var(--ink)}
@@ -470,7 +472,12 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
   </section>
     <section aria-labelledby="hPpl">
     <h2 id="hPpl">Visiteurs venus</h2>
-    <p class="lead">Vos contacts venus au musée : les comptes, les visiteurs sans compte qui ont créé leur portrait, et ceux qui vous ont laissé leur e-mail (formulaire Contact, livre d'or). Touchez un portrait pour l'agrandir. Vous seule voyez cette liste ; les autres visites sans compte restent anonymes.</p>
+    <p class="lead">Toutes les visites du musée, jour par jour (heure de Paris), avec ou sans compte. Vos propres visites et les robots ne sont pas comptés. Touchez une journée pour voir le détail de ses visites dans le journal.</p>
+    <div class="jstats" id="dayStats"></div>
+    <div class="scroll"><table class="jr days"><thead><tr><th>Journée</th><th>Visites</th><th>Sans compte</th><th>Connectées</th><th>Sur mobile</th><th>Temps passé</th></tr></thead><tbody id="dayBody"></tbody></table></div>
+    <p class="stat" id="dayMsg"></p>
+    <h3 class="sub">Contacts identifiés</h3>
+    <p class="lead">Les comptes, les visiteurs sans compte qui ont créé leur portrait, et ceux qui vous ont laissé leur e-mail (formulaire Contact, livre d'or). Touchez un portrait pour l'agrandir. Vous seule voyez cette liste ; les autres visiteurs sans compte restent anonymes.</p>
     <p class="stat" id="pplStat"></p>
     <div class="row" style="margin:0 0 12px"><button type="button" class="btn sm ghost" id="pplCsv">Télécharger la liste (CSV)</button></div>
     <ul class="ppl" id="ppl"></ul>
@@ -480,6 +487,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
     <p class="lead">Chaque passage dans le musée, avec ou sans compte : l'heure d'arrivée, la durée, les espaces traversés et le nombre d'œuvres regardées de près, l'appareil, et le nom pour les visiteurs connectés. Vos propres visites n'y figurent pas.</p>
     <div class="row">
       <label>Période<select id="jrDays"><option value="1">Aujourd'hui et hier</option><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">3 derniers mois</option><option value="365">12 derniers mois</option></select></label>
+      <label>Journée<select id="jrDay"><option value="">Toutes</option></select></label>
       <label>Visiteurs<select id="jrWho"><option value="all">Tous</option><option value="in">Connectés</option><option value="anon">Sans compte</option></select></label>
       <button class="ghost" id="jrRe" type="button">Actualiser</button>
     </div>
@@ -1274,12 +1282,42 @@ function parcours(v) {
   const r = String(v.rooms || '').split(',').filter(Boolean).map(nom);
   return (r.length ? r.join(' → ') : '—') + (v.seen ? ' · ' + v.seen + ' œuvre' + (v.seen > 1 ? 's' : '') : '');
 }
+// Récapitulatif jour par jour (section Visiteurs venus), sans trou : une ligne par journée de la période
+const jourFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const jourNom = d => { const t = jourFmt.format(new Date(d + 'T12:00:00Z')); return t.charAt(0).toUpperCase() + t.slice(1); };
+const parisJour = (dt = new Date()) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(dt);
+function renderDays() {
+  if (!journal) return;
+  const byDay = new Map((journal.days || []).map(d => [d.day, d])), out = [];
+  const n = Math.min(journal.jours + 1, 400), today = parisJour();
+  for (let i = 0; i < n; i++) { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - i); const k = d.toISOString().slice(0, 10); out.push(byDay.get(k) || { day: k, total: 0, connected: 0, accounts: 0, seconds: 0, mobile: 0 }); }
+  // On s'arrête au premier jour où le musée a reçu une visite (pas de longue traîne de zéros)
+  let last = out.length - 1; while (last > 6 && !out[last].total) last--;
+  const rows = out.slice(0, last + 1), tot = rows.reduce((a, d) => a + d.total, 0), act = rows.filter(d => d.total).length;
+  const t = byDay.get(today) || { total: 0 }, y = out[1] || { total: 0 };
+  $('dayStats').replaceChildren(...[[t.total, 'aujourd\'hui'], [y.total, 'hier'], [tot, 'visites sur la période'], [act ? Math.round(tot / act * 10) / 10 : 0, 'par jour de visite']]
+    .map(([v, l]) => el('div', {}, el('b', { textContent: String(v).replace('.', ',') }), el('span', { textContent: l }))));
+  const sel = $('jrDay').value;
+  $('dayBody').replaceChildren(...rows.map(d => {
+    const tr = el('tr', { className: d.day === sel ? 'on' : '' },
+      el('td', { textContent: d.day === today ? 'Aujourd\'hui' : jourNom(d.day) }),
+      ...[d.total, d.total - d.connected, d.connected, d.mobile].map(v => el('td', { className: v ? '' : 'z', textContent: String(v) })),
+      el('td', { className: d.seconds ? '' : 'z', textContent: d.total ? dur(d.seconds) : '—' }));
+    tr.onclick = () => { if (!d.total) return; $('jrDay').value = $('jrDay').value === d.day ? '' : d.day; renderJournal(); if ($('jrDay').value) $('hJr').scrollIntoView({ behavior: 'smooth' }); };
+    return tr;
+  }));
+  $('dayMsg').textContent = tot ? '' : 'Aucune visite enregistrée sur cette période.';
+  const keep = $('jrDay').value;
+  $('jrDay').replaceChildren(el('option', { value: '', textContent: 'Toutes' }), ...rows.filter(d => d.total).map(d => el('option', { value: d.day, textContent: (d.day === today ? 'Aujourd\'hui' : jourNom(d.day)) + ' (' + d.total + ')' })));
+  $('jrDay').value = rows.some(d => d.day === keep && d.total) ? keep : '';
+}
 function renderJournal() {
   if (!journal) return;
-  const st = journal.stats || {}, who = $('jrWho').value;
+  renderDays();
+  const st = journal.stats || {}, who = $('jrWho').value, jd = $('jrDay').value;
   $('jrStats').replaceChildren(...[[st.total, 'visites'], [st.today, 'aujourd\'hui'], [st.connected, 'visites connectées'], [st.accounts, 'comptes différents'], [(st.total || 0) - (st.connected || 0), 'visites sans compte']]
     .map(([v, t]) => el('div', {}, el('b', { textContent: String(v || 0) }), el('span', { textContent: t }))));
-  const rows = journal.visits.filter(v => who === 'all' || (who === 'in' ? v.connected : !v.connected));
+  const rows = journal.visits.filter(v => (!jd || v.day === jd) && (who === 'all' || (who === 'in' ? v.connected : !v.connected)));
   $('jrBody').replaceChildren(...rows.map(v => el('tr', {},
     el('td', { textContent: dfmt.format(new Date(v.startedAt)) }),
     el('td', { className: 'n' }, el('span', { className: v.connected ? 'in' : 'anon', textContent: v.connected ? (v.name || 'Compte sans nom') : 'Visiteur sans compte' }), ...(v.here ? [el('span', { className: 'live', textContent: 'dans la salle' })] : [])),
@@ -1288,7 +1326,7 @@ function renderJournal() {
     el('td', { textContent: v.device || '—' }))));
   $('jrMsg').textContent = rows.length ? (journal.visits.length >= 1000 ? 'Les 1 000 visites les plus récentes sont affichées.' : '') : 'Aucune visite sur cette période.';
 }
-$('jrDays').onchange = loadJournal; $('jrWho').onchange = renderJournal; $('jrRe').onclick = loadJournal;
+$('jrDays').onchange = loadJournal; $('jrWho').onchange = renderJournal; $('jrDay').onchange = renderJournal; $('jrRe').onclick = loadJournal;
 
 let guestsData = null;
 const ago = d => {

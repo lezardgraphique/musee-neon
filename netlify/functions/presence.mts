@@ -12,6 +12,9 @@ const num = (v: unknown, min: number, max: number) => {
 };
 const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "cache-control": "no-store" } });
+// Robots (Lighthouse, moteurs de recherche, navigateurs sans écran) : jamais comptés comme visiteurs
+const BOT = /bot|crawl|spider|slurp|lighthouse|headless|pagespeed|preview|monitor|curl|wget|python|node-fetch/i;
+const deviceOf = (ua: string) => (/iPad|Tablet/i.test(ua) ? "tablette" : /Mobi|Android|iPhone/i.test(ua) ? "mobile" : "ordinateur");
 const visitorKey = sql<string>`coalesce('account:' || ${visitors.userId}, 'session:' || ${visitors.id})`;
 
 // Présence en direct : chaque visiteur signale sa position toutes les 2 s
@@ -27,6 +30,24 @@ export default async (req: Request) => {
   }
   const id = String(body?.id ?? "");
   if (!ID.test(id)) return json({ error: "Identifiant invalide" }, 400);
+
+  const ua = req.headers.get("user-agent") || "";
+  const bot = BOT.test(ua);
+
+  // Arrivée : signalée dès l'ouverture de la page, avant le chargement de la scène 3D,
+  // pour que les visites courtes (départ pendant le chargement) figurent aussi au journal.
+  if (body.hello) {
+    if (bot) return new Response(null, { status: 204 });
+    const u = await refreshSession().catch(() => null).then(() => getUser()).catch(() => null);
+    if (u && isAdmin(u)) return new Response(null, { status: 204 });
+    const nm = u ? String(u.name || String(u.email ?? "").split("@")[0]).slice(0, 60) : "";
+    await db
+      .insert(visitLog)
+      .values({ sessionId: id, userId: u?.id ?? null, name: nm, device: deviceOf(ua), rooms: "hall" })
+      .onConflictDoNothing()
+      .catch((e) => console.error("Journal des visites (arrivée)", e));
+    return new Response(null, { status: 204 });
+  }
 
   if (body.leave) {
     await db.update(visitors).set({ lastSeen: sql`now() - interval '1 hour'` }).where(eq(visitors.id, id));
@@ -83,10 +104,10 @@ export default async (req: Request) => {
   // la marque est posée à chaque requête authentifiée (arrivée, connexion) et conservée ensuite.
   const [current] = await db
     .insert(visitors)
-    .values({ id, x, z, yaw, art, room, userId, anon, ...(who ? { counted: !isAdmin(user) } : {}) })
+    .values({ id, x, z, yaw, art, room, userId, anon, ...(who || bot ? { counted: !bot && !isAdmin(user) } : {}) })
     .onConflictDoUpdate({
       target: visitors.id,
-      set: { x, z, yaw, art, room, lastSeen: sql`now()`, ...(who ? { userId, anon, counted: !isAdmin(user) } : {}) },
+      set: { x, z, yaw, art, room, lastSeen: sql`now()`, ...(who || bot ? { userId, anon, counted: !bot && !isAdmin(user) } : {}) },
     })
     .returning({ userId: visitors.userId, counted: visitors.counted });
   const currentKey = current.userId ? `account:${current.userId}` : `session:${id}`;
@@ -96,8 +117,7 @@ export default async (req: Request) => {
   if (!current.counted) {
     await db.delete(visitLog).where(eq(visitLog.sessionId, id)).catch(() => {});
   } else {
-    const ua = req.headers.get("user-agent") || "";
-    const device = /iPad|Tablet/i.test(ua) ? "tablette" : /Mobi|Android|iPhone/i.test(ua) ? "mobile" : "ordinateur";
+    const device = deviceOf(ua);
     const name = user ? String(user.name || String(user.email ?? "").split("@")[0]).slice(0, 60) : "";
     // Parcours : chaque espace traversé et chaque œuvre regardée de près, ajoutés une fois (listes bornées)
     const place = room || "hall", artTag = art >= 0 ? String(art) : "";

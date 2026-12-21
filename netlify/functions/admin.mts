@@ -509,7 +509,9 @@ export default async (req: Request) => {
   if (res === "journal" && m === "GET") {
     const jours = Math.max(1, Math.min(400, Number(url.searchParams.get("jours")) || 30));
     const since = sql`now() - (${jours} * interval '1 day')`;
-    const [rows, [stats]] = await Promise.all([
+    // Jour calendaire à Paris (et non en UTC) pour que chaque visite tombe dans la bonne journée
+    const day = sql<string>`to_char(${visitLog.startedAt} at time zone 'Europe/Paris', 'YYYY-MM-DD')`;
+    const [rows, [stats], days] = await Promise.all([
       db
         .select({
           name: visitLog.name,
@@ -534,8 +536,22 @@ export default async (req: Request) => {
         })
         .from(visitLog)
         .where(gte(visitLog.startedAt, since)),
+      // Récapitulatif par journée, sur toutes les visites de la période (sans la limite des 1 000 lignes)
+      db
+        .select({
+          day,
+          total: sql<number>`count(*)::int`,
+          connected: sql<number>`count(${visitLog.userId})::int`,
+          accounts: sql<number>`count(distinct ${visitLog.userId})::int`,
+          seconds: sql<number>`coalesce(sum(extract(epoch from ${visitLog.lastSeen} - ${visitLog.startedAt})), 0)::int`,
+          mobile: sql<number>`count(*) filter (where ${visitLog.device} <> 'ordinateur')::int`,
+        })
+        .from(visitLog)
+        .where(gte(visitLog.startedAt, since))
+        .groupBy(day)
+        .orderBy(desc(day)),
     ]);
-    return json({ jours, stats, visits: rows });
+    return json({ jours, stats, days, visits: rows.map((r) => ({ ...r, day: new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date(r.startedAt)) })) });
   }
 
   if (res === "visitors" && m === "GET") {
