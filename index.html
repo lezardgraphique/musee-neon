@@ -681,7 +681,7 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
   else if(l.mur==='fond'){x=-W/2+1+(W-2)*p;z=-RL+off;ry=0}else{x=W/2-1-(W-2)*p;z=ZS-off;ry=Math.PI}
   lg.position.set(x,0,z);lg.rotation.y=ry+l.rot*Math.PI/180;lg.scale.setScalar(l.taille/100);
   // Reflet sur le sol ciré : copie inversée qui suit le logo
-  const rl=room.logoR;if(rl){rl.visible=l.on;rl.position.set(x,0,z);rl.rotation.y=lg.rotation.y;const sc=l.taille/100;rl.scale.set(sc,-sc,sc)}room.logoTone&&room.logoTone(d);room.logoColour&&room.logoColour(d);
+  const rl=room.logoR;if(rl){rl.visible=l.on;rl.position.set(x,0,z);rl.rotation.y=lg.rotation.y;const sc=l.taille/100;rl.scale.set(sc,-sc,sc)}room.logoTone&&room.logoTone(d);room.logoColour&&room.logoColour(d);if(lg.userData.neon&&room.neonBase&&room.neonBase.mats)for(const m of lg.userData.neon)room.neonBase.mats.push({m,base:m.color.clone()});
   for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].logo)obstacles.splice(k,1);if(l.on){const r=.6*l.taille/100;obstacles.push({x0:x-r,x1:x+r,z0:z-r,z1:z+r,logo:true})}}
  // Accessoires de décor posés au sol (kakémono, chevalet, panneau, totem néon, plante, banc), reconstruits quand la liste change
  {const key=JSON.stringify(d.accessoires||[]);if(room.accKey!==key){room.accKey=key;buildAcc(d.accessoires||[])}}
@@ -1165,7 +1165,7 @@ function build(list){
       [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b],j)=>{P.set([x+a*h,y+b*h,0],i*12+j*3);U.set([(a+1)/2,(b+1)/2],i*8+j*2);C.set([var_,var_,var_],i*12+j*3)});I.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3)});
      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setAttribute('color',new THREE.BufferAttribute(C,3));g.setIndex(I);
      const m=new THREE.MeshBasicMaterial({map:bulbTex(),color:col,vertexColors:true,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}),o=new THREE.Mesh(g,m);o.position.z=D/2+.004+k*.0004;inner.add(o);return m};
-   const halo=bq(5.5,0xffb860,.55),core=bq(1.25,0xfff1d6,.85);
+   const halo=bq(5.5,0xffb860,.55),core=bq(1.25,0xfff1d6,.85);lg.userData.neon=[halo,core];
    // Couleur du logo selon le thème : d'origine (ampoules dorées), couleur du néon de l'espace, ou teinte choisie
    const paint=new Map(),src=t.image;room.logoColour=d=>{const c=(d.logo&&d.logo.couleur)||'origine',hex=c==='neon'?(NEONS[d.neon]||NEONS['rose-cyan'])[0]:c;
     if(c==='origine'){front.map=t;halo.color.set(0xffb860);core.color.set(0xfff1d6);glowM&&glowM.color.set(0xffc46b)}
@@ -1175,7 +1175,7 @@ function build(list){
       pg.putImageData(id,0,0);const nt=new THREE.CanvasTexture(pc);nt.anisotropy=maxAniso;paint.set(hex,nt)}
      front.map=paint.get(hex);halo.color.set(hex);core.color.set(new THREE.Color(hex).lerp(new THREE.Color(0xffffff),.65));glowM&&glowM.color.set(hex)}
     front.needsUpdate=true;dirty=true};
-   lg.userData.h=lh;rl.add(inner.clone());rl.traverse(c=>c.renderOrder=-2);if(room.d){room.logoTone(room.d);room.logoColour(room.d)}dirty=true};
+   lg.userData.h=lh;rl.add(inner.clone());rl.traverse(c=>c.renderOrder=-2);if(room.d){room.logoTone(room.d);room.logoColour(room.d);if(room.neonBase&&room.neonBase.mats)for(const m of lg.userData.neon)room.neonBase.mats.push({m,base:m.color.clone()})}dirty=true};
   TL.load('/.netlify/images?url=%2Flogo-lzg.png&w=1024&fm=webp',onLogo,undefined,()=>TL.load('/logo-lzg.png',onLogo))}
  // Espace recrutement : comptoir près de l'entrée (côté gauche), enseigne néon, ouvre le CV
  if(!SALLE&&salles.some(x=>x.cv)){const deskM=std({color:0x1c1724,roughness:.5,metalness:.3});
