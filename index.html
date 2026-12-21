@@ -2031,13 +2031,19 @@ function teardown(){if(sigMode)sigModeSet(false);maily=null;$('mailyB').hidden=t
  plan.querySelectorAll('.bench,.ph,.dr').forEach(e=>e.remove())}
 // Passage fluide : fondu au noir avec le nom de l'espace, construction, attente des premières œuvres, retour en douceur
 window.__switch=async()=>{if(switching){again=true;return}switching=true;
+ const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const next=salles.find(sl=>sl.id===RID());$('fadeN').textContent=next?next.nom:"Hall d'accueil";
- $('fade').classList.add('on');await new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion:reduce)').matches?0:340));
- teardown();setupSpace();
- Object.assign(me,{x:0,z:3,yaw:Math.PI,pitch:-.03,v:0,vx:0,vz:0,eye:EYE});tYaw=me.yaw;tPitch=me.pitch;dirty=true;
- await Promise.race([Promise.all(loads.slice(0,6)),new Promise(r=>setTimeout(r,1400))]);
- requestAnimationFrame(()=>requestAnimationFrame(()=>{$('fade').classList.remove('on');switching=false;document.dispatchEvent(new Event('musee-pret'));poll();
-  if(again){again=false;window.__switch()}}))};
+ $('fade').classList.add('on');
+ // La transition se termine toujours, même si une étape échoue : jamais d'écran noir bloqué
+ const done=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{$('fade').classList.remove('on');switching=false;document.dispatchEvent(new Event('musee-pret'));poll();if(again){again=false;window.__switch()}}));
+ try{
+  await new Promise(r=>setTimeout(r,reduce?0:300));
+  teardown();setupSpace();
+  Object.assign(me,{x:0,z:3,yaw:Math.PI,pitch:-.03,v:0,vx:0,vz:0,eye:EYE});tYaw=me.yaw;tPitch=me.pitch;dirty=true;
+  // Les premières œuvres sont prêtes avant de dévoiler la salle ; un échec ou un retard ne bloque jamais la transition
+  await Promise.race([Promise.all(loads.slice(0,6).map(q=>Promise.resolve(q).catch(()=>{}))),new Promise(r=>setTimeout(r,reduce?0:700))]);
+ }catch(e){}
+ done()};
 let HINT_HALL="Touchez une porte pour entrer dans une salle · touchez un écran pour voir mes autres sites · glissez pour regarder";
 manifest().then(list=>{const real=!!list,all=list||SAMPLES;
  if(!salles.length)salles=[{id:'galerie',nom:'Galerie',decor}];
