@@ -221,8 +221,36 @@ export default async (req: Request) => {
       await getStore("oeuvres").set(key, await file.arrayBuffer(), { metadata: { contentType: ext === "m4a" ? "audio/mp4" : ext === "mp3" ? "audio/mpeg" : "audio/" + ext } });
       return json({ key, titre: clip(form.get("titre"), 80) || "Morceau" }, 201);
     }
+    // Gros morceaux : envoyés en tranches de 4 Mo (une requête Netlify ne dépasse pas 6 Mo)
+    // 1) POST pistes/debut {type,size,titre}  2) PUT pistes/<clé>/<n> (tranche brute)  3) POST pistes/<clé>/fin {parts}
+    const PT: Record<string, string> = { "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "m4a", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/webm": "webm" };
+    if (idStr === "debut" && m === "POST") {
+      const b = await req.json().catch(() => ({}));
+      const ext = PT[String(b.type || "").split(";")[0]];
+      if (!ext) return json({ error: "Format accepté : MP3, M4A, OGG, WAV ou WebM" }, 400);
+      if (!(Number(b.size) > 0) || Number(b.size) > 40 * 1024 * 1024) return json({ error: "Morceau trop lourd (40 Mo maximum)" }, 400);
+      return json({ key: `audio-${crypto.randomUUID()}.${ext}` }, 201);
+    }
+    if (idStr && AUDIO_KEY.test(idStr) && action && m === "PUT" && /^\d{1,2}$/.test(action)) {
+      const buf = await req.arrayBuffer();
+      if (!buf.byteLength || buf.byteLength > 4.5 * 1024 * 1024) return json({ error: "Tranche invalide" }, 400);
+      await getStore("oeuvres").set(`part-${idStr}-${action}`, buf);
+      return json({ ok: true });
+    }
+    if (idStr && AUDIO_KEY.test(idStr) && action === "fin" && m === "POST") {
+      const b = await req.json().catch(() => ({}));
+      const n = Math.round(Number(b.parts)), st = getStore("oeuvres");
+      if (!(n >= 1 && n <= 12)) return json({ error: "Envoi incomplet" }, 400);
+      const sizes: number[] = [];
+      for (let k = 0; k < n; k++) { const md = await st.getMetadata(`part-${idStr}-${k}`).catch(() => null); if (!md) return json({ error: "Envoi incomplet, réessayez" }, 400); const p = await st.get(`part-${idStr}-${k}`, { type: "arrayBuffer" }); sizes.push((p as ArrayBuffer).byteLength); }
+      const ext = idStr.split(".").pop()!;
+      await st.set(idStr, "", { metadata: { contentType: ext === "m4a" ? "audio/mp4" : ext === "mp3" ? "audio/mpeg" : "audio/" + ext, parts: n, sizes: sizes.join(",") } });
+      return json({ key: idStr, titre: clip(b.titre, 80) || "Morceau" }, 201);
+    }
     if (idStr && m === "DELETE") {
       if (!AUDIO_KEY.test(idStr)) return json({ error: "Morceau inconnu" }, 404);
+      const md = await getStore("oeuvres").getMetadata(idStr).catch(() => null);
+      for (let k = 0; k < Number(md?.metadata?.parts || 0); k++) await getStore("oeuvres").delete(`part-${idStr}-${k}`).catch(() => {});
       await getStore("oeuvres").delete(idStr).catch(() => {});
       return new Response(null, { status: 204 });
     }
