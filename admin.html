@@ -322,7 +322,9 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
           <legend><b>Playlists enregistrées</b></legend>
           <p class="lead" style="margin:0">Gardez une sélection de morceaux sous un nom (par exemple « Noël ») pour la recharger quand vous voulez, dans n'importe quel espace.</p>
           <div class="row" style="gap:10px;align-items:flex-end"><label>Enregistrer la sélection actuelle<input id="plSaveName" type="text" maxlength="40" placeholder="Nom (ex. Noël)"></label><button type="button" class="ghost" id="plSave">Enregistrer</button></div>
-          <div class="row" style="gap:10px;align-items:flex-end"><label>Charger une playlist<select id="plPick"></select></label><button type="button" class="ghost" id="plLoad">Charger dans cet espace</button><button type="button" class="sm danger" id="plDel">Supprimer</button></div>
+          <div class="row" style="gap:10px;align-items:flex-end"><label>Choisir une playlist<select id="plPick"></select></label><button type="button" class="sm danger" id="plDel">Supprimer</button></div>
+          <fieldset class="full" style="border:0;padding:0;margin:4px 0 0"><legend>Appliquer à ces espaces</legend><div class="row" id="plTargets" style="gap:6px 16px;flex-wrap:wrap"></div></fieldset>
+          <div class="row"><button type="button" class="ghost" id="plApply">Appliquer aux espaces cochés</button></div>
         </fieldset>
         <p class="msg full" id="plM" role="status"></p>
       </fieldset>
@@ -562,7 +564,7 @@ async function enter() {
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests(); loadJournal(); loadCles();
   liens = ((state.ecran && state.ecran.liens) || []).map(l => ({ ...l })); $('scT').value = (state.ecran && state.ecran.titre) || ''; renderLinks();
-  playlists = (state.playlists || []).map(p => ({ ...p })); renderSaved();
+  playlists = (state.playlists || []).map(p => ({ ...p })); renderSaved(); renderTargets();
   sals = salList().map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })); renderSalles(); txs = (state.textes || []).map(t => ({ ...t })); renderTextes(); renderAccueil(); renderCV(); renderMsgs(); renderSigs();
   saved = { ...DECOR0, ...spaceDecor($('dSpace').value) }; deco = { ...saved }; renderDeco(); pushDeco();
 }
@@ -858,7 +860,7 @@ function renderSaved() {
   if (!playlists.length) sel.replaceChildren(el('option', { value: '', textContent: 'Aucune playlist enregistrée' }));
   else sel.replaceChildren(...playlists.map(pl => el('option', { value: pl.nom, textContent: pl.nom + ' (' + (pl.pistes.length ? pl.pistes.length + (pl.pistes.length > 1 ? ' morceaux' : ' morceau') : 'lien en ligne') + ')' })));
   sel.value = playlists.some(p => p.nom === cur) ? cur : (playlists[0] ? playlists[0].nom : '');
-  $('plLoad').disabled = $('plDel').disabled = !playlists.length;
+  $('plApply').disabled = $('plDel').disabled = !playlists.length;
 }
 async function saveLib() { const d = await send('playlists', 'PUT', { playlists }); playlists = d.playlists.map(p => ({ ...p })); renderSaved(); }
 $('plSave').onclick = async () => {
@@ -871,10 +873,29 @@ $('plSave').onclick = async () => {
   if (idx >= 0) { if (!confirm(`Remplacer la playlist « ${playlists[idx].nom} » ?`)) return; playlists[idx] = entry; } else playlists.push(entry);
   try { await saveLib(); $('plSaveName').value = ''; say(m, 'Playlist « ' + nom + ' » enregistrée.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
 };
-$('plLoad').onclick = async () => {
-  const m = $('plM'), pl = playlists.find(x => x.nom === $('plPick').value); if (!pl) return;
-  deco.playlist = { pistes: pl.pistes.map(x => ({ ...x })), lien: pl.lien || '', aleatoire: !!pl.aleatoire, auto: !!pl.auto, bpm: pl.bpm || 0 };
-  renderPl(); await autoSave(); say(m, 'Playlist « ' + pl.nom + ' » chargée dans cet espace.', 'ok');
+function renderTargets() {
+  const cur = $('dSpace').value, spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, x.nom])];
+  $('plTargets').replaceChildren(...spaces.map(([id, nom]) => {
+    const cb = el('input', { type: 'checkbox', value: id }); cb.checked = id === cur;
+    return el('label', { className: 'chk' }, cb, el('span', { textContent: nom }));
+  }));
+}
+$('plApply').onclick = async () => {
+  const m = $('plM'), pl = playlists.find(x => x.nom === $('plPick').value);
+  if (!pl) { say(m, 'Choisissez d\'abord une playlist à appliquer.', 'err'); return; }
+  const targets = [...$('plTargets').querySelectorAll('input:checked')].map(i => i.value);
+  if (!targets.length) { say(m, 'Cochez au moins un espace.', 'err'); return; }
+  const mk = () => ({ pistes: pl.pistes.map(x => ({ ...x })), lien: pl.lien || '', aleatoire: !!pl.aleatoire, auto: !!pl.auto, bpm: pl.bpm || 0 });
+  try {
+    for (const sp of targets) {
+      const base = sp === $('dSpace').value ? deco : { ...DECOR0, ...spaceDecor(sp) };
+      const d = { ...base, playlist: mk() };
+      const r = await send(sp ? 'salles/' + sp + '/decor' : 'decor', 'PUT', d);
+      if (sp) { const x = (state.salles || []).find(y => y.id === sp); if (x) x.decor = { ...r.decor }; } else state.decor = { ...r.decor };
+      if (sp === $('dSpace').value) { saved = { ...r.decor }; deco = { ...r.decor }; renderDeco(); renderPl(); }
+    }
+    say(m, 'Playlist « ' + pl.nom + ' » appliquée à ' + targets.length + (targets.length > 1 ? ' espaces.' : ' espace.'), 'ok');
+  } catch (e) { say(m, e.message, 'err'); }
 };
 $('plDel').onclick = async () => {
   const m = $('plM'), nom = $('plPick').value, i = playlists.findIndex(x => x.nom === nom); if (i < 0) return;
@@ -1138,7 +1159,7 @@ $('salSave').onclick = async () => {
 };
 // Décor : l'espace choisi (hall ou salle) s'affiche dans l'aperçu
 const spaceDecor = sp => sp ? ((salList().find(x => x.id === sp) || {}).decor || {}) : (state.decor || {});
-$('dSpace').onchange = () => { const sp = $('dSpace').value; saved = { ...DECOR0, ...spaceDecor(sp) }; deco = { ...saved }; renderDeco(); $('apercu').src = '/?apercu=1#' + (sp ? 'salle-' + sp : 'hall'); say($('decoM'), ''); };
+$('dSpace').onchange = () => { renderTargets(); const sp = $('dSpace').value; saved = { ...DECOR0, ...spaceDecor(sp) }; deco = { ...saved }; renderDeco(); $('apercu').src = '/?apercu=1#' + (sp ? 'salle-' + sp : 'hall'); say($('decoM'), ''); };
 
 // ---------- Aile CV ----------
 function renderCV() {
