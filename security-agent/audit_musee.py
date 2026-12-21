@@ -62,4 +62,12 @@ def main():
     (out / "audit-musee.json").write_text(json.dumps(a, ensure_ascii=False, indent=1), encoding="utf-8")
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:  # le rapport dit pourquoi l'audit n'a pas pu se faire
+        detail = e.read().decode("utf-8", "ignore")[:600] if hasattr(e, "read") else ""
+        if isinstance(e, KeyError):
+            detail = "Le secret MISTRAL_API_KEY n'est pas défini dans Settings > Secrets and variables > Actions."
+        out = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp")
+        (out / "audit-musee.md").write_text(f"# Audit impossible\n\n{type(e).__name__}: {e}\n\n{detail}\n", encoding="utf-8")
+        (out / "audit-musee.json").write_text("{}", encoding="utf-8")
