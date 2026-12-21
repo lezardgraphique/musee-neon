@@ -371,7 +371,7 @@ function cvBlocks(t){return String(t||'').split(/\n\s*\n/).map(b=>b.split('\n').
 function cvGroupes(){return cvBlocks(CVD.competences).map(b=>({...b,obj:'',tags:b.lignes.join(',').replace(/^-\s*/gm,'').split(',').map(x=>x.replace(/^-\s*/,'').trim()).filter(Boolean).slice(0,6),lignes:[]}))}
 function cvSalles(){if(!CVD||!CVD.actif)return [];const out=[];
  for(const [k,nom] of CV_ROOMS){const has=k==='missions'?(cvBlocks(CVD.missions).length||cvGroupes().length):cvBlocks(k==='parcours'?CVD.parcours+'\n\n'+(CVD.formation||''):CVD[k]).length;if(!has)continue;
-  const hl=(HALL_DECOR&&HALL_DECOR.logo)||{};out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),logo:{...hl,on:(hl.cvSalles||[]).includes(k)},accessoires:((HALL_DECOR&&HALL_DECOR.accCV)||{})[k]||[],murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:{pistes:[],lien:'',aleatoire:false}}),porte:(CVD.portes&&CVD.portes[k])||'',intro:cvIntro(k)})}return out}
+  const hl=(HALL_DECOR&&HALL_DECOR.logo)||{};out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),logo:{...hl,on:(hl.cvSalles||[]).includes(k)},accessoires:((HALL_DECOR&&HALL_DECOR.accCV)||{})[k]||[],murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:((HALL_DECOR&&HALL_DECOR.playlistCV)||{})[k]||{pistes:[],lien:'',aleatoire:false}}),porte:(CVD.portes&&CVD.portes[k])||'',intro:cvIntro(k)})}return out}
 // Fil conducteur commun : chapitres, introductions par défaut et transitions entre les salles
 const FIL_CV={
  parcours:{etape:'Prologue · Parcours'},

@@ -6,7 +6,7 @@ const SOLS = ["parquet", "beton", "marbre", "damier"];
 const PLAFONDS = ["verriere", "sombre", "etoiles"];
 const NEONS = ["rose-cyan", "violet-vert", "orange-bleu", "rouge-or", "blanc"];
 export const DECOR0 = { mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1, murImage: "", plafondImage: "", voile: 0.55,
-  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", acoustique: "naturelle", ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: "gauche", pos: 50, rot: 0, taille: 100, recul: 0, couleur: "origine", cvSalles: [] as string[] }, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false } };
+  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", acoustique: "naturelle", ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: "gauche", pos: 50, rot: 0, taille: 100, recul: 0, couleur: "origine", cvSalles: [] as string[] }, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false }, playlistCV: {} as Record<string, any> };
 const MODES = ["repeter", "miroir", "etirer"];
 // Habillage : une œuvre du musée (image servie par le site), jamais une adresse extérieure
 const IMG_OK = (v: unknown) => typeof v === "string" && /^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
@@ -104,6 +104,8 @@ export function cleanDecor(d: any): Decor {
     accessoires: cleanAcc(d.accessoires),
     // Accessoires des salles CV (rangés dans le décor du hall, qu'elles reprennent)
     accCV: Object.fromEntries(["parcours", "missions", "projets"].map((k) => [k, cleanAcc(d.accCV?.[k])])),
+    // Playlist propre à chaque salle du CV (rangée dans le décor du hall, que les salles CV reprennent)
+    playlistCV: Object.fromEntries(["parcours", "missions", "projets"].map((k) => [k, cleanPlaylist(d.playlistCV?.[k])])),
     // Logo LZG en relief, debout contre un mur : mur, position le long du mur (%), rotation (°), taille (%)
     logo: {
       on: d.logo?.on === true,

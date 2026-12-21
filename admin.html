@@ -875,6 +875,7 @@ $('plSave').onclick = async () => {
 };
 function renderTargets() {
   const cur = $('dSpace').value, spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, x.nom])];
+  if (!state.cv || state.cv.actif !== false) spaces.push(...CV_LOGO.map(([k, nom]) => ['cv-' + k, nom]));
   $('plTargets').replaceChildren(...spaces.map(([id, nom]) => {
     const cb = el('input', { type: 'checkbox', value: id }); cb.checked = id === cur;
     return el('label', { className: 'chk' }, cb, el('span', { textContent: nom }));
@@ -886,12 +887,24 @@ $('plApply').onclick = async () => {
   const targets = [...$('plTargets').querySelectorAll('input:checked')].map(i => i.value);
   if (!targets.length) { say(m, 'Cochez au moins un espace.', 'err'); return; }
   const mk = () => ({ pistes: pl.pistes.map(x => ({ ...x })), lien: pl.lien || '', aleatoire: !!pl.aleatoire, auto: !!pl.auto, bpm: pl.bpm || 0 });
+  const cvKeys = targets.filter(t => t.startsWith('cv-')).map(t => t.slice(3));
+  const rooms = targets.filter(t => t && !t.startsWith('cv-'));
+  const hallChecked = targets.includes('');
   try {
-    for (const sp of targets) {
+    // Hall et/ou salles du CV : une seule écriture du décor du hall (il porte les playlists des salles CV)
+    if (hallChecked || cvKeys.length) {
+      const base = $('dSpace').value === '' ? deco : { ...DECOR0, ...(state.decor || {}) };
+      const d = { ...base };
+      if (hallChecked) d.playlist = mk();
+      if (cvKeys.length) { d.playlistCV = { ...(base.playlistCV || {}) }; for (const k of cvKeys) d.playlistCV[k] = mk(); }
+      const r = await send('decor', 'PUT', d);
+      state.decor = { ...r.decor };
+      if ($('dSpace').value === '') { saved = { ...r.decor }; deco = { ...r.decor }; renderDeco(); renderPl(); }
+    }
+    for (const sp of rooms) {
       const base = sp === $('dSpace').value ? deco : { ...DECOR0, ...spaceDecor(sp) };
-      const d = { ...base, playlist: mk() };
-      const r = await send(sp ? 'salles/' + sp + '/decor' : 'decor', 'PUT', d);
-      if (sp) { const x = (state.salles || []).find(y => y.id === sp); if (x) x.decor = { ...r.decor }; } else state.decor = { ...r.decor };
+      const r = await send('salles/' + sp + '/decor', 'PUT', { ...base, playlist: mk() });
+      const x = (state.salles || []).find(y => y.id === sp); if (x) x.decor = { ...r.decor };
       if (sp === $('dSpace').value) { saved = { ...r.decor }; deco = { ...r.decor }; renderDeco(); renderPl(); }
     }
     say(m, 'Playlist « ' + pl.nom + ' » appliquée à ' + targets.length + (targets.length > 1 ? ' espaces.' : ' espace.'), 'ok');
