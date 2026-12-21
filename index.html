@@ -653,7 +653,7 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  const en=d.enseigne||neon[0],et=d.enseigneTrait||neon[1];room.signCol(en);room.sgA.color.set(en);room.sgB.color.set(et);
  room.np.color.copy(ca);room.nc.color.copy(cb);room.np.intensity=room.nc.intensity=.7*F;
  // Couleurs/éclats néon « de repos » : point de départ des ondulations au rythme de la musique
- room.neonBase={pink:room.pinkM.color.clone(),cyan:room.cyanM.color.clone(),ceilA:room.ceilA&&room.ceilA.color.clone(),ceilB:room.ceilB&&room.ceilB.color.clone(),npI:room.np.intensity,ncI:room.nc.intensity};room.__neonOn=false;
+ room.neonBase={pink:room.pinkM.color.clone(),cyan:room.cyanM.color.clone(),ceilA:room.ceilA&&room.ceilA.color.clone(),ceilB:room.ceilB&&room.ceilB.color.clone(),npI:room.np.intensity,ncI:room.nc.intensity,npCol:room.np.color.clone(),ncCol:room.nc.color.clone(),ambCol:room.amb&&room.amb.color.clone()};room.__neonOn=false;
  // Esprit musée réaliste : rendu photo (ACES), pas de cônes de lumière visibles, ombres portées plus marquées, léger vignettage.
  // Les œuvres, néons, portes et écrans gardent leurs vraies couleurs (non concernés par le rendu photo).
  const real=d.realiste,tm=real?THREE.ACESFilmicToneMapping:THREE.NoToneMapping;
@@ -666,7 +666,8 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  const cd=CADRES[d.cadre];setF(room.framePh,cd||CADRES.noir);setF(room.frameDr,cd||CADRES.bois);
  frames.forEach(f=>f.bars.forEach(b=>b.visible=d.cadre!=='aucun'));
  // Sol ciré : le sol laisse voir les reflets (copies inversées), un peu plus brillant
- room.reflGrp.visible=d.solCire;if(floor){floor.material.transparent=d.solCire;floor.material.opacity=d.solCire?({marbre:.66,damier:.68,beton:.8,parquet:.85}[d.sol]||.75):1;if('roughness' in floor.material)floor.material.roughness=d.solCire?.25:.42;floor.material.needsUpdate=true}
+ // Reflets au sol seulement sous la verrière : avec un plafond blanc/sombre/étoilé, sol mat, aucun reflet
+ const reflOn=d.solCire&&d.plafond==='verriere';room.reflGrp.visible=reflOn;if(floor){floor.material.transparent=reflOn;floor.material.opacity=reflOn?({marbre:.66,damier:.68,beton:.8,parquet:.85}[d.sol]||.75):1;if('roughness' in floor.material)floor.material.roughness=reflOn?.25:.42;floor.material.needsUpdate=true}
  // Cordons : visibles et infranchissables ; détails de sécurité (sortie, extincteurs, prises)
  if(room.cordGrp){room.cordGrp.visible=d.cordons;for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].cord)obstacles.splice(k,1);if(d.cordons)obstacles.push(...room.cordObs);room.detGrp.visible=d.details}
  // Logo debout : mur choisi, position le long du mur, rotation et taille
@@ -1698,9 +1699,9 @@ function tune(dt){if(dt<=0||dt>=.05)return;ema=ema*.95+dt*1000*.05;if(++nf<90)re
 let last=performance.now(),bob=0;
 // ---------- Néons au rythme de la musique : la teinte des néons glisse doucement sur les temps, les lumières respirent ----------
 // Rotation de teinte à luminance constante (pas de flashs), amplitude dosée par l'énergie des basses. Rien en mode sans flash.
-let neonAmt=0,neonPhase=0;const _nhsl={},_ncol=new THREE.Color();
+let neonAmt=0,neonPhase=0;const _nhsl={},_ncol=new THREE.Color(),_ncol2=new THREE.Color();
 function applyHue(dst,base,rot){base.getHSL(_nhsl);_ncol.setHSL(_nhsl.h+rot,_nhsl.s,_nhsl.l);dst.copy(_ncol)}
-function restoreNeon(B){room.pinkM.color.copy(B.pink);room.cyanM.color.copy(B.cyan);if(B.ceilA)room.ceilA.color.copy(B.ceilA);if(B.ceilB)room.ceilB.color.copy(B.ceilB);room.np.intensity=B.npI;room.nc.intensity=B.ncI}
+function restoreNeon(B){room.pinkM.color.copy(B.pink);room.cyanM.color.copy(B.cyan);if(B.ceilA)room.ceilA.color.copy(B.ceilA);if(B.ceilB)room.ceilB.color.copy(B.ceilB);room.np.intensity=B.npI;room.nc.intensity=B.ncI;if(B.npCol)room.np.color.copy(B.npCol);if(B.ncCol)room.nc.color.copy(B.ncCol);if(B.ambCol&&room.amb)room.amb.color.copy(B.ambCol)}
 function pulseNeon(now,dt){if(!room||!room.neonBase)return false;const B=room.neonBase;
  const bt=(!SAFE&&window.__beat)?window.__beat():null;const target=bt?Math.min(1,bt.lvl):0;neonAmt+=(target-neonAmt)*.06;
  if(bt&&bt.last!==room.__nbl){room.__nbl=bt.last;room.__boost=(room.__boost||0)+.10}room.__boost=(room.__boost||0)*.90;
@@ -1709,6 +1710,9 @@ function pulseNeon(now,dt){if(!room||!room.neonBase)return false;const B=room.ne
  room.__neonOn=true;const rot=neonPhase*neonAmt,bump=1+neonAmt*.45*(bt?bt.lvl:0);
  applyHue(room.pinkM.color,B.pink,rot);applyHue(room.cyanM.color,B.cyan,rot);
  if(B.ceilA)applyHue(room.ceilA.color,B.ceilA,rot);if(B.ceilB)applyHue(room.ceilB.color,B.ceilB,rot);
+ // Toute la salle : la lumière colorée des néons dérive en teinte, l'ambiance se teinte légèrement
+ if(B.npCol)applyHue(room.np.color,B.npCol,rot);if(B.ncCol)applyHue(room.nc.color,B.ncCol,rot);
+ if(B.ambCol&&room.amb){applyHue(_ncol2,B.ambCol,rot);room.amb.color.copy(B.ambCol).lerp(_ncol2,.4*neonAmt)}
  room.np.intensity=B.npI*bump;room.nc.intensity=B.ncI*bump;return true}
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(step(dt))dirty=true;if(animOthers(dt,now/1000))dirty=true;
@@ -1931,15 +1935,24 @@ $('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
  // Playlist de l'espace : morceaux de l'artiste lus à la suite (ou au hasard), en fondu d'un espace à l'autre
  let pl=null,au=null,pi=0,order=[];
  const npP=$('np'),npT=$('npT');
- function stopTrack(){if(!au)return;const a=au;au=null;let v=a.volume;const t=setInterval(()=>{v-=.08;if(v<=0){clearInterval(t);a.pause();a.src=''}else a.volume=v},60);npP.hidden=true}
- // Morceaux importés (servis par le musée) ou morceaux Audius (lus en entier depuis Audius, crédit de l'artiste affiché).
- // Si un serveur refuse l'analyse (CORS), le morceau est rejoué sans effet de salle plutôt que de rester muet.
- function playTrack(plain){if(!pl||!pl.pistes.length)return;const p=pl.pistes[order[pi%order.length]];stopTrack();
-  const a=new Audio();if(p.audius&&!plain)a.crossOrigin='anonymous';a.src=p.audius?'https://api.audius.co/v1/tracks/'+p.audius+'/stream?app_name=MuseeNeon':'/api/audio/'+p.key;a.volume=0;au=a;
-  if(!plain&&ensureAc()){try{ac.resume();const ms=ac.createMediaElementSource(a);ms.connect(master);if(!beatAn){beatAn=ac.createAnalyser();beatAn.fftSize=1024;beatAn.smoothingTimeConstant=.2}ms.connect(beatAn)}catch(e){}}
-  a.onended=()=>{if(au===a){pi++;playTrack()}};a.onerror=()=>{if(au!==a)return;if(p.audius&&!plain)return playTrack(true);pi++;if(pi<order.length*2)playTrack()};
-  a.play().then(()=>{let v=0;const t=setInterval(()=>{v=Math.min(.85,v+.06);a.volume=v;if(v>=.85||au!==a)clearInterval(t)},60)}).catch(()=>{});npT.textContent=p.titre+(p.artiste?' — '+p.artiste:'');npT.title=p.audius?'Morceau de '+(p.artiste||'l’artiste')+', diffusé via Audius':'';npP.hidden=false}
- $('npN').onclick=()=>{pi++;playTrack()};
+ let nextA=null,fading=false;const CF=5; // fondu enchaîné entre deux morceaux, comme un DJ
+ const trackURL=p=>p.audius?'https://api.audius.co/v1/tracks/'+p.audius+'/stream?app_name=MuseeNeon':'/api/audio/'+p.key;
+ const npLabel=p=>{npT.textContent=p.titre+(p.artiste?' — '+p.artiste:'');npT.title=p.audius?'Morceau de '+(p.artiste||'l’artiste')+', diffusé via Audius':''};
+ function wire(a,plain){if(!plain&&ensureAc()){try{ac.resume();const ms=ac.createMediaElementSource(a);ms.connect(master);if(!beatAn){beatAn=ac.createAnalyser();beatAn.fftSize=1024;beatAn.smoothingTimeConstant=.2}ms.connect(beatAn)}catch(e){}}}
+ function ramp(a,to,ms){if(!a)return;const t0=performance.now(),v0=a.volume,id=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/ms);a.volume=Math.max(0,Math.min(1,v0+(to-v0)*k));if(k>=1){clearInterval(id);if(to<=0){try{a.pause();a.src=''}catch(e){}}}},50)}
+ function killNext(){if(nextA){try{nextA.pause();nextA.src=''}catch(e){}nextA=null}fading=false}
+ function stopTrack(){killNext();if(!au)return;const a=au;au=null;let v=a.volume;const t=setInterval(()=>{v-=.08;if(v<=0){clearInterval(t);a.pause();a.src=''}else a.volume=v},60);npP.hidden=true}
+ function arm(a,p){a.ontimeupdate=()=>segue(a);a.onended=()=>{if(au===a){killNext();pi++;playTrack()}};a.onerror=()=>{if(au!==a)return;if(p.audius&&a.crossOrigin==='anonymous')return playTrack(true);killNext();pi++;if(pi<order.length*2)playTrack()}}
+ // Morceaux importés (servis par le musée) ou Audius (lus en entier, crédit affiché). CORS refusé → rejoué sans effet de salle.
+ function playTrack(plain){if(!pl||!pl.pistes.length)return;killNext();const p=pl.pistes[order[pi%order.length]];stopTrack();
+  const a=new Audio();if(p.audius&&!plain)a.crossOrigin='anonymous';a.src=trackURL(p);a.volume=0;au=a;wire(a,plain);arm(a,p);
+  a.play().then(()=>ramp(a,.85,800)).catch(()=>{});npLabel(p);npP.hidden=false}
+ // Fondu enchaîné façon DJ : le morceau suivant démarre avant la fin du courant et monte pendant que l'autre descend
+ function segue(cur){if(au!==cur||fading||!pl||pl.pistes.length<2)return;const d=cur.duration;if(!isFinite(d)||d<CF*2)return;if(d-cur.currentTime>CF)return;
+  fading=true;cur.ontimeupdate=null;cur.onended=null;const ni=pi+1,p=pl.pistes[order[ni%order.length]];
+  const b=new Audio();if(p.audius)b.crossOrigin='anonymous';b.src=trackURL(p);b.volume=0;nextA=b;wire(b,false);
+  b.play().then(()=>{npLabel(p);ramp(cur,0,CF*1000);ramp(b,.85,CF*1000);setTimeout(()=>{if(nextA!==b)return;au=b;nextA=null;fading=false;pi=ni;arm(b,p)},CF*1000)}).catch(()=>{fading=false;killNext();arm(cur,pl.pistes[order[pi%order.length]])})}
+ $('npN').onclick=()=>{killNext();pi++;playTrack()};
  const music=()=>pl&&pl.pistes.length;
  function sync(){if(on&&music()&&!document.hidden){if(cur&&(!ambMix||cur.kind!==want)){cur.stop();cur=null}if(ambMix&&want!=='aucune'&&!cur&&ensureAc())cur={kind:want,stop:make(want)};ambLevel();if(!au)playTrack();else if(au.paused)au.play().catch(()=>{});return}
   if(au)stopTrack();if(ac)ambLevel();
