@@ -653,7 +653,12 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  const en=d.enseigne||neon[0],et=d.enseigneTrait||neon[1];room.signCol(en);room.sgA.color.set(en);room.sgB.color.set(et);
  room.np.color.copy(ca);room.nc.color.copy(cb);room.np.intensity=room.nc.intensity=.7*F;
  // Couleurs/éclats néon « de repos » : point de départ des ondulations au rythme de la musique
- room.neonBase={pink:room.pinkM.color.clone(),cyan:room.cyanM.color.clone(),ceilA:room.ceilA&&room.ceilA.color.clone(),ceilB:room.ceilB&&room.ceilB.color.clone(),npI:room.np.intensity,ncI:room.nc.intensity,npCol:room.np.color.clone(),ncCol:room.nc.color.clone(),ambCol:room.amb&&room.amb.color.clone(),hemiCol:room.hemi&&room.hemi.color.clone(),spotCols:(room.spots||[]).map(l=>l.color.clone())};room.__neonOn=false;
+ // Registre de tous les matériaux néon : tubes muraux, gorges du plafond, enseigne, portes, cabine DJ (desk), desks boutique/recrutement
+ const _nm=[],addNM=m=>{if(m)_nm.push({m,base:m.color.clone()})};
+ addNM(room.pinkM);addNM(room.cyanM);addNM(room.ceilA);addNM(room.ceilB);addNM(room.sgA);addNM(room.sgB);
+ for(const dp of doors)if(dp.userData&&dp.userData.nm)addNM(dp.userData.nm);
+ if(room.djG&&room.djG.userData.neon)for(const e of room.djG.userData.neon)_nm.push({m:e.m,base:e.base.clone()});
+ room.neonBase={pink:room.pinkM.color.clone(),cyan:room.cyanM.color.clone(),npI:room.np.intensity,ncI:room.nc.intensity,npCol:room.np.color.clone(),ncCol:room.nc.color.clone(),ambCol:room.amb&&room.amb.color.clone(),hemiCol:room.hemi&&room.hemi.color.clone(),spotCols:(room.spots||[]).map(l=>l.color.clone()),mats:_nm};room.__neonOn=false;
  // Esprit musée réaliste : rendu photo (ACES), pas de cônes de lumière visibles, ombres portées plus marquées, léger vignettage.
  // Les œuvres, néons, portes et écrans gardent leurs vraies couleurs (non concernés par le rendu photo).
  const real=d.realiste,tm=real?THREE.ACESFilmicToneMapping:THREE.NoToneMapping;
@@ -742,6 +747,9 @@ function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.pose
  const bx=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(UB,m);o.scale.set(w,h,d);o.position.set(x,y,z);g.add(o);mir(o);return o};
  const body=std({color:0x17131f,roughness:.55,metalness:.25}),top=std({color:0x2a2434,roughness:.4,metalness:.3}),paper=std({color:0xe4e0d8,roughness:.85}),dark=std({color:0x1c1a20,roughness:.5}),
   pink=new THREE.MeshBasicMaterial({color:0xff2d95,toneMapped:false}),cyan=new THREE.MeshBasicMaterial({color:0x22e4ff,toneMapped:false});
+ g.userData.neon=[{m:pink,base:pink.color.clone()},{m:cyan,base:cyan.color.clone()}];
+ // Si l'effet rythme est déjà prêt (premier chargement), on y ajoute tout de suite les néons de la cabine
+ if(room.neonBase&&room.neonBase.mats)for(const e of g.userData.neon)room.neonBase.mats.push({m:e.m,base:e.base.clone()});
  bx(2,.92,.7,body,0,.46,0);bx(2.06,.05,.76,top,0,.945,0);bx(2,.022,.02,pink,0,.9,.362);bx(2,.018,.02,cyan,0,.06,.352);
  // Platines et table de mixage dessinées par l'artiste : dessus redressés depuis son dessin « Platines », façades comprises
  const DL=new THREE.TextureLoader(),dtex=u=>{const t=DL.load(u,()=>{dirty=true});t.anisotropy=maxAniso;return t};
@@ -1031,7 +1039,7 @@ function build(list){
   // Néon de la porte : son propre matériau, recoloré avec le nom et « Entrer » quand l'artiste change la couleur
   const slot=col==='#22e4ff'?1:0,nm=new THREE.MeshBasicMaterial({color:col});
   [[0,3.2,2.24,.06],[-1.1,1.6,.06,3.2],[1.1,1.6,.06,3.2]].forEach(([bx,by,sx,sy])=>{const o=new THREE.Mesh(UB,nm);o.scale.set(sx,sy,.06);o.position.set(bx,by,.05);grp.add(o)});
-  p.userData.door=id===null?'':id;p.userData.draw=draw;p.userData.slot=slot;p.userData.setCol=c=>{if(c&&c!==col){col=c;nm.color.set(c);draw()}};doors.push(p)};
+  p.userData.door=id===null?'':id;p.userData.draw=draw;p.userData.slot=slot;p.userData.nm=nm;p.userData.setCol=c=>{if(c&&c!==col){col=c;nm.color.set(c);draw()}};doors.push(p)};
  if(SALLE){door("Hall d'accueil",'Toutes les salles',null,0,ZS-.012,Math.PI,'#22e4ff')}
  else salles.forEach((sl,j)=>{const left=j%2===0,k=Math.floor(j/2),z=-4-k*STEP;
  door(sl.nom,sl.cv?cvSub(sl.cv):expo(sl).txt||((sl.n||0)+' œuvre'+((sl.n||0)>1?'s':'')),sl.id,left?-W/2+.012:W/2-.012,z,left?Math.PI/2:-Math.PI/2,left?'#ff2d95':'#22e4ff',sl.porte||'')});
@@ -1703,17 +1711,16 @@ let neonAmt=0,neonPhase=0;const _nhsl={},_ncol=new THREE.Color(),_hsl2={},_pinkT
 function applyHue(dst,base,rot){base.getHSL(_nhsl);_ncol.setHSL(_nhsl.h+rot,_nhsl.s,_nhsl.l);dst.copy(_ncol)}
 // Décale la teinte en écrivant directement dans « out » (sans tampon partagé) : sert à garder deux cibles en même temps
 function hueShift(out,base,rot){base.getHSL(_hsl2);out.setHSL(_hsl2.h+rot,_hsl2.s,_hsl2.l)}
-function restoreNeon(B){room.pinkM.color.copy(B.pink);room.cyanM.color.copy(B.cyan);if(B.ceilA)room.ceilA.color.copy(B.ceilA);if(B.ceilB)room.ceilB.color.copy(B.ceilB);room.np.intensity=B.npI;room.nc.intensity=B.ncI;if(B.npCol)room.np.color.copy(B.npCol);if(B.ncCol)room.nc.color.copy(B.ncCol);if(B.ambCol&&room.amb)room.amb.color.copy(B.ambCol);if(B.hemiCol&&room.hemi)room.hemi.color.copy(B.hemiCol);if(B.spotCols)for(let i=0;i<room.spots.length;i++)room.spots[i].color.copy(B.spotCols[i])}
+function restoreNeon(B){if(B.mats)for(const e of B.mats)e.m.color.copy(e.base);room.np.intensity=B.npI;room.nc.intensity=B.ncI;if(B.npCol)room.np.color.copy(B.npCol);if(B.ncCol)room.nc.color.copy(B.ncCol);if(B.ambCol&&room.amb)room.amb.color.copy(B.ambCol);if(B.hemiCol&&room.hemi)room.hemi.color.copy(B.hemiCol);if(B.spotCols)for(let i=0;i<room.spots.length;i++)room.spots[i].color.copy(B.spotCols[i])}
 function pulseNeon(now,dt){if(!room||!room.neonBase)return false;const B=room.neonBase;
  const bt=(!SAFE&&window.__beat)?window.__beat():null;const target=bt?Math.min(1,bt.lvl):0;neonAmt+=(target-neonAmt)*.06;
  if(bt&&bt.last!==room.__nbl){room.__nbl=bt.last;room.__boost=(room.__boost||0)+.10}room.__boost=(room.__boost||0)*.90;
  neonPhase+=(dt||.016)*.05+(room.__boost||0)*.04;
  if(neonAmt<.003){if(room.__neonOn){restoreNeon(B);room.__neonOn=false;return true}return false}
  room.__neonOn=true;const rot=neonPhase*neonAmt,bump=1+neonAmt*.45*(bt?bt.lvl:0);
- // Deux couleurs néon saturées (rose et cyan), teinte décalée au rythme : les tubes les portent, la lumière de la salle s'en imprègne
  hueShift(_pinkT,B.pink,rot);hueShift(_cyanT,B.cyan,rot);
- room.pinkM.color.copy(_pinkT);room.cyanM.color.copy(_cyanT);
- if(B.ceilA)applyHue(room.ceilA.color,B.ceilA,rot);if(B.ceilB)applyHue(room.ceilB.color,B.ceilB,rot);
+ // Tous les néons (tubes muraux, gorges du plafond, enseigne, portes, cabine DJ, desks) : teinte décalée depuis leur couleur de repos
+ if(B.mats)for(const e of B.mats)hueShift(e.m.color,e.base,rot);
  // Lumières néon de coin : couleur décalée + léger souffle d'intensité
  if(B.npCol)room.np.color.copy(_pinkT);if(B.ncCol)room.nc.color.copy(_cyanT);room.np.intensity=B.npI*bump;room.nc.intensity=B.ncI*bump;
  // Toute la salle : plafonniers et ciel d'ambiance glissent vers la couleur néon → murs, sol et œuvres respirent la couleur
