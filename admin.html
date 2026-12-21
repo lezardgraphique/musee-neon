@@ -393,12 +393,12 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
     <p class="msg" id="txM" role="status"></p>
   </section>
     <section aria-labelledby="hScr">
-    <h2 id="hScr">Écran : mes autres sites</h2>
-    <p class="lead">Un grand écran au fond du hall fait défiler ces liens, chacun avec son visuel : un pictogramme néon choisi selon le site, ou l'image de votre choix. En le touchant, les visiteurs ouvrent la liste et peuvent aller sur vos sites (12 liens au plus).</p>
+    <h2 id="hScr">Écran : éléments intégrés</h2>
+    <p class="lead">Un grand écran au fond du hall fait défiler vos éléments. Pour chacun, choisissez son type : un <b>lien</b> vers un de vos sites, une <b>image</b>, un <b>texte</b> (annonce), ou un <b>contenu externe</b> intégré (vidéo YouTube/Vimeo, widget…). En touchant l'écran, les visiteurs ouvrent la liste : ils suivent les liens, voient les images et les textes, et lancent les contenus intégrés sur place (12 éléments au plus).</p>
     <label>Titre de l'écran<input type="text" id="scT" maxlength="40"></label>
     <ul class="links" id="scL"></ul>
     <div class="row" style="margin-top:12px">
-      <button class="ghost" id="scAdd" type="button">+ Ajouter un lien</button>
+      <button class="ghost" id="scAdd" type="button">+ Ajouter un élément</button>
       <button class="main" id="scSave" type="button">Enregistrer l'écran</button>
     </div>
     <p class="msg" id="scM" role="status"></p>
@@ -1238,17 +1238,34 @@ $('txSave').onclick = async () => {
 
 // ---------- Écran : autres sites ----------
 let liens = [];
+const EL_TYPES = [['lien', 'Lien'], ['image', 'Image'], ['texte', 'Texte / annonce'], ['embed', 'Contenu externe']];
 function renderLinks() {
   $('scL').replaceChildren(...liens.map((l, i) => {
+    if (!l.type) l.type = 'lien';
     const inp = (k, ph, type, max) => { const x = el('input', { type, value: l[k] || '', placeholder: ph, maxLength: max, ariaLabel: ph }); x.oninput = () => { l[k] = x.value; }; return x; };
     const b = (t, lab, fn, dis) => { const x = el('button', { type: 'button', className: 'sm' + (t === '✕' ? ' danger' : ''), textContent: t, ariaLabel: lab, title: lab, disabled: !!dis }); x.onclick = fn; return x; };
     const PIC = [['palette', 'Palette'], ['chateau', 'Château'], ['bouclier', 'Bouclier'], ['appareil', 'Appareil photo'], ['crayon', 'Crayon'], ['tasse', 'Tasse'], ['globe', 'Globe']];
-    const vis = el('select', { ariaLabel: 'Visuel sur l\'écran' });
-    vis.replaceChildren(...imgOptions(l.visuel || '', 'Pictogramme néon choisi selon le site', [el('optgroup', { label: 'Pictogrammes néon' }, ...PIC.map(([k, n]) => el('option', { value: 'picto:' + k, textContent: n })))]));
-    vis.value = l.visuel || ''; vis.onchange = () => { l.visuel = vis.value; };
-    return el('li', {}, inp('titre', 'Nom du site', 'text', 40), inp('url', 'Adresse (https://…)', 'url', 300),
-      (() => { const t = inp('texte', 'Phrase de présentation', 'text', 90); t.className = 't'; return t; })(),
-      el('label', { className: 't' }, 'Visuel affiché sur l\'écran', vis),
+    const tsel = el('select', { ariaLabel: 'Type d\'élément' });
+    tsel.replaceChildren(...EL_TYPES.map(([v, n]) => el('option', { value: v, textContent: n })));
+    tsel.value = l.type; tsel.onchange = () => { l.type = tsel.value; renderLinks(); };
+    const fields = [];
+    if (l.type === 'texte') {
+      const ta = el('textarea', { value: l.body || '', maxLength: 400, placeholder: 'Texte de l\'annonce affichée à l\'écran' }); ta.className = 't'; ta.setAttribute('aria-label', 'Texte de l\'annonce'); ta.oninput = () => { l.body = ta.value; };
+      fields.push(ta);
+    } else {
+      if (l.type !== 'image') fields.push(inp('url', l.type === 'embed' ? 'Adresse à intégrer (YouTube, Vimeo, widget…)' : 'Adresse (https://…)', 'url', 300));
+      const vis = el('select', { ariaLabel: 'Visuel sur l\'écran' });
+      const none = l.type === 'image' ? 'Choisir une image…' : 'Pictogramme néon choisi selon le site';
+      const extra = l.type === 'image' ? [] : [el('optgroup', { label: 'Pictogrammes néon' }, ...PIC.map(([k, n]) => el('option', { value: 'picto:' + k, textContent: n })))];
+      vis.replaceChildren(...imgOptions(l.visuel || '', none, extra));
+      vis.value = l.visuel || ''; vis.onchange = () => { l.visuel = vis.value; };
+      fields.push(el('label', { className: 't' }, l.type === 'image' ? 'Image affichée' : 'Visuel affiché sur l\'écran', vis));
+      const cap = inp('texte', l.type === 'image' ? 'Légende (facultatif)' : 'Phrase de présentation', 'text', 90); cap.className = 't'; fields.push(cap);
+    }
+    return el('li', {},
+      el('label', { className: 't' }, 'Type d\'élément', tsel),
+      inp('titre', l.type === 'texte' ? 'Titre de l\'annonce' : l.type === 'image' ? 'Titre de l\'image' : 'Nom du site', 'text', 40),
+      ...fields,
       el('div', { className: 'acts' },
         b('↑', 'Monter', () => { [liens[i - 1], liens[i]] = [liens[i], liens[i - 1]]; renderLinks(); }, i === 0),
         b('↓', 'Descendre', () => { [liens[i + 1], liens[i]] = [liens[i], liens[i + 1]]; renderLinks(); }, i === liens.length - 1),
@@ -1256,10 +1273,15 @@ function renderLinks() {
   }));
   $('scAdd').disabled = liens.length >= 12;
 }
-$('scAdd').onclick = () => { liens.push({ titre: '', url: 'https://', texte: '' }); renderLinks(); $('scL').lastChild.querySelector('input').focus(); };
+$('scAdd').onclick = () => { liens.push({ type: 'lien', titre: '', url: 'https://', texte: '' }); renderLinks(); const last = $('scL').lastChild, f = last && last.querySelector('input, textarea, select'); if (f) f.focus(); };
 $('scSave').onclick = async () => {
-  const m = $('scM'), bad = liens.find(l => l.titre.trim() && !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(l.url.trim()));
+  const m = $('scM');
+  const bad = liens.find(l => l.titre.trim() && (l.type === 'lien' || l.type === 'embed' || !l.type) && !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test((l.url || '').trim()));
   if (bad) { say(m, 'Adresse à vérifier pour « ' + bad.titre + ' » : elle doit commencer par https://', 'err'); return; }
+  const imgBad = liens.find(l => l.titre.trim() && l.type === 'image' && !(l.visuel && !l.visuel.startsWith('picto:')));
+  if (imgBad) { say(m, 'Choisissez une image pour « ' + imgBad.titre + ' ».', 'err'); return; }
+  const txtBad = liens.find(l => l.titre.trim() && l.type === 'texte' && !(l.body || '').trim());
+  if (txtBad) { say(m, 'Écrivez le texte de « ' + txtBad.titre + ' ».', 'err'); return; }
   try {
     const d = await send('ecran', 'PUT', { titre: $('scT').value, liens: liens.filter(l => l.titre.trim()) });
     state.ecran = d.ecran; liens = d.ecran.liens.map(l => ({ ...l })); $('scT').value = d.ecran.titre; renderLinks();
