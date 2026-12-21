@@ -30,7 +30,19 @@ export async function requireUser(req: Request) {
 }
 
 // Seul le compte de l'artiste (rôle « admin ») peut administrer le musée.
+// Ou un appareil de confiance : clé aléatoire gardée dans ce navigateur (en-tête « x-cle-admin »),
+// créée par l'artiste une fois connectée ; seule son empreinte SHA-256 est conservée, et elle se retire à tout moment.
+export const CLE_ADMIN = /^[a-f0-9]{64}$/;
+export const sha256 = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 export async function requireAdmin(req: Request) {
+  const cle = String(req.headers.get("x-cle-admin") ?? "").toLowerCase();
+  if (CLE_ADMIN.test(cle)) {
+    if (!sameOrigin(req)) return { error: json({ error: "Origine refusée" }, 403) };
+    const h = await sha256(cle);
+    const md = await getStore({ name: "admin-cles", consistency: "strong" }).getMetadata(h).catch(() => null);
+    if (md) return { user: { email: "", roles: ["admin"] } as any, appareil: h, nom: String(md.metadata?.nom ?? "") };
+    return { error: json({ error: "Cet appareil n'est plus autorisé : connectez-vous." }, 401) };
+  }
   const r = await requireUser(req);
   if (r.error) return r;
   if (!isAdmin(r.user)) return { error: json({ error: "Réservé à l'artiste" }, 403) };

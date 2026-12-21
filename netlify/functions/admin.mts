@@ -3,7 +3,7 @@ import { getStore } from "@netlify/blobs";
 import { and, asc, desc, eq, gte, ne, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { artworks, comments, favorites, guestbook, guests, museum, profiles, visitLog } from "../../db/schema.js";
-import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
+import { clip, clipText, json, requireAdmin, sha256, wingOf } from "../../lib/http.js";
 import { getDecor, getHabillages, setDecor, setHabillages } from "../../lib/decor.js";
 import { getEcran, setEcran } from "../../lib/ecran.js";
 import { cleanDate, cleanIntro, getSalles, MAX_SALLES, PORTE_OK, SALLE_ID, setSalles, slug } from "../../lib/salles.js";
@@ -106,6 +106,28 @@ export default async (req: Request) => {
 
   // Qui suis-je
   if (res === "me" && m === "GET") return json({ email: auth.user.email });
+
+  // Appareils de confiance : accrocher ses tableaux sans se connecter
+  if (res === "cles") {
+    const st = getStore({ name: "admin-cles", consistency: "strong" });
+    const cur = (auth as any).appareil || "";
+    if (!idStr && m === "GET") {
+      const { blobs } = await st.list();
+      const L = await Promise.all(blobs.map(async (b) => { const md = await st.getMetadata(b.key).catch(() => null); return { id: b.key, nom: String(md?.metadata?.nom ?? "Appareil"), date: String(md?.metadata?.date ?? ""), actuel: b.key === cur }; }));
+      return json(L.sort((a, b) => b.date.localeCompare(a.date)));
+    }
+    // Créer une clé : seulement depuis une vraie connexion (un appareil de confiance ne peut pas en créer d'autres)
+    if (!idStr && m === "POST") {
+      if (cur) return json({ error: "Connectez-vous avec votre compte pour autoriser un nouvel appareil." }, 403);
+      const { blobs } = await st.list();
+      if (blobs.length >= 10) return json({ error: "10 appareils au maximum : retirez-en un d'abord." }, 400);
+      const b = await req.json().catch(() => ({}));
+      const cle = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      await st.set(await sha256(cle), "", { metadata: { nom: clip(b.nom, 60) || "Appareil", date: new Date().toISOString() } });
+      return json({ cle }, 201);
+    }
+    if (idStr && m === "DELETE" && /^[a-f0-9]{64}$/.test(idStr)) { await st.delete(idStr).catch(() => {}); return new Response(null, { status: 204 }); }
+  }
 
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {

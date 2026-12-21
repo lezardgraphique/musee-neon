@@ -174,6 +174,13 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
   </nav>
   <div class="pane" id="p-oeuvres" data-pane="oeuvres" hidden>
     <p class="lead pl">Ajoutez vos photos et dessins, rangez-les dans les salles.</p>
+    <section aria-labelledby="hCle">
+    <h2 id="hCle">Accès sans connexion</h2>
+    <p class="lead">Sur vos appareils de confiance, l'espace artiste s'ouvre directement, sans e-mail ni mot de passe. N'autorisez que des appareils à vous, protégés par un code : quiconque les utilise peut modifier le musée. Vous pouvez retirer un appareil à tout moment.</p>
+    <div class="row"><button type="button" class="btn sm" id="cleMoi">Mémoriser cet appareil</button><button type="button" class="btn sm ghost" id="cleLien">Créer un lien pour un autre appareil</button></div>
+    <p class="msg" id="cleM" role="status"></p>
+    <ul class="ppl" id="cleL"></ul>
+    </section>
     <section aria-labelledby="hAdd">
     <h2 id="hAdd">Ajouter une œuvre</h2>
     <p class="lead">L'image est redimensionnée si besoin (2400 px maximum) et le cadre s'adapte à son format.</p>
@@ -490,9 +497,12 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const say = (node, text, cls = '') => { node.className = 'msg ' + cls; node.textContent = text; };
 let state = null, tab = 'pending', mode = 'login', token = null;
 
+// Appareil de confiance : la clé gardée dans ce navigateur remplace la connexion (lien « #cle=… » pour l'enregistrer)
+let CLE = ''; try { const h = /[#&]cle=([a-f0-9]{64})/.exec(location.hash); if (h) { localStorage.setItem('mn-cle-admin', h[1]); history.replaceState(null, '', location.pathname); } CLE = localStorage.getItem('mn-cle-admin') || ''; } catch (e) {}
+const aFetch = (u, o = {}) => CLE ? fetch(u, { credentials: 'same-origin', ...o, headers: { ...(o.headers || {}), 'x-cle-admin': CLE } }) : authFetch(u, o);
 async function api(path, opts = {}) {
-  const r = await authFetch('/api/admin/' + path, opts);
-  if (r.status === 401) { showLogin(); throw new Error('Session expirée, reconnectez-vous.'); }
+  const r = await aFetch('/api/admin/' + path, opts);
+  if (r.status === 401) { if (CLE) { CLE = ''; try { localStorage.removeItem('mn-cle-admin'); } catch (e) {} } showLogin(); throw new Error('Session expirée, reconnectez-vous.'); }
   if (r.status === 403 && path === 'state') { showLogin(); say($('lgM'), 'Ce compte est un compte visiteur : seule l\'artiste peut accrocher des tableaux.', 'err'); throw new Error('Réservé à l\'artiste'); }
   if (r.status === 204) return null;
   const d = await r.json().catch(() => ({}));
@@ -529,17 +539,30 @@ $('lgF').addEventListener('submit', async e => {
     f.reset(); setMode('login'); await enter();
   } catch (err) { say(m, authMessage(err), 'err'); } finally { $('lgB').disabled = false; }
 });
-$('out').onclick = async () => { try { await logout(); } catch (e) {} state = null; showLogin(); };
+$('out').onclick = async () => { if (CLE && !confirm('Se déconnecter oublie aussi cet appareil de confiance : il faudra se reconnecter. Continuer ?')) return; CLE = ''; try { localStorage.removeItem('mn-cle-admin'); } catch (e) {} try { await logout(); } catch (e) {} state = null; showLogin(); };
 
 async function enter() {
   try { state = await api('state'); } catch (e) { return; }
   // Œuvres du dépôt GitHub encore en cours de copie : on relance jusqu'à ce qu'elles soient toutes là
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
-  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests(); loadJournal();
+  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests(); loadJournal(); loadCles();
   liens = ((state.ecran && state.ecran.liens) || []).map(l => ({ ...l })); $('scT').value = (state.ecran && state.ecran.titre) || ''; renderLinks();
   sals = salList().map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })); renderSalles(); txs = (state.textes || []).map(t => ({ ...t })); renderTextes(); renderAccueil(); renderCV(); renderMsgs(); renderSigs();
   saved = { ...DECOR0, ...spaceDecor($('dSpace').value) }; deco = { ...saved }; renderDeco(); pushDeco();
 }
+
+// ---------- Appareils de confiance ----------
+const devName = () => { const u = navigator.userAgent; return (/iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'PC Windows' : 'Appareil') + ' · ' + (/Edg\//.test(u) ? 'Edge' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'navigateur'); };
+async function loadCles() {
+  try { const L = await api('cles'); $('cleMoi').hidden = !!CLE;
+    $('cleL').replaceChildren(...L.map(c => el('li', {}, el('span', { textContent: c.nom + (c.actuel ? ' (cet appareil)' : '') + (c.date ? ' — autorisé le ' + new Date(c.date).toLocaleDateString('fr-FR') : '') }),
+      (() => { const b = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' }); b.onclick = async () => { if (!confirm('Retirer cet appareil ? Il devra se reconnecter.')) return; await api('cles/' + c.id, { method: 'DELETE' }); if (c.actuel) { CLE = ''; try { localStorage.removeItem('mn-cle-admin'); } catch (e) {} } loadCles(); }; return b; })()))); }
+  catch (e) { say($('cleM'), e.message, 'err'); }
+}
+$('cleMoi').onclick = async () => { try { const { cle } = await send('cles', 'POST', { nom: devName() }); localStorage.setItem('mn-cle-admin', cle); CLE = cle; say($('cleM'), 'Cet appareil est mémorisé : l\'espace artiste s\'ouvrira sans connexion.', 'ok'); loadCles(); } catch (e) { say($('cleM'), e.message, 'err'); } };
+$('cleLien').onclick = async () => { const nom = prompt('Nom de l\'autre appareil (ex. : iPad, PC du bureau)', 'Autre appareil'); if (nom === null) return;
+  try { const { cle } = await send('cles', 'POST', { nom }); const url = location.origin + '/admin.html#cle=' + cle; try { await navigator.clipboard.writeText(url); } catch (e) {}
+    say($('cleM'), 'Lien copié. Ouvrez-le une seule fois sur l\'autre appareil (ne le partagez pas) : ' + url, 'ok'); loadCles(); } catch (e) { say($('cleM'), e.message, 'err'); } };
 
 // ---------- Décor de la salle ----------
 const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', acoustique: 'naturelle', ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, recul: 0, couleur: 'origine', cvSalles: [] }, playlist: { pistes: [], lien: '', aleatoire: false } };
@@ -1071,7 +1094,7 @@ function renderSigs() {
   const espN = id => id ? ((salList().find(x => x.id === id) || {}).nom || id) : "Hall d'accueil", murN = { g: 'mur gauche', d: 'mur droit', f: 'mur du fond' };
   $('sigL').replaceChildren(...L.map(x => {
     const img = el('img', { alt: 'Signature' + (x.nom ? ' de ' + x.nom : ''), width: 180, height: 90, style: 'background:#120f1e;border-radius:8px;border:1px solid ' + x.couleur + ';filter:drop-shadow(0 0 4px ' + x.couleur + ')' });
-    if (sigUrls[x.id]) img.src = sigUrls[x.id]; else authFetch('/api/admin/signatures/' + x.id).then(r => r.ok ? r.blob() : null).then(b => { if (b) img.src = sigUrls[x.id] = URL.createObjectURL(b); }).catch(() => {});
+    if (sigUrls[x.id]) img.src = sigUrls[x.id]; else aFetch('/api/admin/signatures/' + x.id).then(r => r.ok ? r.blob() : null).then(b => { if (b) img.src = sigUrls[x.id] = URL.createObjectURL(b); }).catch(() => {});
     img.style.background = '#120f1e'; img.style.mixBlendMode = 'normal';
     const tog = el('button', { type: 'button', className: 'sm' + (x.ok ? ' ghost' : ' main'), textContent: x.ok ? 'Masquer' : 'Publier' });
     tog.onclick = async () => { try { const r = await send('signatures/' + x.id, 'PUT', { ok: !x.ok }); Object.assign(x, r); renderSigs(); paneCounts(); } catch (e) { alert(e.message); } };
@@ -1299,6 +1322,7 @@ function render() { salSelects(); renderSize(); renderArts(); renderComs(); }
     if (cb && cb.type === 'confirmation') history.replaceState(null, '', location.pathname);
   } catch (e) { setMode('login'); showLogin(); say($('lgM'), 'Ce lien n\'est plus valide.', 'err'); return; }
   setMode('login');
+  if (CLE) { await enter(); if (state) return; }
   const u = await currentUser();
   if (u && await isAdmin(u)) await enter();
   else { showLogin(); if (u) say($('lgM'), 'Vous êtes connecté avec un compte visiteur : seule l\'artiste peut accrocher des tableaux.', 'err'); }
