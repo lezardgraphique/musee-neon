@@ -42,6 +42,7 @@ header .acts{gap:6px}
 header .acts button,header .acts a.btn{min-height:36px;padding:0 13px;font-size:14px;gap:6px;box-shadow:none}
 header .acts a.btn{box-shadow:0 0 10px rgba(255,45,149,.45)}
 header #crowd{min-height:36px;padding:0 12px;font-size:13px}header #crowd b{font-size:15px}
+#selfie{box-shadow:0 0 12px rgba(255,45,149,.4)}
 header h1{font-size:clamp(22px,5vw,36px)}
 @media(max-width:560px){header .acts button,header .acts a.btn{min-height:34px;padding:0 11px;font-size:13px}}
 
@@ -88,6 +89,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
         <button id="sigGo" type="button" aria-pressed="false" hidden title="Laissez votre signature sur un mur, hors des œuvres"><span aria-hidden="true">✍</span> Signer un mur</button>
       </div>
     </div>
+    <button id="selfie" type="button" aria-haspopup="dialog"><span aria-hidden="true">📷</span> <span>Mon portrait</span></button>
     <button id="acct" type="button" aria-haspopup="dialog"><span aria-hidden="true">◉</span> <span id="acctL">Se connecter</span></button>
     <div id="crowd" role="status" aria-live="polite"><span class="live"></span><span><b id="nNow">1</b> <span id="nNowL">visiteur</span> <span id="nWhere">ici</span></span><span class="day" id="nDay"></span></div>
   </div>
@@ -2056,6 +2058,7 @@ function setUser(u, isAdm) {
   $('acctL').textContent = u ? label(u) : 'Se connecter';
   $('acct').classList.toggle('on', !!u);
   $('depot').hidden = !admin;
+  $('selfie').hidden = admin;
   pic = null; picLeft = 5; picFor = null;
   if (u) { loadFavs(); loadPic(); } else { favs = []; paintFav(); if (anonId()) loadPic(); else invitePortrait(); }
   document.dispatchEvent(new Event('compte-change'));
@@ -2089,6 +2092,7 @@ function setMode(m) {
 }
 function openDlg(m) { setMode(m || (user ? 'me' : 'login')); say($('cpM'), ''); if (!dlg.open) dlg.showModal(); }
 $('acct').onclick = () => openDlg();
+$('selfie').onclick = () => { openDlg(user ? 'me' : 'login'); const a = $('cpAv'); if (a) requestAnimationFrame(() => a.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); };
 $('cpX').onclick = () => dlg.close();
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 $('tIn').onclick = () => { setMode('login'); say($('cpM'), ''); };
@@ -2142,7 +2146,7 @@ function avFetch(url, opts = {}) {
 function invitePortrait() {
   if (admin) return;
   try { if (sessionStorage.getItem('mn-invite')) return; sessionStorage.setItem('mn-invite', '1'); } catch { return; }
-  setTimeout(() => { if (!pic && !dlg.open) toast('💡 Facultatif : créez votre portrait depuis le bouton ◉ en haut de l’écran pour être reconnaissable dans la salle.'); }, 8000);
+  setTimeout(() => { if (!pic && !dlg.open) toast('💡 Envie d’avoir votre visage dans la salle ? Touchez « 📷 Mon portrait » en haut : un selfie suffit, sans compte.'); }, 8000);
 }
 async function loadPic() {
   const who = user ? 'user' : 'anon';
