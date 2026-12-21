@@ -337,6 +337,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <p class="lead full" style="margin:0">Posez au sol des éléments de décor (12 au maximum par espace). Les visiteurs les contournent.</p>
         <div class="row full" id="accAdd" style="gap:6px;flex-wrap:wrap"></div>
         <div class="full" id="accList" style="display:grid;gap:10px"></div>
+        <div class="full" id="accCV" style="display:grid;gap:6px"></div>
       </fieldset>
         <input type="checkbox" id="lgOn" hidden>
         <label>Mur<select id="lgMur"><option value="gauche">Mur de gauche</option><option value="droite">Mur de droite</option><option value="fond">Mur du fond</option><option value="entree">Mur d'entrée</option></select></label>
@@ -599,7 +600,7 @@ function renderDeco() {
   renderPlace();
   renderPl();
   { const l = deco.logo = { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, ...(deco.logo || {}) };
-    $('lgOn').checked = l.on; renderLgWhere(); renderDj(); renderAcc(); $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille; $('lgRe').value = l.recul || 0; { const c = l.couleur || 'origine', known = [...$('lgCol').options].some(o => o.value === c); $('lgCol').value = known ? c : 'perso'; $('lgColPL').hidden = known; if (!known) $('lgColP').value = c; } $('lgReV').textContent = (l.recul || 0) ? (l.recul || 0) + ' cm' : 'contre le mur';
+    $('lgOn').checked = l.on; renderLgWhere(); renderDj(); renderAcc(); renderAccCV(); $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille; $('lgRe').value = l.recul || 0; { const c = l.couleur || 'origine', known = [...$('lgCol').options].some(o => o.value === c); $('lgCol').value = known ? c : 'perso'; $('lgColPL').hidden = known; if (!known) $('lgColP').value = c; } $('lgReV').textContent = (l.recul || 0) ? (l.recul || 0) + ' cm' : 'contre le mur';
     $('lgPosV').textContent = l.pos + ' %'; $('lgRotV').textContent = l.rot + '°'; $('lgTaV').textContent = l.taille + ' %'; }
   { const sp = $('dSpace').value, x = sals.find(y => y.id === sp), dp = $('dPorte'); $('lPorteD').hidden = !x;
     if (x) { dp.replaceChildren(...imgOptions(x.porte || '', 'Porte néon simple')); dp.value = x.porte || '';
@@ -707,9 +708,17 @@ function renderAcc() {
     return el('div', { style: 'display:grid;gap:6px;padding:10px;border:1px solid #ffffff22;border-radius:10px' }, ...kids); }),
     ...(L.length > 1 ? [accCopie(L, 'Copier tous ces accessoires dans d\'autres espaces…')] : []));
 }
+// Accessoires déjà posés dans les salles CV (elles n'ont pas de réglage de décor propre) : liste et retrait
+function renderAccCV() {
+  const acc = (state.decor && state.decor.accCV) || {}, rows = [];
+  for (const [k, nom] of CV_LOGO) (acc[k] || []).forEach((a, i) => { const b = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' });
+    b.onclick = async () => { const A = { ...acc, [k]: acc[k].filter((_, j) => j !== i) }; try { const r = await send('decor', 'PUT', { ...DECOR0, ...(state.decor || {}), ...(!$('dSpace').value ? deco : {}), accCV: A }); state.decor = { ...r.decor }; if (!$('dSpace').value) { deco.accCV = r.decor.accCV; saved = { ...saved, accCV: r.decor.accCV }; } renderAccCV(); } catch (e) { alert(e.message); } };
+    rows.push(el('div', { className: 'row', style: 'justify-content:space-between;gap:8px' }, el('span', { textContent: 'Salle ' + nom + ' — ' + ((ACC[a.t] || [])[0] || '') + ' ' + ((ACC[a.t] || [])[1] || a.t) + (a.texte ? ' « ' + a.texte + ' »' : '') }), b)); });
+  $('accCV').replaceChildren(...(rows.length ? [el('b', { textContent: 'Dans les salles CV' }), ...rows] : []));
+}
 // Copie d'un ou plusieurs accessoires dans les espaces cochés (ajoutés à leurs accessoires, enregistrés aussitôt)
 function accCopie(items, titre) {
-  const cur = $('dSpace').value, spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, 'Salle : ' + x.nom])].filter(([id]) => id !== cur);
+  const cur = $('dSpace').value, spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, 'Salle : ' + x.nom]), ...CV_LOGO.map(([k, nom]) => ['cv:' + k, 'Salle ' + nom])].filter(([id]) => id !== cur);
   const boxes = spaces.map(([id, nom]) => { const i = el('input', { type: 'checkbox' }); i.dataset.id = id; return el('label', { className: 'chk' }, i, el('span', { textContent: nom })); });
   const m = el('p', { className: 'msg', role: 'status' }), go = el('button', { type: 'button', className: 'sm', textContent: 'Ajouter dans les espaces cochés' });
   go.onclick = async () => {
@@ -717,6 +726,15 @@ function accCopie(items, titre) {
     if (!ids.length) { say(m, 'Cochez au moins un espace.', 'err'); return; }
     go.disabled = true; let ok = 0; const pleins = [];
     for (const id of ids) {
+      if (id.startsWith('cv:')) { // salles CV : rangées dans le décor du hall
+        const k = id.slice(3), hall = $('dSpace').value ? { ...DECOR0, ...(state.decor || {}) } : deco, acc = { ...(hall.accCV || {}) }, L = [...(acc[k] || [])];
+        if (L.length + items.length > 12) { pleins.push((spaces.find(x => x[0] === id) || [, id])[1]); continue; }
+        acc[k] = [...L, ...items.map(a => ({ ...a }))];
+        if (!$('dSpace').value) { deco.accCV = acc; pushDeco(); }
+        try { const r = await send('decor', 'PUT', { ...hall, accCV: acc }); state.decor = { ...r.decor }; if (!$('dSpace').value) { saved = { ...saved, accCV: r.decor.accCV }; deco.accCV = r.decor.accCV; } ok++; renderAccCV(); }
+        catch (e) { say(m, e.message, 'err'); go.disabled = false; return; }
+        continue;
+      }
       const d = { ...DECOR0, ...spaceDecor(id) }, L = [...(d.accessoires || [])];
       if (L.length + items.length > 12) { pleins.push((spaces.find(x => x[0] === id) || [, id])[1]); continue; }
       d.accessoires = [...L, ...items.map(a => ({ ...a }))];
