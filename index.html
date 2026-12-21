@@ -698,7 +698,8 @@ function buildAcc(list){if(room.accG){S.remove(room.accG);room.accG.traverse(o=>
 function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.poses=[];g.userData.vin=[];const r0=room;
  // Reflet sur le sol ciré : copie inversée de la cabine, des disques et du panda, tenue à jour à chaque image
  const rr=new THREE.Group();rr.visible=false;room.reflGrp.add(rr);room.djR=rr;const pairs=g.userData.mir=[];
- const mir=(o,par)=>{const c=o.clone();c.traverse(x=>x.renderOrder=-2);(par||rr).add(c);pairs.push([o,c]);return c};
+ // Reflet : matériaux propres au reflet, pour que les glitchs du DJ ne fassent pas clignoter le sol
+ const mir=(o,par)=>{const c=o.clone();c.traverse(x=>{x.renderOrder=-2;if(x.material)x.material=Array.isArray(x.material)?x.material.map(m=>m.clone()):x.material.clone()});(par||rr).add(c);pairs.push([o,c]);return c};
  const sh=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.4,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.scale.set(1.25,.55,1);sh.position.y=.004;g.add(sh);
  const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(glowTex()),color:0xff2d95,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));glow.position.set(0,1.45,-1.0);g.add(glow);
  // Cabine en volume : meuble sombre liseré de néon, deux platines blanches comme le dessin, table de mixage, vinyles qui tournent
@@ -732,7 +733,7 @@ function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.pose
   // dos : silhouette sombre très proche, pour une tranche fine et douce au lieu d'un empilement de couches
   {const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:sil,alphaTest:.5,side:THREE.DoubleSide,color:0x2a272e,toneMapped:false}));m.position.z=-.012;pose.add(m)}
   const front=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,toneMapped:false,color:0xf2efe9,side:THREE.DoubleSide}));front.position.z=.002;pose.add(front);
-  g.userData.pg.add(pose);g.userData.poses[v-1]=pose;(g.userData.pm||(g.userData.pm=[]))[v-1]=mir(pose,pgc);dirty=true};
+  g.userData.pg.add(pose);g.userData.poses[v-1]=pose;/* pas de reflet du panda : caché par la cabine, il clignotait seul sous le desk */dirty=true};
  // Pose « patte levée » : le dessin de la patte levée, où l'autre bras est remplacé par celui du corps principal (le long du corps, sous la manche).
  // Les deux dessins viennent du même original et se superposent au pixel près ; la zone du bras est fondue en douceur.
  const withArm=(c4,c5)=>{const [o,x]=cv(c4.w,c4.h);x.drawImage(c4.c,0,0);const [m,mg]=cv(c4.w,c4.h),f=c4.iw/768,P=c4.pad||0;
