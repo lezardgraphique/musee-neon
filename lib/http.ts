@@ -70,7 +70,7 @@ export async function purgeLimites() {
     const now = Date.now();
     await Promise.all(
       blobs.map((b) => {
-        const m = /^(?:portrait|contact)-(\d{4}-\d{2}-\d{2})(?:T(\d{2}))?-/.exec(b.key);
+        const m = /^(?:portrait|contact|avis)-(\d{4}-\d{2}-\d{2})(?:T(\d{2}))?-/.exec(b.key);
         if (!m) return null;
         const t = Date.parse(`${m[1]}T${m[2] ?? "00"}:00:00Z`);
         return now - t > 48 * 3600 * 1000 ? lim.delete(b.key).catch(() => {}) : null;

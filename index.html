@@ -15,6 +15,7 @@ button,label.btn{font:inherit;color:var(--ink);background:var(--panel);border:1p
 button:hover,label.btn:hover{border-color:var(--pink);box-shadow:0 0 14px rgba(255,45,149,.55)}
 button:focus-visible,label.btn:focus-within{outline:2px solid var(--cyan);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html.safe .live,html.safe #vern.live,html.safe #cpt .pic.busy,html.safe #crowd .live{animation:none!important}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -60,12 +61,33 @@ h1{margin:0;font:400 clamp(26px,6vw,44px)/1.05 "Monoton",sans-serif;color:#ffd6e
 #crowd .day{color:#a99fce}
 @keyframes pulse{50%{opacity:.35}}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:#c9c0e8}
+#entry{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(4,3,8,.92)}
+#entry .box{max-width:460px;width:100%;background:#0e0c18;border:1px solid rgba(255,45,149,.5);border-radius:18px;box-shadow:0 0 40px rgba(255,45,149,.2);padding:22px 20px;display:flex;flex-direction:column;gap:12px;text-align:center}
+#entry h2{margin:0;font:400 30px Monoton,sans-serif;color:#ff6ec7;text-shadow:0 0 10px rgba(255,45,149,.6)}
+#entry p{margin:0;color:#c9c0e8;font-size:15px;line-height:1.5}
+#entry .warn{color:#ffd23f;font-size:14px}
+#entry .hint{color:#8a7fb0;font-size:13px}
+#entry .row{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+#entry .row button{justify-content:center}
+#entry .main{background:var(--pink);color:#07060c;border-color:var(--pink);font-weight:600}
 a.btn{font:inherit;color:#07060c;background:var(--pink);border:1px solid var(--pink);border-radius:999px;min-height:44px;padding:0 18px;display:inline-flex;align-items:center;font-weight:600;text-decoration:none;box-shadow:0 0 14px rgba(255,45,149,.55)}
 a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 #toast{position:fixed;left:50%;top:92px;transform:translate(-50%,-8px);padding:8px 16px;border-radius:999px;background:var(--panel);border:1px solid rgba(34,228,255,.5);font-size:14px;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
 <div id="load">Ouverture du musée…</div>
+<div id="entry" hidden role="dialog" aria-labelledby="entryT" aria-modal="true">
+  <div class="box">
+    <h2 id="entryT">Musée néon</h2>
+    <p>Ce musée joue sur les néons, les reflets et quelques effets lumineux animés.</p>
+    <p class="warn">En cas d'épilepsie photosensible ou de gêne visuelle, le mode sans flash coupe les clignotements, les pulsations au rythme de la musique et les scintillements.</p>
+    <div class="row">
+      <button type="button" id="entryNormal" class="main">Entrer dans le musée</button>
+      <button type="button" id="entrySafe">Entrer en mode sans flash</button>
+    </div>
+    <p class="hint">Vous pourrez changer à tout moment depuis le menu « Plus ».</p>
+  </div>
+</div>
 <canvas id="scene" aria-label="Salle du musée virtuel en 3D"></canvas>
 <div id="vig" aria-hidden="true"></div><div id="fade" aria-hidden="true"><span id="fadeN"></span></div>
 <header>
@@ -86,6 +108,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
         <button id="plB" type="button" aria-expanded="false" aria-controls="plP" hidden><span aria-hidden="true">🎧</span> Playlist</button>
         <a id="depot" class="btn" href="/admin" hidden>＋ Accrocher un tableau</a>
         <button id="loBtn" type="button" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Livre d'or</button>
+        <button id="safeB" type="button" aria-pressed="false" title="Coupe les clignotements, pulsations et scintillements lumineux"><span aria-hidden="true">🛡️</span> <span class="lbl">Mode sans flash</span></button>
         <button id="sigGo" type="button" aria-pressed="false" hidden title="Laissez votre signature sur un mur, hors des œuvres"><span aria-hidden="true">✍</span> Signer un mur</button>
       </div>
     </div>
@@ -272,11 +295,11 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
   <div class="in">
     <div class="top"><div><h2 id="avT"></h2><p id="avS" style="margin:2px 0 0;color:#a99fce;font-size:14px"></p></div><button class="x" type="button" id="avX" aria-label="Fermer">✕</button></div>
     <ul id="avL"></ul>
-    <div id="avNeed" class="need" hidden><p>Créez un compte gratuit ou connectez-vous pour noter les œuvres et laisser un avis signé de votre nom.</p><button type="button" class="send" id="avLogin">Se connecter ou créer un compte</button></div>
     <form id="avF" novalidate>
       <fieldset class="rate" id="avR"><legend>Votre note</legend></fieldset>
-      <p id="avWho" class="who"></p>
+      <label>Votre prénom ou pseudo (facultatif)<input type="text" name="name" maxlength="60" autocomplete="nickname"></label>
       <label>Votre commentaire (facultatif)<textarea name="body" maxlength="800"></textarea></label>
+      <p id="avWho" class="who"></p>
       <label class="hp" aria-hidden="true">Site web<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
       <p class="msg" id="avM" role="status"></p>
       <button class="send" type="submit">Envoyer mon avis</button>
@@ -291,6 +314,14 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
 <script>
 {
 const $=id=>document.getElementById(id);
+// ---------- Mode sans flash (épilepsie, gêne visuelle) : coupe clignotements, pulsations au rythme et scintillements ----------
+let SAFE=(()=>{try{const v=localStorage.getItem('mn-safe');if(v==='1')return true;if(v==='0')return false}catch(e){}return matchMedia('(prefers-reduced-motion:reduce)').matches})();
+function applySafe(){document.documentElement.classList.toggle('safe',SAFE);const b=$('safeB');if(b){b.setAttribute('aria-pressed',SAFE?'true':'false');const l=b.querySelector('.lbl');if(l)l.textContent=SAFE?'Flashs coupés':'Mode sans flash'}}
+function setSafe(v){SAFE=!!v;try{localStorage.setItem('mn-safe',SAFE?'1':'0')}catch(e){}applySafe();try{dirty=true}catch(e){}}
+applySafe();
+(function(){const e=$('entry');if(!e)return;const apercu=new URLSearchParams(location.search).has('apercu');let chosen=false;try{chosen=localStorage.getItem('mn-safe')!=null}catch(err){}
+ if(apercu||chosen){e.hidden=true}else{e.hidden=false;$('entryNormal').onclick=()=>{setSafe(false);e.hidden=true};$('entrySafe').onclick=()=>{setSafe(true);e.hidden=true}}})();
+if($('safeB'))$('safeB').onclick=()=>setSafe(!SAFE);
 const PINK=0xff2d95,CYAN=0x22e4ff;
 const W=12,H=5,STEP=6,EYE=1.65,CENTER=1.6,ZS=6,RAD=.38;
 const PH='Photographie',DR='Dessin';
@@ -755,7 +786,7 @@ function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const
  const dt=Math.max(0,Math.min(.1,(now-(g.userData.tn||now))/1000));g.userData.tn=now;
  // Musique en cours : vos morceaux avec le son activé, ou le lecteur Deezer/Spotify/YouTube/SoundCloud ouvert (on ne peut pas lire son état depuis le musée)
  // Rythme : vos morceaux sont analysés en direct (temps forts des basses) ; un lecteur en ligne suit le tempo réglé pour la playlist
- const BTx=window.__beat&&window.__beat(),emb=!$('plP').hidden&&!!$('plF').querySelector('iframe'),on=!!BTx||emb||(window.__sonOn&&window.__sonOn()&&window.__hasTracks&&window.__hasTracks());
+ const BTx=window.__beat&&window.__beat(),emb=!$('plP').hidden&&!!$('plF').querySelector('iframe'),on=!SAFE&&(!!BTx||emb||(window.__sonOn&&window.__sonOn()&&window.__hasTracks&&window.__hasTracks()));
  let bc,ph,lvl=1;if(BTx){if(BTx.last!==g.userData.bl){g.userData.bl=BTx.last;g.userData.bc=(g.userData.bc||0)+1;g.userData.beatNew=true}bc=g.userData.bc||0;ph=Math.min(1,(now-BTx.last)/1000/BTx.per);lvl=.35+BTx.lvl}
  else{const pl0=room.d&&room.d.playlist,beat=on?60/((pl0&&pl0.bpm)||100):2.6,bt=now/1000/beat;bc=Math.floor(bt);ph=bt%1;if(bc!==g.userData.bc){g.userData.bc=bc;g.userData.beatNew=true}}
  // Sur 16 temps : crossfader (0-3), boutons (4-7), scratch sur le disque de droite (8-11), patte levée (14-15)
@@ -1255,7 +1286,7 @@ function mailyAnim(now){if(!maily||!maily.g.parent)return false;const g=maily.g,
  return true}
 function mailyBubble(){const b=$('mailyB');b.hidden=false;clearTimeout(mailyBubble.t);mailyBubble.t=setTimeout(()=>{b.hidden=true},9000)}
 $('mailyX').onclick=()=>{$('mailyB').hidden=true};
-$('pandaX').onclick=()=>{$('pandaB').hidden=true;try{speechSynthesis.cancel()}catch(e){}};$('pandaTour').onclick=()=>{$('pandaB').hidden=true;$('tour').click()};
+$('pandaX').onclick=()=>{$('pandaB').hidden=true;};$('pandaTour').onclick=()=>{$('pandaB').hidden=true;$('tour').click()};
 // ---- Signatures des visiteurs sur les murs, hors des œuvres ----
 // Mode signature : on touche un endroit libre du mur, on dessine sa signature, elle est peinte au néon (après validation de l'artiste si elle l'a demandé)
 let SIGS=[],SIGCFG={on:false,moderation:true},sigMode=false,sigSpot=null,sigGhost=null,sigHT=0;
@@ -1485,9 +1516,9 @@ function glitchMesh(m,on,amp){const gh=ghosts(m);if(!gh)return;const bx=m.userDa
  if(on){const op=m.material.opacity*(.35+Math.random()*.35);m.position.x=bx+(Math.random()-.5)*amp;gh[0].position.x=-(.012+Math.random()*.03)*amp*20;gh[1].position.x=(.012+Math.random()*.03)*amp*20;gh[0].position.y=(Math.random()-.5)*amp*.4;
   gh.forEach(g=>{g.material.opacity=op;g.visible=m.visible});m.material.color.setScalar(Math.random()<.3?1.35:.95)}
  else if(m.position.x!==bx||gh[0].material.opacity){m.position.x=bx;gh.forEach(g=>g.material.opacity=0);m.material.color.set(0xf2efe9)}}
-function glitchAll(now){if(!HOLO())return false;let need=false;
- for(const v of staff){if(!v.bb||v.style!=='panda')continue;const on=glitchK(v.bb,now);for(const m of [v.corps,v.salut])if(m)glitchMesh(m,on&&m.material.opacity>.05,.05);need=need||on||v.bb.userData.wasOn;v.bb.userData.wasOn=on}
- const g=room&&room.djG;if(g&&g.visible&&g.userData.poses[0]){const on=glitchK(g,now);for(const P of g.userData.poses)if(P)P.children.forEach(m=>{if(m.isMesh&&m.material&&m.material.map&&!m.userData.isGhost){if(!m.userData.gh){ghosts(m);m.userData.gh&&m.userData.gh.forEach(x=>x.userData.isGhost=true);m.userData.c0=m.material.color.getHex()}glitchMesh(m,on,.06);if(!on)m.material.color.setHex(m.userData.c0)}});need=need||on||g.userData.wasOn;g.userData.wasOn=on}
+function glitchAll(now){const off=!HOLO()||SAFE;let need=false;
+ for(const v of staff){if(!v.bb||v.style!=='panda')continue;const on=!off&&glitchK(v.bb,now);for(const m of [v.corps,v.salut])if(m)glitchMesh(m,on&&m.material.opacity>.05,.05);need=need||on||v.bb.userData.wasOn;v.bb.userData.wasOn=on}
+ const g=room&&room.djG;if(g&&g.visible&&g.userData.poses[0]){const on=!off&&glitchK(g,now);for(const P of g.userData.poses)if(P)P.children.forEach(m=>{if(m.isMesh&&m.material&&m.material.map&&!m.userData.isGhost){if(!m.userData.gh){ghosts(m);m.userData.gh&&m.userData.gh.forEach(x=>x.userData.isGhost=true);m.userData.c0=m.material.color.getHex()}glitchMesh(m,on,.06);if(!on)m.material.color.setHex(m.userData.c0)}});need=need||on||g.userData.wasOn;g.userData.wasOn=on}
  return need}
 // ---- Pandas qui parlent : touché, un panda explique où l'on est et comment visiter ; il propose son aide au visiteur qui semble perdu ----
 const PAROLE=()=>accueil.parole!==false;
@@ -1496,8 +1527,7 @@ function pandaSay(full){const b=$('pandaB');if(!b)return;const nom=SALLE?SALLE.n
    :`Bienvenue au Musée néon ! Touchez le sol pour avancer et une porte pour entrer dans un espace. Je vous conseille de commencer par le CV, puis de suivre le fil jusqu'à la Galerie.`)
    :`Besoin d'un coup de patte ? Touchez-moi, je vous explique comment visiter.`;
  $('pandaT').textContent=txt;$('pandaTour').hidden=!full||!$('tour')||$('tour').hidden;b.hidden=false;clearTimeout(pandaSay.t);pandaSay.t=setTimeout(()=>{b.hidden=true},full?16000:8000);
- // À voix haute seulement si le visiteur a activé le son
- if(full&&$('sonB')&&$('sonB').getAttribute('aria-pressed')==='true'&&'speechSynthesis' in window){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='fr-FR';u.pitch=1.25;u.rate=1.02;const vx=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang));if(vx)u.voice=vx;speechSynthesis.speak(u)}catch(e){}}}
+}
 function pandaHit(e){if(!PAROLE())return null;const L=[];for(const v of staff)if(v.bb&&v.style==='panda')L.push(...[v.corps,v.salut].filter(m=>m&&m.material.opacity>.3));if(!L.length)return null;
  v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);return ray.intersectObjects(L,false).length?true:null}
 // Visiteur immobile depuis un moment près d'un panda : il lui propose son aide (une fois par espace)
@@ -1677,34 +1707,32 @@ function paint(h){avR.querySelectorAll('label').forEach((l,i)=>l.classList.toggl
 async function openAvis(){if(curI<0)return;stopAuto();const f=frames[curI];avKey=f.w.key;$('avT').textContent=f.w.t;const r=ratings[avKey];
  $('avS').textContent=r&&r.n?`Note moyenne ${fr(r.avg)}/5 sur ${r.n} avis`:'Soyez le premier à donner votre avis';
  const ul=$('avL');ul.replaceChildren();const ld=document.createElement('li');ld.textContent='Chargement des avis…';ul.append(ld);
- avF.reset();rate=0;paint();$('avM').textContent='';$('avM').className='msg';const who=window.compte&&window.compte.user;avF.hidden=!who;$('avNeed').hidden=!!who;$('avWho').textContent=who?'Avis signé : '+who.label:'';avis.showModal();
+ avF.reset();rate=0;paint();$('avM').textContent='';$('avM').className='msg';try{const nm=localStorage.getItem('mn-nom');if(nm)avF.name.value=nm;}catch(e){}$('avWho').textContent='Votre avis sera publié après validation par l\'artiste.';avis.showModal();
  try{const res=await fetch('/api/comments?key='+encodeURIComponent(avKey));const d=await res.json();if(avKey!==f.w.key)return;ul.replaceChildren();
   (d.comments||[]).forEach(c=>{const li=document.createElement('li'),h=document.createElement('div'),st=document.createElement('span'),w=document.createElement('span');st.className='stars';st.textContent=starStr(c.rating);st.setAttribute('aria-label',c.rating+' sur 5');
    w.className='who';w.textContent=' · '+(c.name||'Anonyme')+' · '+new Date(c.createdAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});h.append(st,w);li.append(h);
    if(c.body){const p=document.createElement('p');p.textContent=c.body;li.append(p)}ul.append(li)});
   if(!ul.children.length){const li=document.createElement('li');li.textContent='Aucun avis publié pour l\'instant.';ul.append(li)}}
  catch(e){ul.replaceChildren();const li=document.createElement('li');li.textContent='Les avis ne sont pas disponibles pour le moment.';ul.append(li)}}
-$('openAvis').onclick=openAvis;$('avLogin').onclick=()=>{avis.close();window.compte&&window.compte.open()};$('avX').onclick=()=>avis.close();
+$('openAvis').onclick=openAvis;$('avX').onclick=()=>avis.close();
 avis.addEventListener('click',e=>{if(e.target===avis)avis.close()});
 avF.addEventListener('submit',async e=>{e.preventDefault();const m=$('avM'),fd=new FormData(avF);
  if(!rate){m.className='msg err';m.textContent='Choisissez une note de 1 à 5 étoiles.';avR.querySelector('input').focus();return}
  const btn=avF.querySelector('.send');btn.disabled=true;m.className='msg';m.textContent='Envoi…';
- try{const f=frames.find(x=>x.w.key===avKey);const res=await fetch('/api/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:avKey,title:f?f.w.t:'',rating:rate,body:fd.get('body'),website:fd.get('website')})});
-  if(res.status===401){avis.close();window.compte&&window.compte.open();throw new Error('Connectez-vous pour laisser un avis.')}
+ const nom=(fd.get('name')||'').toString().trim();try{if(nom)localStorage.setItem('mn-nom',nom.slice(0,60));}catch(e){}
+ try{const f=frames.find(x=>x.w.key===avKey);const res=await fetch('/api/comments',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({key:avKey,title:f?f.w.t:'',name:nom,rating:rate,body:fd.get('body'),website:fd.get('website')})});
   const d=await res.json().catch(()=>({}));if(!res.ok)throw new Error(d.error||'Envoi impossible');
   m.className='msg ok';m.textContent='Merci ! Votre avis apparaîtra après validation par l\'artiste.';avF.reset();rate=0;paint()}
  catch(err){m.className='msg err';m.textContent=err.message||'Envoi impossible, réessayez.'}finally{btn.disabled=false}});
 
-// ---------- Audioguide : la voix de l'artiste si elle est enregistrée, sinon une voix de synthèse ----------
+// ---------- Audioguide : uniquement la voix enregistrée par l'artiste (aucune voix de synthèse) ----------
 const ecB=$('ecouter');let guideA=null;
-function stopGuide(){if(guideA){guideA.pause();guideA=null}try{speechSynthesis.cancel()}catch(e){}ecB.setAttribute('aria-pressed','false');ecB.textContent='▶ Écouter'}
+function stopGuide(){if(guideA){guideA.pause();guideA=null}ecB.setAttribute('aria-pressed','false');ecB.textContent='▶ Écouter'}
 function playGuide(){if(curI<0)return;const f=frames[curI],w=f.w;if(ecB.getAttribute('aria-pressed')==='true'){stopGuide();return}stopGuide();
  const on=()=>{ecB.setAttribute('aria-pressed','true');ecB.textContent='■ Arrêter'};
  if(w.audio){guideA=new Audio(w.audio);guideA.onended=stopGuide;guideA.play().then(on).catch(()=>{stopGuide();toast('Lecture impossible pour le moment')});return}
- if(!('speechSynthesis' in window)){toast('La lecture vocale n\'est pas disponible sur ce navigateur');return}
- const u=new SpeechSynthesisUtterance([w.t,w.tech,w.desc].filter(Boolean).join('. ')+'.');u.lang='fr-FR';u.rate=.95;
- const v=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang));if(v)u.voice=v;u.onend=stopGuide;speechSynthesis.speak(u);on()}
-ecB.onclick=playGuide;document.addEventListener('oeuvre',e=>{$('openAvis').hidden=/^cv-/.test(e.detail&&e.detail.key||'');stopGuide();if(curI>=0){const w=frames[curI].w;ecB.hidden=!w.audio&&!w.desc&&!('speechSynthesis' in window);$('zoomB').hidden=!w.src}});
+}
+ecB.onclick=playGuide;document.addEventListener('oeuvre',e=>{$('openAvis').hidden=/^cv-/.test(e.detail&&e.detail.key||'');stopGuide();if(curI>=0){const w=frames[curI].w;ecB.hidden=!w.audio;$('zoomB').hidden=!w.src}});
 const _hide=hide;hide=function(){stopGuide();_hide()};
 
 // ---------- Regarder de près : l'œuvre en plein écran, zoom et déplacement ; esquisse à côté si l'artiste l'a liée ----------
@@ -1989,6 +2017,8 @@ manifest().then(list=>{const real=!!list,all=list||SAMPLES;
 #cpt .msg{margin:0;font-size:14px;min-height:1.4em}#cpt .msg.ok{color:#3dff9a}#cpt .msg.err{color:#ff8fb8}
 #cpAv{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)}#cpt #cpAnon{gap:8px}
 #cpt h3{margin:4px 0 0;font-size:16px}
+#cpFavBox{padding-top:12px;border-top:1px solid rgba(255,255,255,.1)}
+#cpArtist{align-self:flex-start;margin-top:4px;color:#a99fce}
 #cpt ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:30vh;overflow:auto}
 #cpt li button{width:100%;justify-content:space-between;border-color:rgba(255,45,149,.35);font-size:15px;text-align:left}
 #cpt .empty{color:#a99fce;font-size:14px;margin:0}
@@ -2008,7 +2038,6 @@ manifest().then(list=>{const real=!!list,all=list||SAMPLES;
 <dialog id="cpt" aria-labelledby="cpT">
   <div class="in">
     <div class="top"><div><h2 id="cpT">Mon compte</h2><p class="lead" id="cpS"></p></div><button class="x" type="button" id="cpX" aria-label="Fermer">✕</button></div>
-    <div class="tabs" id="cpTabs"><button type="button" id="tIn" aria-pressed="true">Se connecter</button><button type="button" id="tUp" aria-pressed="false">Créer un compte</button></div>
     <form id="cpF" novalidate>
       <label id="cpN">Prénom ou pseudo (affiché sur vos avis)<input name="name" maxlength="60" autocomplete="nickname"></label>
       <label id="cpE">E-mail<input type="email" name="email" autocomplete="username"></label>
@@ -2016,6 +2045,7 @@ manifest().then(list=>{const real=!!list,all=list||SAMPLES;
       <p class="msg" id="cpM" role="status"></p>
       <button class="main" type="submit" id="cpB">Se connecter</button>
       <button class="lnk" type="button" id="cpForgot">Mot de passe oublié ?</button>
+      <button class="lnk" type="button" id="cpBack" hidden>‹ Retour</button>
     </form>
     <div class="admin" id="cpAdmin" hidden><span>Espace artiste</span><a class="btn" href="/admin">＋ Accrocher un tableau</a></div>
     <div id="cpAv">
@@ -2036,9 +2066,12 @@ manifest().then(list=>{const real=!!list,all=list||SAMPLES;
       <p class="msg" id="cpPM" role="status"></p>
       <p class="empty" id="cpPN" style="font-size:12px">Votre photo sert seulement à créer le portrait et n'est pas conservée. Seul le portrait est gardé : il est visible des visiteurs présents dans la salle et de l'artiste, dans sa liste des visiteurs venus.</p>
     </div>
-    <div id="cpMe" hidden>
+    <div id="cpFavBox" hidden>
       <h3>Mes œuvres favorites</h3>
       <ul id="cpFav"></ul>
+    </div>
+    <button type="button" class="lnk" id="cpArtist" hidden>Espace artiste →</button>
+    <div id="cpMe" hidden>
       <form id="cpName" style="margin-top:14px"><label>Nom affiché sur vos avis<input name="name" maxlength="60" autocomplete="nickname"></label><div class="row"><button type="submit">Enregistrer</button></div><p class="msg" id="cpNM" role="status"></p></form>
       <div class="row" style="margin-top:10px"><button type="button" id="cpOut">Se déconnecter</button></div>
     </div>
@@ -2055,12 +2088,12 @@ const label = u => u.name || String(u.email || '').split('@')[0];
 
 function setUser(u, isAdm) {
   user = u; admin = !!isAdm; compte.user = u ? { label: label(u) } : null;
-  $('acctL').textContent = u ? label(u) : 'Se connecter';
+  $('acctL').textContent = u ? label(u) : 'Mon espace';
   $('acct').classList.toggle('on', !!u);
   $('depot').hidden = !admin;
   $('selfie').hidden = admin;
   pic = null; picLeft = 5; picFor = null;
-  if (u) { loadFavs(); loadPic(); } else { favs = []; paintFav(); if (anonId()) loadPic(); else invitePortrait(); }
+  loadFavs(); if (u) { loadPic(); } else if (anonId()) { loadPic(); } else { invitePortrait(); }
   document.dispatchEvent(new Event('compte-change'));
 }
 
@@ -2068,35 +2101,37 @@ function setUser(u, isAdm) {
 function setMode(m) {
   mode = m;
   const signed = m === 'me';
-  f.hidden = signed; $('cpMe').hidden = !signed; $('cpTabs').hidden = signed || m === 'forgot' || m === 'recovery';
-  // Portrait : avec un compte, ou sans compte sous le formulaire de connexion
-  $('cpAv').hidden = !(signed || (!user && (m === 'login' || m === 'signup')));
+  const form = m === 'login' || m === 'forgot' || m === 'recovery';
+  const visit = !user && m === 'visitor';
+  f.hidden = !form; $('cpMe').hidden = !signed;
+  // Portrait et favoris : pour le visiteur sans compte (l'artiste n'en a pas l'usage)
+  $('cpAv').hidden = !visit; $('cpFavBox').hidden = !(signed || visit); $('cpArtist').hidden = !visit;
   $('cpAdmin').hidden = !(signed && admin);
-  $('cpAvT').textContent = user ? 'Mon avatar dans le musée' : 'Ou, sans compte : votre portrait d\'avatar';
+  $('cpAvT').textContent = 'Votre portrait d\'avatar';
   $('cpAnon').hidden = !!user;
-  if (!user && !$('cpAv').hidden) { paintPic(); if (!picBusy) say($('cpPM'), ''); if (anonId() && picFor !== 'anon') loadPic(); }
-  $('tIn').setAttribute('aria-pressed', m === 'login'); $('tUp').setAttribute('aria-pressed', m === 'signup');
-  $('cpN').hidden = m !== 'signup'; $('cpE').hidden = m === 'recovery'; $('cpP').hidden = m === 'forgot';
+  if (visit) { paintPic(); if (!picBusy) say($('cpPM'), ''); if (anonId() && picFor !== 'anon') loadPic(); renderFavs(); }
+  $('cpN').hidden = true; $('cpE').hidden = m === 'recovery'; $('cpP').hidden = m === 'forgot';
+  $('cpBack').hidden = !form;
   f.password.autocomplete = m === 'login' ? 'current-password' : 'new-password';
-  $('cpForgot').hidden = m === 'recovery' || m === 'signup';
+  $('cpForgot').hidden = m === 'recovery';
   $('cpForgot').textContent = m === 'forgot' ? 'Retour à la connexion' : 'Mot de passe oublié ?';
   const t = {
-    login: ['Se connecter', 'Vous resterez connecté sur cet appareil.', 'Se connecter'],
-    signup: ['Créer un compte', 'Gratuit : notez les œuvres, laissez des avis signés, gardez vos favoris et créez le portrait de votre avatar.', 'Créer mon compte'],
+    visitor: ['Mon espace', 'Votre portrait et vos œuvres favorites, gardés sur cet appareil.', ''],
+    login: ['Espace artiste', 'Connexion réservée à l\'artiste, pour gérer le musée.', 'Se connecter'],
     forgot: ['Mot de passe oublié', 'Recevez un lien pour choisir un nouveau mot de passe.', 'Envoyer le lien'],
     recovery: ['Nouveau mot de passe', 'Choisissez votre nouveau mot de passe.', 'Enregistrer'],
     me: ['Mon compte', user ? 'Connecté : ' + user.email : '', ''],
   }[m];
   $('cpT').textContent = t[0]; $('cpS').textContent = t[1]; $('cpB').textContent = t[2];
-  if (m === 'me') { paintPic(); if (!picBusy) say($('cpPM'), ''); $('cpName').name.value = label(user); say($('cpNM'), ''); renderFavs(); }
+  if (signed) { $('cpName').name.value = label(user); say($('cpNM'), ''); renderFavs(); }
 }
-function openDlg(m) { setMode(m || (user ? 'me' : 'login')); say($('cpM'), ''); if (!dlg.open) dlg.showModal(); }
+function openDlg(m) { setMode(m || (user ? 'me' : 'visitor')); say($('cpM'), ''); if (!dlg.open) dlg.showModal(); }
 $('acct').onclick = () => openDlg();
-$('selfie').onclick = () => { openDlg(user ? 'me' : 'login'); const a = $('cpAv'); if (a) requestAnimationFrame(() => a.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); };
+$('selfie').onclick = () => { openDlg('visitor'); const a = $('cpAv'); if (a) requestAnimationFrame(() => a.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); };
 $('cpX').onclick = () => dlg.close();
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
-$('tIn').onclick = () => { setMode('login'); say($('cpM'), ''); };
-$('tUp').onclick = () => { setMode('signup'); say($('cpM'), ''); };
+$('cpArtist').onclick = () => { setMode('login'); say($('cpM'), ''); };
+$('cpBack').onclick = () => { setMode(user ? 'me' : 'visitor'); say($('cpM'), ''); };
 $('cpForgot').onclick = () => { setMode(mode === 'forgot' ? 'login' : 'forgot'); say($('cpM'), ''); };
 
 f.addEventListener('submit', async e => {
@@ -2106,11 +2141,6 @@ f.addEventListener('submit', async e => {
   $('cpB').disabled = true; say(m, 'Un instant…');
   try {
     if (mode === 'login') { await login(email, pw); await refresh(); f.reset(); setMode('me'); }
-    else if (mode === 'signup') {
-      const u = await signup(email, pw, { full_name: f.name.value.trim() || email.split('@')[0] });
-      if (u && u.emailVerified) { await refresh(); f.reset(); setMode('me'); }
-      else { setMode('login'); f.email.value = email; f.password.value = ''; say(m, 'Presque fini ! Cliquez sur le lien envoyé à ' + email + ' pour activer votre compte (pensez à regarder dans les indésirables).', 'ok'); }
-    }
     else if (mode === 'forgot') { await requestPasswordRecovery(email); say(m, 'Si un compte existe avec cette adresse, un lien vient d\'être envoyé (regardez aussi dans les indésirables).', 'ok'); }
     else if (mode === 'recovery') { await updateUser({ password: pw }); f.reset(); await refresh(); setMode('me'); say($('cpNM'), 'Mot de passe enregistré.', 'ok'); }
   } catch (err) { say(m, authMessage(err), 'err'); }
@@ -2212,10 +2242,11 @@ $('cpPD').onclick = async () => {
 };
 
 // ---------- Favoris ----------
-async function loadFavs() {
-  try { const r = await authFetch('/api/favorites'); if (r.ok) favs = (await r.json()).favorites || []; } catch {}
-  paintFav(); if (dlg.open && mode === 'me') renderFavs();
+function loadFavs() {
+  try { const v = JSON.parse(localStorage.getItem('mn-favs') || '[]'); favs = Array.isArray(v) ? v : []; } catch { favs = []; }
+  paintFav(); if (dlg.open) renderFavs();
 }
+const saveFavs = () => { try { localStorage.setItem('mn-favs', JSON.stringify(favs.slice(0, 300))); } catch {} };
 function renderFavs() {
   const ul = $('cpFav'); ul.replaceChildren();
   const list = favs.filter(x => !window.musee || window.musee.has(x.key));
@@ -2232,20 +2263,14 @@ function paintFav() {
   const cur = window.musee && window.musee.current(), on = !!(cur && favs.some(x => x.key === cur.key));
   $('fav').setAttribute('aria-pressed', on); $('fav').textContent = on ? '♥ Favori' : '♡ Favori';
 }
-$('fav').onclick = async () => {
+$('fav').onclick = () => {
   const cur = window.musee && window.musee.current(); if (!cur) return;
-  if (!user) { openDlg('signup'); say($('cpM'), 'Créez un compte (ou connectez-vous) pour garder vos œuvres favorites.', ''); return; }
   const on = favs.some(x => x.key === cur.key);
-  favs = on ? favs.filter(x => x.key !== cur.key) : [{ key: cur.key, title: cur.title }, ...favs]; paintFav();
-  try {
-    const r = on ? await authFetch('/api/favorites?key=' + encodeURIComponent(cur.key), { method: 'DELETE' })
-      : await authFetch('/api/favorites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: cur.key, title: cur.title }) });
-    if (r.ok) favs = (await r.json()).favorites || favs; else if (r.status === 401) { setUser(null); openDlg('login'); }
-  } catch {}
-  paintFav();
+  favs = on ? favs.filter(x => x.key !== cur.key) : [{ key: cur.key, title: cur.title }, ...favs];
+  saveFavs(); paintFav(); if (dlg.open) renderFavs();
 };
 document.addEventListener('oeuvre', paintFav);
-document.addEventListener('musee-pret', () => { if (dlg.open && mode === 'me') renderFavs(); });
+document.addEventListener('musee-pret', () => { if (dlg.open) renderFavs(); });
 
 // ---------- Démarrage ----------
 async function refresh() { const u = await currentUser(); setUser(u, u ? await isAdmin(u) : false); return u; }
@@ -2259,7 +2284,6 @@ onAuthChange((ev, u) => { if (ev === 'logout') setUser(null); });
   if (cb && cb.type === 'recovery') openDlg('recovery');
   else if (cb && cb.type === 'confirmation' && u) { openDlg('me'); say($('cpNM'), 'Adresse confirmée : bienvenue ! Votre compte est actif.', 'ok'); }
   else if (cb && cb.type === 'email_change') { openDlg('me'); say($('cpNM'), 'Adresse e-mail mise à jour.', 'ok'); }
-  else if (/[?&]compte=inscription/.test(location.search)) openDlg('signup');
 })();
 </script>
 <style>
