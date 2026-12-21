@@ -652,6 +652,8 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  doors.forEach(p=>p.userData.setCol(d.neonPorte||neon[p.userData.slot]));
  const en=d.enseigne||neon[0],et=d.enseigneTrait||neon[1];room.signCol(en);room.sgA.color.set(en);room.sgB.color.set(et);
  room.np.color.copy(ca);room.nc.color.copy(cb);room.np.intensity=room.nc.intensity=.7*F;
+ // Couleurs/éclats néon « de repos » : point de départ des ondulations au rythme de la musique
+ room.neonBase={pink:room.pinkM.color.clone(),cyan:room.cyanM.color.clone(),ceilA:room.ceilA&&room.ceilA.color.clone(),ceilB:room.ceilB&&room.ceilB.color.clone(),npI:room.np.intensity,ncI:room.nc.intensity};room.__neonOn=false;
  // Esprit musée réaliste : rendu photo (ACES), pas de cônes de lumière visibles, ombres portées plus marquées, léger vignettage.
  // Les œuvres, néons, portes et écrans gardent leurs vraies couleurs (non concernés par le rendu photo).
  const real=d.realiste,tm=real?THREE.ACESFilmicToneMapping:THREE.NoToneMapping;
@@ -1694,6 +1696,20 @@ function tune(dt){if(dt<=0||dt>=.05)return;ema=ema*.95+dt*1000*.05;if(++nf<90)re
  if(np!==pr){pr=np;R.setPixelRatio(pr);size()}}
 // ---------- Boucle : ne redessine que si quelque chose bouge ----------
 let last=performance.now(),bob=0;
+// ---------- Néons au rythme de la musique : la teinte des néons glisse doucement sur les temps, les lumières respirent ----------
+// Rotation de teinte à luminance constante (pas de flashs), amplitude dosée par l'énergie des basses. Rien en mode sans flash.
+let neonAmt=0,neonPhase=0;const _nhsl={},_ncol=new THREE.Color();
+function applyHue(dst,base,rot){base.getHSL(_nhsl);_ncol.setHSL(_nhsl.h+rot,_nhsl.s,_nhsl.l);dst.copy(_ncol)}
+function restoreNeon(B){room.pinkM.color.copy(B.pink);room.cyanM.color.copy(B.cyan);if(B.ceilA)room.ceilA.color.copy(B.ceilA);if(B.ceilB)room.ceilB.color.copy(B.ceilB);room.np.intensity=B.npI;room.nc.intensity=B.ncI}
+function pulseNeon(now,dt){if(!room||!room.neonBase)return false;const B=room.neonBase;
+ const bt=(!SAFE&&window.__beat)?window.__beat():null;const target=bt?Math.min(1,bt.lvl):0;neonAmt+=(target-neonAmt)*.06;
+ if(bt&&bt.last!==room.__nbl){room.__nbl=bt.last;room.__boost=(room.__boost||0)+.10}room.__boost=(room.__boost||0)*.90;
+ neonPhase+=(dt||.016)*.05+(room.__boost||0)*.04;
+ if(neonAmt<.003){if(room.__neonOn){restoreNeon(B);room.__neonOn=false;return true}return false}
+ room.__neonOn=true;const rot=neonPhase*neonAmt,bump=1+neonAmt*.45*(bt?bt.lvl:0);
+ applyHue(room.pinkM.color,B.pink,rot);applyHue(room.cyanM.color,B.cyan,rot);
+ if(B.ceilA)applyHue(room.ceilA.color,B.ceilA,rot);if(B.ceilB)applyHue(room.ceilB.color,B.ceilB,rot);
+ room.np.intensity=B.npI*bump;room.nc.intensity=B.ncI*bump;return true}
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(step(dt))dirty=true;if(animOthers(dt,now/1000))dirty=true;
  for(let k=fades.length-1;k>=0;k--){const m=fades[k];m.opacity=Math.min(1,m.opacity+dt*2.5);if(m.opacity>=1){m.transparent=false;m.needsUpdate=true;fades.splice(k,1)}dirty=true}
@@ -1705,6 +1721,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(now-staffT>50){staffT=now;if(animStaff(now))dirty=true;if(glitchAll(now))dirty=true}
  if(maily&&mailyAnim(now))dirty=true;
  if(djAnim(now))dirty=true; // à chaque image : mouvements réguliers
+ if(pulseNeon(now,dt))dirty=true; // néons au rythme de la musique (coupé en mode sans flash)
  if(dirty)for(const v of staff){const dx=me.x-v.g.position.x,dz=me.z-v.g.position.z,d=Math.hypot(dx,dz),a=angD(Math.atan2(dx,dz)-v.yaw0),t=d<9?Math.max(-1,Math.min(1,a)):0;v.head.rotation.y+=(t-v.head.rotation.y)*.12;v.looks.rotation.y=v.hairG.rotation.y=v.head.rotation.y}
  if(dirty){const sp=path?me.v:Math.hypot(me.vx,me.vz);bob+=dt*sp*3.4;const by=sp>.3?Math.sin(bob)*.018:0;
   C.position.set(me.x,me.eye+by,me.z);C.lookAt(me.x+Math.sin(me.yaw)*Math.cos(me.pitch),me.eye+by+Math.sin(me.pitch),me.z+Math.cos(me.yaw)*Math.cos(me.pitch));
@@ -1936,10 +1953,10 @@ $('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
  window.__sonOn=()=>on;window.__hasTracks=()=>!!music();
  // Rythme du morceau en cours : énergie des basses, détection des temps forts et tempo estimé (pour le DJ panda)
  let beatAn=null;const BT={avg:0,last:0,per:.6,ints:[],lvl:0,buf:null};
- window.__beat=()=>{if(!beatAn||!au||au.paused||!on)return null;const n=performance.now();if(!BT.buf)BT.buf=new Uint8Array(beatAn.frequencyBinCount);beatAn.getByteFrequencyData(BT.buf);
+ window.__beat=()=>{if(!beatAn||!au||au.paused||!on)return null;const n=performance.now();const fr=Math.floor(n);if(BT.frame===fr)return BT.res;if(!BT.buf)BT.buf=new Uint8Array(beatAn.frequencyBinCount);beatAn.getByteFrequencyData(BT.buf);
   const hz=ac.sampleRate/beatAn.fftSize;let e=0,c=0;for(let i=1;i*hz<160;i++){e+=BT.buf[i];c++}e=e/(c||1)/255;BT.lvl+=(e-BT.lvl)*.35;
   const since=(n-BT.last)/1000;if(e>BT.avg*1.18+.04&&e>.22&&since>Math.max(.28,BT.per*.62)){if(since<1.6){BT.ints.push(since);if(BT.ints.length>16)BT.ints.shift();const so=[...BT.ints].sort((a,b)=>a-b);BT.per=so[so.length>>1]}BT.last=n}
-  BT.avg+=(e-BT.avg)*.04;return {last:BT.last,per:BT.per,lvl:Math.min(1,BT.lvl*1.4)}};
+  BT.avg+=(e-BT.avg)*.04;BT.frame=fr;BT.res={last:BT.last,per:BT.per,lvl:Math.min(1,BT.lvl*1.4)};return BT.res};
  // Aperçu de l'artiste : écouter l'espace depuis l'administration
  window.__sonSet=v=>{on=v;paint();if(ensureAc()&&ac.state==='suspended')ac.resume();sync()};
  // Pas du visiteur : un pas tous les 75 cm, au son du sol choisi (bois sourd, béton mat, marbre et damier claquants), dans l'acoustique de la salle
