@@ -653,7 +653,7 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
  const en=d.enseigne||neon[0],et=d.enseigneTrait||neon[1];room.signCol(en);room.sgA.color.set(en);room.sgB.color.set(et);
  room.np.color.copy(ca);room.nc.color.copy(cb);room.np.intensity=room.nc.intensity=.7*F;
  // Couleurs/éclats néon « de repos » : point de départ des ondulations au rythme de la musique
- room.neonBase={pink:room.pinkM.color.clone(),cyan:room.cyanM.color.clone(),ceilA:room.ceilA&&room.ceilA.color.clone(),ceilB:room.ceilB&&room.ceilB.color.clone(),npI:room.np.intensity,ncI:room.nc.intensity,npCol:room.np.color.clone(),ncCol:room.nc.color.clone(),ambCol:room.amb&&room.amb.color.clone()};room.__neonOn=false;
+ room.neonBase={pink:room.pinkM.color.clone(),cyan:room.cyanM.color.clone(),ceilA:room.ceilA&&room.ceilA.color.clone(),ceilB:room.ceilB&&room.ceilB.color.clone(),npI:room.np.intensity,ncI:room.nc.intensity,npCol:room.np.color.clone(),ncCol:room.nc.color.clone(),ambCol:room.amb&&room.amb.color.clone(),hemiCol:room.hemi&&room.hemi.color.clone(),spotCols:(room.spots||[]).map(l=>l.color.clone())};room.__neonOn=false;
  // Esprit musée réaliste : rendu photo (ACES), pas de cônes de lumière visibles, ombres portées plus marquées, léger vignettage.
  // Les œuvres, néons, portes et écrans gardent leurs vraies couleurs (non concernés par le rendu photo).
  const real=d.realiste,tm=real?THREE.ACESFilmicToneMapping:THREE.NoToneMapping;
@@ -1699,21 +1699,29 @@ function tune(dt){if(dt<=0||dt>=.05)return;ema=ema*.95+dt*1000*.05;if(++nf<90)re
 let last=performance.now(),bob=0;
 // ---------- Néons au rythme de la musique : la teinte des néons glisse doucement sur les temps, les lumières respirent ----------
 // Rotation de teinte à luminance constante (pas de flashs), amplitude dosée par l'énergie des basses. Rien en mode sans flash.
-let neonAmt=0,neonPhase=0;const _nhsl={},_ncol=new THREE.Color(),_ncol2=new THREE.Color();
+let neonAmt=0,neonPhase=0;const _nhsl={},_ncol=new THREE.Color(),_hsl2={},_pinkT=new THREE.Color(),_cyanT=new THREE.Color();
 function applyHue(dst,base,rot){base.getHSL(_nhsl);_ncol.setHSL(_nhsl.h+rot,_nhsl.s,_nhsl.l);dst.copy(_ncol)}
-function restoreNeon(B){room.pinkM.color.copy(B.pink);room.cyanM.color.copy(B.cyan);if(B.ceilA)room.ceilA.color.copy(B.ceilA);if(B.ceilB)room.ceilB.color.copy(B.ceilB);room.np.intensity=B.npI;room.nc.intensity=B.ncI;if(B.npCol)room.np.color.copy(B.npCol);if(B.ncCol)room.nc.color.copy(B.ncCol);if(B.ambCol&&room.amb)room.amb.color.copy(B.ambCol)}
+// Décale la teinte en écrivant directement dans « out » (sans tampon partagé) : sert à garder deux cibles en même temps
+function hueShift(out,base,rot){base.getHSL(_hsl2);out.setHSL(_hsl2.h+rot,_hsl2.s,_hsl2.l)}
+function restoreNeon(B){room.pinkM.color.copy(B.pink);room.cyanM.color.copy(B.cyan);if(B.ceilA)room.ceilA.color.copy(B.ceilA);if(B.ceilB)room.ceilB.color.copy(B.ceilB);room.np.intensity=B.npI;room.nc.intensity=B.ncI;if(B.npCol)room.np.color.copy(B.npCol);if(B.ncCol)room.nc.color.copy(B.ncCol);if(B.ambCol&&room.amb)room.amb.color.copy(B.ambCol);if(B.hemiCol&&room.hemi)room.hemi.color.copy(B.hemiCol);if(B.spotCols)for(let i=0;i<room.spots.length;i++)room.spots[i].color.copy(B.spotCols[i])}
 function pulseNeon(now,dt){if(!room||!room.neonBase)return false;const B=room.neonBase;
  const bt=(!SAFE&&window.__beat)?window.__beat():null;const target=bt?Math.min(1,bt.lvl):0;neonAmt+=(target-neonAmt)*.06;
  if(bt&&bt.last!==room.__nbl){room.__nbl=bt.last;room.__boost=(room.__boost||0)+.10}room.__boost=(room.__boost||0)*.90;
  neonPhase+=(dt||.016)*.05+(room.__boost||0)*.04;
  if(neonAmt<.003){if(room.__neonOn){restoreNeon(B);room.__neonOn=false;return true}return false}
  room.__neonOn=true;const rot=neonPhase*neonAmt,bump=1+neonAmt*.45*(bt?bt.lvl:0);
- applyHue(room.pinkM.color,B.pink,rot);applyHue(room.cyanM.color,B.cyan,rot);
+ // Deux couleurs néon saturées (rose et cyan), teinte décalée au rythme : les tubes les portent, la lumière de la salle s'en imprègne
+ hueShift(_pinkT,B.pink,rot);hueShift(_cyanT,B.cyan,rot);
+ room.pinkM.color.copy(_pinkT);room.cyanM.color.copy(_cyanT);
  if(B.ceilA)applyHue(room.ceilA.color,B.ceilA,rot);if(B.ceilB)applyHue(room.ceilB.color,B.ceilB,rot);
- // Toute la salle : la lumière colorée des néons dérive en teinte, l'ambiance se teinte légèrement
- if(B.npCol)applyHue(room.np.color,B.npCol,rot);if(B.ncCol)applyHue(room.nc.color,B.ncCol,rot);
- if(B.ambCol&&room.amb){applyHue(_ncol2,B.ambCol,rot);room.amb.color.copy(B.ambCol).lerp(_ncol2,.4*neonAmt)}
- room.np.intensity=B.npI*bump;room.nc.intensity=B.ncI*bump;return true}
+ // Lumières néon de coin : couleur décalée + léger souffle d'intensité
+ if(B.npCol)room.np.color.copy(_pinkT);if(B.ncCol)room.nc.color.copy(_cyanT);room.np.intensity=B.npI*bump;room.nc.intensity=B.ncI*bump;
+ // Toute la salle : plafonniers et ciel d'ambiance glissent vers la couleur néon → murs, sol et œuvres respirent la couleur
+ const kRoom=.4*neonAmt;
+ if(B.hemiCol&&room.hemi)room.hemi.color.copy(B.hemiCol).lerp(_pinkT,kRoom*.8);
+ if(B.spotCols)for(let i=0;i<room.spots.length;i++)room.spots[i].color.copy(B.spotCols[i]).lerp(i%2?_cyanT:_pinkT,kRoom);
+ if(B.ambCol&&room.amb)room.amb.color.copy(B.ambCol).lerp(_cyanT,.55*neonAmt);
+ return true}
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(step(dt))dirty=true;if(animOthers(dt,now/1000))dirty=true;
  for(let k=fades.length-1;k>=0;k--){const m=fades[k];m.opacity=Math.min(1,m.opacity+dt*2.5);if(m.opacity>=1){m.transparent=false;m.needsUpdate=true;fades.splice(k,1)}dirty=true}
