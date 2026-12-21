@@ -747,8 +747,8 @@ function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.pose
 const DJ_ARM=[[360,650],[420,600],[540,560],[600,545],[650,540],[720,560],[720,800],[600,800],[480,790],[360,780]];
 // Notes de musique au néon qui s'échappent des platines quand le son joue
 function noteTex(ch,col){const k=ch+col;noteTex.c=noteTex.c||{};if(noteTex.c[k])return noteTex.c[k];const [c,x]=cv(128,128);x.font='bold 96px "Segoe UI Symbol","Noto Sans Symbols 2",serif';x.textAlign='center';x.textBaseline='middle';
- x.shadowColor=col;x.shadowBlur=18;x.fillStyle=col;x.fillText(ch,64,68);x.fillText(ch,64,68);x.shadowBlur=4;x.fillStyle="#fff";x.globalAlpha=.6;x.fillText(ch,64,68);return noteTex.c[k]=new THREE.CanvasTexture(c)}
-function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const P=g.userData.poses;if(!P[0])return false;const dx=me.x-g.position.x,dz=me.z-g.position.z;if(Math.hypot(dx,dz)>16)return false;
+ x.shadowColor=col;x.shadowBlur=18;x.fillStyle=col;x.fillText(ch,64,68);x.fillText(ch,64,68);x.shadowBlur=4;x.fillStyle="#fff";x.globalAlpha=.75;x.fillText(ch,64,68);x.globalAlpha=1;x.lineWidth=3;x.strokeStyle="rgba(10,6,20,.55)";x.strokeText(ch,64,68);return noteTex.c[k]=new THREE.CanvasTexture(c)}
+function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const P=g.userData.poses;if(!P[0])return false;const dx=me.x-g.position.x,dz=me.z-g.position.z,dDj=Math.hypot(dx,dz);if(dDj>45)return false;
  const dt=Math.max(0,Math.min(.1,(now-(g.userData.tn||now))/1000));g.userData.tn=now;
  // Musique en cours : vos morceaux avec le son activé, ou le lecteur Deezer/Spotify/YouTube/SoundCloud ouvert (on ne peut pas lire son état depuis le musée)
  // Rythme : vos morceaux sont analysés en direct (temps forts des basses) ; un lecteur en ligne suit le tempo réglé pour la playlist
@@ -771,12 +771,14 @@ function djAnim(now){const g=room&&room.djG;if(!g||!g.visible)return false;const
  const pg=g.userData.pg,want=Math.max(-.75,Math.min(.75,angD(Math.atan2(dx,dz)-g.rotation.y)));pg.rotation.y+=angD(want-pg.rotation.y)*(1-Math.exp(-dt*2.2));pg.rotation.z=0;
  // Notes : une nouvelle à chaque demi-temps, depuis une platine, qui monte en ondulant puis s'efface
  const N=g.userData.notes||(g.userData.notes=[]);const nb=g.userData.beatNew;g.userData.beatNew=false;if(on&&nb&&(scratch||Math.random()<.8)){g.userData.nt=now;
-  const ch=['♪','♫','♬','♩'][Math.random()*4|0],col=['#ff2d95','#22e4ff','#b46bff','#ffd23f'][Math.random()*4|0],side=scratch?1:(Math.random()<.5?-1:1);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:noteTex(ch,col),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
+  const ch=['♪','♫','♬','♩'][Math.random()*4|0],col=['#ff2d95','#22e4ff','#ff5fb8','#ffd23f'][Math.random()*4|0],side=scratch?1:(Math.random()<.5?-1:1);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:noteTex(ch,col),transparent:true,depthWrite:false,toneMapped:false}));
   sp.position.set(side*.62+(Math.random()-.5)*.25,1.12,(Math.random()-.5)*.2);const s0=.24+Math.random()*.1;sp.scale.set(s0,s0,1);sp.userData={t:0,life:1.8+Math.random()*.8,sw:Math.random()*6,vx:(Math.random()-.5)*.18,s0};g.add(sp);N.push(sp)}
  (g.userData.mir||[]).forEach(([o,c])=>{c.visible=o.visible;c.position.copy(o.position);c.rotation.copy(o.rotation);c.scale.copy(o.scale)});
- for(let i=N.length-1;i>=0;i--){const sp=N[i],u=sp.userData;u.t+=dt;const f=u.t/u.life;sp.position.y+=dt*.3;sp.position.x+=dt*u.vx+Math.sin(u.t*3+u.sw)*dt*.12;
-  sp.material.opacity=f<.15?f/.15:Math.max(0,1-(f-.15)/.85);const sc=u.s0*(1+f*.5);sp.scale.set(sc,sc,1);if(f>=1){g.remove(sp);sp.material.dispose();N.splice(i,1)}}
+ // Vues de loin (depuis l'entrée du hall) : les notes grossissent avec la distance pour rester lisibles
+ const nk=Math.max(1,Math.min(5,dDj/4.5));
+ for(let i=N.length-1;i>=0;i--){const sp=N[i],u=sp.userData;u.t+=dt;const f=u.t/u.life;sp.position.y+=dt*.3*(1+(nk-1)*.7);sp.position.x+=dt*u.vx+Math.sin(u.t*3+u.sw)*dt*.12;
+  sp.material.opacity=f<.12?f/.12:f<.55?1:Math.max(0,1-(f-.55)/.45);const sc=u.s0*(1+f*.5)*nk;sp.scale.set(sc,sc,1);if(f>=1){g.remove(sp);sp.material.dispose();N.splice(i,1)}}
  return true}
 addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='decor')applyDecor(e.data.decor);if(e.origin===location.origin&&e.data&&e.data.type==='son'&&window.__sonSet)window.__sonSet(!!e.data.on)});
 function bulbTex(){if(bulbTex.c)return bulbTex.c;const [c,g]=cv(64,64),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.18,'rgba(255,255,255,.85)');gr.addColorStop(.45,'rgba(255,255,255,.25)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return bulbTex.c=new THREE.CanvasTexture(c)}
