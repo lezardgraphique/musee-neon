@@ -6,6 +6,7 @@ import { artworks, comments, favorites, guestbook, guests, museum, profiles, vis
 import { clip, clipText, json, requireAdmin, sha256, wingOf } from "../../lib/http.js";
 import { getDecor, getHabillages, setDecor, setHabillages } from "../../lib/decor.js";
 import { getEcran, setEcran } from "../../lib/ecran.js";
+import { getPlaylists, setPlaylists } from "../../lib/playlists.js";
 import { cleanDate, cleanIntro, getSalles, MAX_SALLES, PORTE_OK, SALLE_ID, setSalles, slug } from "../../lib/salles.js";
 import { deleteMessage, getCV, getCVStats, listMessages, setCV } from "../../lib/cv.js";
 import { ART_KEY, AUDIO_KEY, getAccueil, getExtras, IMG_OK, setAccueil, setExtra } from "../../lib/accueil.js";
@@ -132,7 +133,7 @@ export default async (req: Request) => {
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
     const depotLeft = await importDepot(url.origin).catch(() => 0);
-    const [art, places, pending, published, decor, habillages, ecran, salles, textes, extras, accueil, cv, messages, cvStats, signatures, sigCfg] = await Promise.all([
+    const [art, places, pending, published, decor, habillages, ecran, salles, textes, extras, accueil, cv, messages, cvStats, signatures, sigCfg, playlists] = await Promise.all([
       listArtworks(),
       getPlaces(),
       db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
@@ -149,6 +150,7 @@ export default async (req: Request) => {
       getCVStats().catch(() => null),
       listSigs().catch(() => []),
       getCfg(),
+      getPlaylists(),
     ]);
     return json({
       signatures,
@@ -164,6 +166,7 @@ export default async (req: Request) => {
       depotLeft,
       decor,
       ecran,
+      playlists,
       habillages: habillages.map((h) => ({ ...h, src: "/api/image/" + h.key })),
       places,
       artworks: art.map((r) => ({ ...r, src: "/api/image/" + encodeURIComponent(r.imageKey) })),
@@ -364,6 +367,12 @@ export default async (req: Request) => {
   if (res === "ecran" && m === "PUT") {
     const b = await req.json().catch(() => ({}));
     return json({ ecran: await setEcran(b) });
+  }
+
+  // Playlists nommées : bibliothèque de sélections de morceaux réutilisables
+  if (res === "playlists" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json({ playlists: await setPlaylists(b.playlists) });
   }
 
   // Salles : liste ordonnée (nom), création, suppression ; décor propre à chaque salle

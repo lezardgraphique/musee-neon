@@ -318,6 +318,12 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <div class="row full" style="gap:10px;align-items:flex-end"><label>Tempo de la playlist en ligne (BPM)<input id="plBpm" type="number" min="60" max="200" step="1" placeholder="100" style="width:110px"></label><button type="button" class="ghost sm" id="plTap">👆 Taper le tempo</button><span class="lead" id="plTapV" style="margin:0"></span></div>
         <p class="lead full" style="margin:0">Le DJ panda suit tout seul le rythme de vos morceaux importés. Pour une playlist en ligne, le navigateur ne laisse pas le musée écouter le lecteur : indiquez son tempo, ou tapez le bouton en rythme pendant l'écoute.</p>
         <p class="lead full" style="margin:0">La playlist en ligne démarre seule quand le visiteur active « ♪ Son », dans un lecteur réduit qui le laisse parcourir les œuvres sans quitter le musée (Spotify ne permet pas le démarrage automatique : le visiteur appuie sur ▶). Sur Spotify et Deezer, les visiteurs non connectés n'entendent que des extraits de 30 secondes ; YouTube et SoundCloud jouent les morceaux en entier.</p>
+        <fieldset class="full" id="plSaved" style="border:0;padding:0;margin:6px 0 0">
+          <legend><b>Playlists enregistrées</b></legend>
+          <p class="lead" style="margin:0">Gardez une sélection de morceaux sous un nom (par exemple « Noël ») pour la recharger quand vous voulez, dans n'importe quel espace.</p>
+          <div class="row" style="gap:10px;align-items:flex-end"><label>Enregistrer la sélection actuelle<input id="plSaveName" type="text" maxlength="40" placeholder="Nom (ex. Noël)"></label><button type="button" class="ghost" id="plSave">Enregistrer</button></div>
+          <div class="row" style="gap:10px;align-items:flex-end"><label>Charger une playlist<select id="plPick"></select></label><button type="button" class="ghost" id="plLoad">Charger dans cet espace</button><button type="button" class="sm danger" id="plDel">Supprimer</button></div>
+        </fieldset>
         <p class="msg full" id="plM" role="status"></p>
       </fieldset>
     </div>
@@ -556,6 +562,7 @@ async function enter() {
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests(); loadJournal(); loadCles();
   liens = ((state.ecran && state.ecran.liens) || []).map(l => ({ ...l })); $('scT').value = (state.ecran && state.ecran.titre) || ''; renderLinks();
+  playlists = (state.playlists || []).map(p => ({ ...p })); renderSaved();
   sals = salList().map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })); renderSalles(); txs = (state.textes || []).map(t => ({ ...t })); renderTextes(); renderAccueil(); renderCV(); renderMsgs(); renderSigs();
   saved = { ...DECOR0, ...spaceDecor($('dSpace').value) }; deco = { ...saved }; renderDeco(); pushDeco();
 }
@@ -798,7 +805,7 @@ function renderPl() {
     const up = el('button', { type: 'button', className: 'sm ghost', textContent: '↑', ariaLabel: 'Monter ' + x.titre }); up.onclick = mv(-1);
     const dn = el('button', { type: 'button', className: 'sm ghost', textContent: '↓', ariaLabel: 'Descendre ' + x.titre }); dn.onclick = mv(1);
     const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' });
-    del.onclick = async () => { if (!confirm(`Retirer « ${x.titre} » de la playlist${x.audius ? '' : ' et le supprimer'} ?`)) return; p.pistes.splice(i, 1); renderPl(); await autoSave(); if (x.key) api('pistes/' + x.key, { method: 'DELETE' }).catch(() => {}); };
+    del.onclick = async () => { const kept = x.key && savedUses(x.key); if (!confirm(`Retirer « ${x.titre} » de la playlist${x.audius || kept ? '' : ' et le supprimer'} ?`)) return; p.pistes.splice(i, 1); renderPl(); await autoSave(); if (x.key && !kept) api('pistes/' + x.key, { method: 'DELETE' }).catch(() => {}); };
     return el('li', {}, t, cr, play, el('div', { className: 'row', style: 'gap:6px' }, up, dn, del));
   }));
   $('plAdd').disabled = $('plAuto').disabled = p.pistes.length >= 60;
@@ -843,6 +850,38 @@ async function importer(list) {
   await autoSave(); say(m, files.length > 1 ? files.length + ' morceaux ajoutés.' : 'Morceau ajouté.', 'ok');
 }
 $('plFile').onchange = () => { const l = [...$('plFile').files]; $('plFile').value = ''; importer(l); };
+// ---------- Playlists enregistrées : bibliothèque réutilisable (ex. « Noël ») ----------
+let playlists = [];
+const savedUses = key => (playlists || []).some(pl => (pl.pistes || []).some(t => t.key === key));
+function renderSaved() {
+  const sel = $('plPick'), cur = sel.value;
+  if (!playlists.length) sel.replaceChildren(el('option', { value: '', textContent: 'Aucune playlist enregistrée' }));
+  else sel.replaceChildren(...playlists.map(pl => el('option', { value: pl.nom, textContent: pl.nom + ' (' + (pl.pistes.length ? pl.pistes.length + (pl.pistes.length > 1 ? ' morceaux' : ' morceau') : 'lien en ligne') + ')' })));
+  sel.value = playlists.some(p => p.nom === cur) ? cur : (playlists[0] ? playlists[0].nom : '');
+  $('plLoad').disabled = $('plDel').disabled = !playlists.length;
+}
+async function saveLib() { const d = await send('playlists', 'PUT', { playlists }); playlists = d.playlists.map(p => ({ ...p })); renderSaved(); }
+$('plSave').onclick = async () => {
+  const m = $('plM'), nom = $('plSaveName').value.trim();
+  if (!nom) { say(m, 'Donnez un nom à la playlist (par exemple « Noël »).', 'err'); return; }
+  const p = plOf();
+  if (!p.pistes.length && !p.lien) { say(m, 'Ajoutez d\'abord des morceaux ou un lien avant d\'enregistrer.', 'err'); return; }
+  const entry = { nom, pistes: p.pistes.map(x => ({ ...x })), lien: p.lien || '', aleatoire: !!p.aleatoire, auto: !!p.auto, bpm: p.bpm || 0 };
+  const idx = playlists.findIndex(x => x.nom.toLowerCase() === nom.toLowerCase());
+  if (idx >= 0) { if (!confirm(`Remplacer la playlist « ${playlists[idx].nom} » ?`)) return; playlists[idx] = entry; } else playlists.push(entry);
+  try { await saveLib(); $('plSaveName').value = ''; say(m, 'Playlist « ' + nom + ' » enregistrée.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+};
+$('plLoad').onclick = async () => {
+  const m = $('plM'), pl = playlists.find(x => x.nom === $('plPick').value); if (!pl) return;
+  deco.playlist = { pistes: pl.pistes.map(x => ({ ...x })), lien: pl.lien || '', aleatoire: !!pl.aleatoire, auto: !!pl.auto, bpm: pl.bpm || 0 };
+  renderPl(); await autoSave(); say(m, 'Playlist « ' + pl.nom + ' » chargée dans cet espace.', 'ok');
+};
+$('plDel').onclick = async () => {
+  const m = $('plM'), nom = $('plPick').value, i = playlists.findIndex(x => x.nom === nom); if (i < 0) return;
+  if (!confirm(`Supprimer la playlist enregistrée « ${nom} » ? (les morceaux restent dans les espaces qui les utilisent)`)) return;
+  playlists.splice(i, 1);
+  try { await saveLib(); say(m, 'Playlist supprimée.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+};
 // Glisser-déposer plusieurs fichiers sur la zone d'import
 ['dragover', 'dragenter'].forEach(ev => $('plDrop').addEventListener(ev, e => { e.preventDefault(); $('plDrop').style.outline = '2px dashed var(--cyan)'; }));
 ['dragleave', 'drop'].forEach(ev => $('plDrop').addEventListener(ev, e => { e.preventDefault(); $('plDrop').style.outline = ''; if (ev === 'drop') importer(e.dataTransfer.files); }));
