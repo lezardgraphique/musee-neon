@@ -263,6 +263,7 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
     </form>
   </div>
 </dialog>
+<div id="pandaB" role="status" hidden><button type="button" id="pandaX" aria-label="Fermer">✕</button><b>🐼 Le panda du musée</b><p id="pandaT"></p><button type="button" id="pandaTour" class="pbtn" hidden>Lancer la visite guidée</button></div>
 <div id="mailyB" role="status" hidden><button type="button" id="mailyX" aria-label="Fermer">✕</button><b>Bonjour, je suis Maily !</b><p>L'assistante IA de <b>Neon Sandbox Pro</b>, l'outil de Thomas pour créer des modules e-mail et web. Je fabrique des blocs, je relis le code et je l'exporte prêt à l'emploi.</p><a href="https://workspaceneon.netlify.app" target="_blank" rel="noopener">Découvrir Neon Sandbox Pro ↗</a></div>
 <div id="sigBar" hidden><span>Touchez un endroit libre du mur pour y signer</span><button type="button" id="sigQ">Annuler</button></div>
 <dialog id="avis" aria-labelledby="avT">
@@ -1249,6 +1250,7 @@ function mailyAnim(now){if(!maily||!maily.g.parent)return false;const g=maily.g,
  return true}
 function mailyBubble(){const b=$('mailyB');b.hidden=false;clearTimeout(mailyBubble.t);mailyBubble.t=setTimeout(()=>{b.hidden=true},9000)}
 $('mailyX').onclick=()=>{$('mailyB').hidden=true};
+$('pandaX').onclick=()=>{$('pandaB').hidden=true;try{speechSynthesis.cancel()}catch(e){}};$('pandaTour').onclick=()=>{$('pandaB').hidden=true;$('tour').click()};
 // ---- Signatures des visiteurs sur les murs, hors des œuvres ----
 // Mode signature : on touche un endroit libre du mur, on dessine sa signature, elle est peinte au néon (après validation de l'artiste si elle l'a demandé)
 let SIGS=[],SIGCFG={on:false,moderation:true},sigMode=false,sigSpot=null,sigGhost=null,sigHT=0;
@@ -1311,7 +1313,7 @@ $('sigGo').onclick=()=>sigModeSet(!sigMode);$('sigQ').onclick=()=>sigModeSet(fal
    $('sigD').close();sigModeSet(false);
    if(j.publie&&j.signature){SIGS.push({...j.signature,img});sigPlace();toast('Merci ! Votre signature est sur le mur.')}else toast('Merci ! Votre signature apparaîtra sur le mur dès que l\'artiste l\'aura vue.')}
   catch(err){m.className='msg err';m.textContent=err.message;$('sigB').disabled=false}}}
-function pick(e){if(sigMode){sigTap(e);return}if(room&&room.djG&&room.djG.visible){v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);if(ray.intersectObjects(room.djG.userData.poses.filter(Boolean),true).length){const b=$('plB');if(b&&!b.hidden)b.click();else toast('Le DJ panda mixe la playlist de l’espace : activez le son ♪ pour l’entendre.');return}}if(maily){v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);if(ray.intersectObject(maily.m).length){mailyMood('success');mailyBubble();return}}const h=cast(e);if(!h)return;stopAuto();if(h.screen){openSites();return}if(h.shop){openShop();return}if(h.recru){openRecru();return}if(h.door!==undefined){enter(h.door);return}if(h.art!==undefined){show(h.art);return}
+function pick(e){if(sigMode){sigTap(e);return}if(room&&room.djG&&room.djG.visible){v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);if(ray.intersectObjects(room.djG.userData.poses.filter(Boolean),true).length){const b=$('plB');if(b&&!b.hidden)b.click();else toast('Le DJ panda mixe la playlist de l’espace : activez le son ♪ pour l’entendre.');return}}if(pandaHit(e)){pandaSay(true);return}if(maily){v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);if(ray.intersectObject(maily.m).length){mailyMood('success');mailyBubble();return}}const h=cast(e);if(!h)return;stopAuto();if(h.screen){openSites();return}if(h.shop){openShop();return}if(h.recru){openRecru();return}if(h.door!==undefined){enter(h.door);return}if(h.art!==undefined){show(h.art);return}
  if(h.bench){hide();sitAt(h.bench,h.point);return}
  hide();const p=collide({x:h.floor.x,z:h.floor.z});ring.position.x=p.x;ring.position.z=p.z;ring.material.opacity=1;go(p.x,p.z,null)}
 canvas.addEventListener('wheel',e=>{e.preventDefault();stopAuto();hide();const d=Math.max(-2,Math.min(2,-e.deltaY*.01));go(me.x+Math.sin(me.yaw)*d,me.z+Math.cos(me.yaw)*d,null);freeLook=true},{passive:false});
@@ -1452,7 +1454,9 @@ function cutout(key,mode){const panda=mode==='panda',drawn=mode==='dessin'||pand
  // Style illustré (pas une vraie photo) : détails adoucis, couleurs en aplats, liseré néon autour de la silhouette
  const P=16,[st,sg]=cv(cw+2*P,ch+2*P),[f,fg]=cv(cw,ch);fg.filter=photo?'none':drawn?'contrast(1.06)':'blur(1.8px) saturate(1.25) contrast(1.08)';fg.drawImage(o,0,0);fg.filter='none';
  const fd=fg.getImageData(0,0,cw,ch),q=fd.data,L=5,step=255/(L-1);
- for(let i=0;i<q.length;i+=4){if(q[i+3]<10)continue;if(panda){for(let c=0;c<3;c++)q[i+c]=Math.round(14+206*Math.pow(q[i+c]/255,1.25))}if(drawn||photo){q[i+3]=q[i+3]>110?255:q[i+3];continue}const lum=(q[i]+q[i+1]+q[i+2])/765;for(let c=0;c<3;c++){const v=q[i+c],pv=Math.round(v/step)*step;q[i+c]=v*.22+pv*.78}
+ const scan=panda&&accueil.holo!==false;for(let i=0;i<q.length;i+=4){if(q[i+3]<10)continue;if(panda){for(let c=0;c<3;c++)q[i+c]=Math.round(14+206*Math.pow(q[i+c]/255,1.25));
+   // Hologramme : fines lignes de balayage légèrement bleutées, une ligne sur quatre
+   if(scan&&((i>>2)/cw|0)%4===0){q[i]*=.8;q[i+1]=Math.min(255,q[i+1]*.9+12);q[i+2]=Math.min(255,q[i+2]*.92+26)}}if(drawn||photo){q[i+3]=q[i+3]>110?255:q[i+3];continue}const lum=(q[i]+q[i+1]+q[i+2])/765;for(let c=0;c<3;c++){const v=q[i+c],pv=Math.round(v/step)*step;q[i+c]=v*.22+pv*.78}
   // ombres teintées violet, comme sous les néons
   if(lum<.35){const k=(.35-lum)/.35*.35;q[i]=q[i]+(70-q[i])*k;q[i+1]=q[i+1]+(30-q[i+1])*k;q[i+2]=q[i+2]+(90-q[i+2])*k}q[i+3]=q[i+3]>110?255:q[i+3]}
  fg.putImageData(fd,0,0);
@@ -1465,6 +1469,34 @@ function photoStaff(v,kind,c){if(!v.g.parent)return;
  const t=new THREE.CanvasTexture(c.c);t.anisotropy=maxAniso;const m=new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,depthWrite:true,opacity:kind==='corps'?1:0,color:0xf2efe9,toneMapped:v.style!=='panda'});
  const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),m);pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2-(c.pad||0)*mpx,0);v.bb.add(pl);v[kind]=pl;
  if(kind==='corps'){v.body.visible=false;v.salutT=0}dirty=true}
+// ---- Pandas en hologramme : de temps en temps un glitch (décalage, dédoublement rose/cyan, scintillement) ----
+const HOLO=()=>accueil.holo!==false;
+function ghosts(m){if(m.userData.gh||!m.material||!m.material.map)return m.userData.gh;m.userData.bx=m.position.x;m.userData.gh=[0xff2d95,0x22e4ff].map(col=>{
+  const g=new THREE.Mesh(m.geometry,new THREE.MeshBasicMaterial({map:m.material.map,color:col,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));g.position.z=.003;g.renderOrder=(m.renderOrder||0)+1;m.add(g);return g});return m.userData.gh}
+function glitchK(o,now){const u=o.userData;if(!u.gn)u.gn=now+1500+Math.random()*4000;if(now>u.gn){u.ge=now+140+Math.random()*260;u.gn=u.ge+2600+Math.random()*5200}return now<(u.ge||0)}
+function glitchMesh(m,on,amp){const gh=ghosts(m);if(!gh)return;const bx=m.userData.bx;
+ if(on){const op=m.material.opacity*(.35+Math.random()*.35);m.position.x=bx+(Math.random()-.5)*amp;gh[0].position.x=-(.012+Math.random()*.03)*amp*20;gh[1].position.x=(.012+Math.random()*.03)*amp*20;gh[0].position.y=(Math.random()-.5)*amp*.4;
+  gh.forEach(g=>{g.material.opacity=op;g.visible=m.visible});m.material.color.setScalar(Math.random()<.3?1.35:.95)}
+ else if(m.position.x!==bx||gh[0].material.opacity){m.position.x=bx;gh.forEach(g=>g.material.opacity=0);m.material.color.set(0xf2efe9)}}
+function glitchAll(now){if(!HOLO())return false;let need=false;
+ for(const v of staff){if(!v.bb||v.style!=='panda')continue;const on=glitchK(v.bb,now);for(const m of [v.corps,v.salut])if(m)glitchMesh(m,on&&m.material.opacity>.05,.05);need=need||on||v.bb.userData.wasOn;v.bb.userData.wasOn=on}
+ const g=room&&room.djG;if(g&&g.visible&&g.userData.poses[0]){const on=glitchK(g,now);for(const P of g.userData.poses)if(P)P.children.forEach(m=>{if(m.isMesh&&m.material&&m.material.map&&!m.userData.isGhost){if(!m.userData.gh){ghosts(m);m.userData.gh&&m.userData.gh.forEach(x=>x.userData.isGhost=true);m.userData.c0=m.material.color.getHex()}glitchMesh(m,on,.06);if(!on)m.material.color.setHex(m.userData.c0)}});need=need||on||g.userData.wasOn;g.userData.wasOn=on}
+ return need}
+// ---- Pandas qui parlent : touché, un panda explique où l'on est et comment visiter ; il propose son aide au visiteur qui semble perdu ----
+const PAROLE=()=>accueil.parole!==false;
+function pandaSay(full){const b=$('pandaB');if(!b)return;const nom=SALLE?SALLE.nom:'';
+ const txt=full?(SALLE?`Vous êtes dans « ${nom} ». Touchez un tableau pour le voir en grand et lire son histoire ; touchez le sol pour avancer. La porte du fond mène à la suite du parcours.`
+   :`Bienvenue au Musée néon ! Touchez le sol pour avancer et une porte pour entrer dans un espace. Je vous conseille de commencer par le CV, puis de suivre le fil jusqu'à la Galerie.`)
+   :`Besoin d'un coup de patte ? Touchez-moi, je vous explique comment visiter.`;
+ $('pandaT').textContent=txt;$('pandaTour').hidden=!full||!$('tour')||$('tour').hidden;b.hidden=false;clearTimeout(pandaSay.t);pandaSay.t=setTimeout(()=>{b.hidden=true},full?16000:8000);
+ // À voix haute seulement si le visiteur a activé le son
+ if(full&&$('sonB')&&$('sonB').getAttribute('aria-pressed')==='true'&&'speechSynthesis' in window){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='fr-FR';u.pitch=1.25;u.rate=1.02;const vx=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang));if(vx)u.voice=vx;speechSynthesis.speak(u)}catch(e){}}}
+function pandaHit(e){if(!PAROLE())return null;const L=[];for(const v of staff)if(v.bb&&v.style==='panda')L.push(...[v.corps,v.salut].filter(m=>m&&m.material.opacity>.3));if(!L.length)return null;
+ v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);return ray.intersectObjects(L,false).length?true:null}
+// Visiteur immobile depuis un moment près d'un panda : il lui propose son aide (une fois par espace)
+let calmT=performance.now(),helpDone=false;['pointerdown','keydown','wheel','touchstart'].forEach(t=>addEventListener(t,()=>{calmT=performance.now()},{passive:true,capture:true}));
+setInterval(()=>{if(helpDone||!PAROLE()||document.hidden||APERCU||performance.now()-calmT<45000)return;if(!staff.some(v=>v.bb&&v.style==='panda'&&Math.hypot(me.x-v.bb.position.x,me.z-v.bb.position.z)<12))return;
+ if(document.querySelector('dialog[open]'))return;helpDone=true;pandaSay(false)},5000);
 // Animation du personnel : respiration, léger balancement, petit signe quand on approche ; toujours tourné vers le visiteur
 let staffT=0;
 function animStaff(now){let need=false;for(const v of staff){if(!v.bb)continue;const dx=me.x-v.bb.position.x,dz=me.z-v.bb.position.z,dist=Math.hypot(dx,dz);
@@ -1616,7 +1648,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(ring.material.opacity>0){ring.material.opacity=Math.max(0,ring.material.opacity-dt*.9);dirty=true}
  if(dirty&&hover&&!drag){const h=cast(hover);canvas.classList.toggle('hand',!!h);
   if(h&&h.floor){const p=collide({x:h.floor.x,z:h.floor.z});pre.position.x=p.x;pre.position.z=p.z;pre.material.opacity=.45}else pre.material.opacity=0}
- if(now-staffT>50){staffT=now;if(animStaff(now))dirty=true}
+ if(now-staffT>50){staffT=now;if(animStaff(now))dirty=true;if(glitchAll(now))dirty=true}
  if(maily&&mailyAnim(now))dirty=true;
  if(djAnim(now))dirty=true; // à chaque image : mouvements réguliers
  if(dirty)for(const v of staff){const dx=me.x-v.g.position.x,dz=me.z-v.g.position.z,d=Math.hypot(dx,dz),a=angD(Math.atan2(dx,dz)-v.yaw0),t=d<9?Math.max(-1,Math.min(1,a)):0;v.head.rotation.y+=(t-v.head.rotation.y)*.12;v.looks.rotation.y=v.hairG.rotation.y=v.head.rotation.y}
@@ -2240,6 +2272,7 @@ onAuthChange((ev, u) => { if (ev === 'logout') setUser(null); });
 #sigD .send{background:var(--cyan);color:#07060c;border-color:var(--cyan);font-weight:600}
 #sigC{width:100%;aspect-ratio:2/1;touch-action:none;border-radius:12px;border:1px dashed rgba(255,255,255,.3);background:#120f1e radial-gradient(circle at 50% 120%,rgba(34,228,255,.08),transparent 60%);cursor:crosshair}
 .sigcol{display:flex;gap:8px;flex-wrap:wrap}.sigcol button{width:36px;min-height:36px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.2)}.sigcol button[aria-checked=true]{border-color:#fff;box-shadow:0 0 12px currentColor}
+#pandaB{position:fixed;left:16px;bottom:96px;z-index:7;width:min(320px,calc(100vw - 32px));padding:14px 16px;border-radius:18px 18px 18px 4px;background:rgba(10,10,18,.92);border:1px solid #ff2d95;box-shadow:0 0 22px rgba(255,45,149,.3);font-size:14px;line-height:1.45}#pandaB b{color:#ff7cc0}#pandaB p{margin:6px 0 8px;color:#e6e0f5}#pandaB .pbtn{background:#ff2d95;color:#fff;border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}#pandaX{position:absolute;top:6px;right:8px;background:none;border:0;color:#aaa;font-size:16px;cursor:pointer}
 #mailyB{position:fixed;right:16px;bottom:96px;z-index:7;width:min(320px,calc(100vw - 32px));padding:14px 16px;border-radius:18px 18px 4px 18px;background:rgba(10,10,18,.92);border:1px solid #00E5FF;box-shadow:0 0 22px rgba(0,229,255,.3);font-size:14px;line-height:1.45}
 #mailyB b:first-of-type{color:#5ff2ff}#mailyB p{margin:6px 0 10px;color:#d8d2f0}#mailyB a{color:#ff2d95;font-weight:600}
 #mailyX{position:absolute;top:6px;right:6px;min-height:32px;width:32px;padding:0;justify-content:center;border:0;background:none}
