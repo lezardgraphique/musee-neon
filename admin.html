@@ -445,7 +445,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
       <label>Portfolio<input id="cvSite" type="url" maxlength="300"></label>
       <label>Ko-fi<input id="cvKo" type="url" maxlength="300"></label>
     </div>
-    <div class="row" style="margin-top:12px"><button class="main" id="cvSave" type="button">Enregistrer le CV</button><a class="btn ghost" href="/#salle-cv-parcours" target="_blank">Voir l'aile CV ↗</a></div>
+    <div class="row" style="margin-top:12px"><button class="ghost" id="cvLinkedin" type="button" title="Remplit l'accroche, le Parcours, la Formation et les Compétences à partir de votre profil LinkedIn ; relisez puis enregistrez">Charger la version LinkedIn</button><button class="main" id="cvSave" type="button">Enregistrer le CV</button><a class="btn ghost" href="/#salle-cv-parcours" target="_blank">Voir l'aile CV ↗</a></div>
     <p class="msg" id="cvM" role="status"></p>
   </section>
   </div>
@@ -581,6 +581,15 @@ $('cleMoi').onclick = async () => { try { const { cle } = await send('cles', 'PO
 $('cleLien').onclick = async () => { const nom = prompt('Nom de l\'autre appareil (ex. : iPad, PC du bureau)', 'Autre appareil'); if (nom === null) return;
   try { const { cle } = await send('cles', 'POST', { nom }); const url = location.origin + '/admin.html#cle=' + cle; try { await navigator.clipboard.writeText(url); } catch (e) {}
     say($('cleM'), 'Lien copié. Ouvrez-le une seule fois sur l\'autre appareil (ne le partagez pas) : ' + url, 'ok'); loadCles(); } catch (e) { say($('cleM'), e.message, 'err'); } };
+
+// ---------- CV : version préparée d'après le profil LinkedIn (Missions et Projets inchangés) ----------
+$('cvLinkedin').onclick = async () => {
+  if (!confirm('Remplacer l\'accroche, le Parcours, la Formation et les Compétences par la version LinkedIn ? Rien n\'est enregistré tant que vous n\'appuyez pas sur « Enregistrer le CV ».')) return;
+  try { const r = await fetch('/cv-linkedin.json', { cache: 'no-store' }); const c = await r.json();
+    $('cvAcc').value = c.accroche; $('cvPar').value = c.parcours; $('cvFor').value = c.formation; $('cvCom').value = c.competences;
+    say($('cvM'), 'Version LinkedIn chargée : relisez, ajustez si besoin, puis « Enregistrer le CV ».', 'ok'); }
+  catch (e) { say($('cvM'), 'Chargement impossible : ' + e.message, 'err'); }
+};
 
 // ---------- Décor de la salle ----------
 const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', acoustique: 'naturelle', ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, recul: 0, couleur: 'origine', cvSalles: [] }, playlist: { pistes: [], lien: '', aleatoire: false } };
