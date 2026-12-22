@@ -48,6 +48,17 @@ header #crowd{min-height:36px;padding:0 12px;font-size:13px}header #crowd b{font
 #selfie{box-shadow:0 0 12px rgba(255,45,149,.4)}
 header h1{font-size:clamp(22px,5vw,36px)}
 @media(max-width:560px){header .acts button,header .acts a.btn{min-height:34px;padding:0 11px;font-size:13px}}
+/* Mobile : une seule rangée de boutons en haut (portrait et compte en icônes), barre du bas sur une ligne */
+.sh{display:none}
+@media(max-width:560px){header .acts{flex-wrap:nowrap}#toHall .lg,#selfie .lg,#acct .lg{display:none}#toHall .sh{display:inline}
+ #selfie,#acct{width:38px;padding:0!important;justify-content:center}
+ #bar .row{flex-wrap:nowrap;gap:6px}#bar .row button{padding:0 12px;min-height:40px;font-size:14px}#prev .lg,#next .lg{display:none}#prev,#next{width:44px;padding:0!important;justify-content:center;font-size:20px}}
+/* Pendant qu'on regarde une œuvre : l'œuvre d'abord (aide, liens légaux, joystick et plan s'effacent) */
+html.vue #hint,html.vue #legal{display:none}
+@media(max-width:560px){html.vue #joy,html.vue #planBtn,html.vue #plan{display:none!important}html.vue header .sub[style]{display:none}}
+/* L'aide du bas s'efface après les premiers pas du visiteur */
+html.aide-vue #hint{opacity:0;max-height:0;overflow:hidden;transition:opacity .6s,max-height .6s}
+#hint{max-height:80px}
 
 #moreB[aria-expanded=true]{background:rgba(255,45,149,.16);border-color:var(--pink)}
 #moreM{position:fixed;width:230px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;gap:6px;padding:10px;background:rgba(7,6,12,.96);border:1px solid rgba(255,45,149,.6);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.55);z-index:60}
@@ -101,7 +112,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     <p id="np" hidden><span aria-hidden="true">♪</span> <span id="npT"></span> <button type="button" id="npN" aria-label="Morceau suivant">⏭</button></p>
   </div>
   <div class="acts">
-    <a id="toHall" class="btn" href="#hall" hidden><span aria-hidden="true">‹</span> Hall d'accueil</a>
+    <a id="toHall" class="btn" href="#hall" hidden aria-label="Retour au hall d'accueil"><span aria-hidden="true">‹</span> <span class="lg">Hall d'accueil</span><span class="sh">Hall</span></a>
     <button id="sonB" type="button" aria-pressed="false" title="Ambiance sonore"><span aria-hidden="true">♪</span> <span id="sonL">Son</span></button>
     <div class="more">
       <button id="moreB" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="moreM"><span aria-hidden="true">☰</span> <span>Plus</span></button>
@@ -114,8 +125,8 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
         <button id="sigGo" type="button" aria-pressed="false" hidden title="Laissez votre signature sur un mur, hors des œuvres"><span aria-hidden="true">✍</span> Signer un mur</button>
       </div>
     </div>
-    <button id="selfie" type="button" aria-haspopup="dialog"><span aria-hidden="true">📷</span> <span>Mon portrait</span></button>
-    <button id="acct" type="button" aria-haspopup="dialog"><span aria-hidden="true">◉</span> <span id="acctL">Se connecter</span></button>
+    <button id="selfie" type="button" aria-haspopup="dialog" aria-label="Mon portrait" title="Mon portrait"><span aria-hidden="true">📷</span> <span class="lg">Mon portrait</span></button>
+    <button id="acct" type="button" aria-haspopup="dialog" aria-label="Se connecter" title="Se connecter"><span aria-hidden="true">◉</span> <span id="acctL" class="lg">Se connecter</span></button>
     <div id="crowd" role="status" aria-live="polite"><span class="live"></span><span><b id="nNow">1</b> <span id="nNowL">visiteur</span> <span id="nWhere">ici</span></span><span class="day" id="nDay"></span></div>
   </div>
 </header>
@@ -200,9 +211,9 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
 <div id="bar">
   <div id="card" aria-live="polite"><h2 id="ct"></h2><p id="cm"></p><p id="cd"></p><p id="cl" hidden></p><p id="cw"></p><p id="cr"><span id="crs"></span><button id="ecouter" type="button" aria-pressed="false">▶ Écouter</button><button id="zoomB" type="button">⌕ Regarder de près</button><button id="openAvis" type="button">Avis et commentaires</button><button id="fav" type="button" aria-pressed="false">♡ Favori</button></p></div>
   <div class="row">
-    <button id="prev" aria-label="Œuvre précédente">‹ Précédente</button>
+    <button id="prev" aria-label="Œuvre précédente">‹<span class="lg"> Précédente</span></button>
     <button id="tour">Visite guidée</button>
-    <button id="next" aria-label="Œuvre suivante">Suivante ›</button>
+    <button id="next" aria-label="Œuvre suivante"><span class="lg">Suivante </span>›</button>
     <button id="hall">Vue de la salle</button>
   </div>
   <p id="hint">Touchez le sol pour y marcher · touchez une œuvre pour l'approcher · touchez un banc pour vous asseoir · glissez pour regarder</p>
@@ -1265,8 +1276,10 @@ function upd(){frames.forEach((f,i)=>f.btn&&f.btn.classList.toggle('act',i===cur
 function show(i,keep){if(!frames.length)return;curI=(i+frames.length)%frames.length;const f=frames[curI];if(!keep)go(f.view.x,f.view.z,f.look);else if(goal)goal=f.look;
  $('ct').textContent=f.w.t;const s=document.createElement('span');s.className='wing';s.textContent=(f.w.label||f.w.wing)+' n° '+f.num;$('cm').replaceChildren(s,(f.w.tech?' · '+f.w.tech:'')+' · '+f.dimTxt);
  $('cd').textContent=f.w.desc;{const cl=$('cl');cl.replaceChildren(...(f.w.liens||[]).map(l=>{const a=document.createElement(l.action?'button':'a');a.textContent=l.label;if(l.action){a.type='button';a.onclick=l.action}else{a.href=l.url;a.target='_blank';a.rel='noopener'}return a}));cl.hidden=!cl.children.length}
- $('crs').hidden=!!f.w.cv;if(!f.w.cv)showRating(f);$('card').classList.add('on');upd();watchers();document.dispatchEvent(new CustomEvent('oeuvre',{detail:{key:f.w.key,title:f.w.t}}))}
-function hide(){curI=-1;$('card').classList.remove('on');upd()}
+ $('crs').hidden=!!f.w.cv;if(!f.w.cv)showRating(f);$('card').classList.add('on');document.documentElement.classList.add('vue');upd();watchers();document.dispatchEvent(new CustomEvent('oeuvre',{detail:{key:f.w.key,title:f.w.t}}))}
+function hide(){curI=-1;$('card').classList.remove('on');document.documentElement.classList.remove('vue');upd()}
+// L'aide du bas s'efface après quelques gestes (elle reste lisible au premier passage)
+{let n=0;const k=()=>{if(++n>=4){document.documentElement.classList.add('aide-vue');removeEventListener('pointerup',k)}};addEventListener('pointerup',k,{passive:true});setTimeout(()=>document.documentElement.classList.add('aide-vue'),45000)}
 function hall(){hide();go(0,3,new THREE.Vector3(0,1.9,-L))}
 const stopAuto=()=>{if(auto){clearInterval(auto);auto=null;$('tour').textContent='Visite guidée'}};
 $('next').onclick=()=>{stopAuto();show(curI+1)};$('prev').onclick=()=>{stopAuto();show(curI-1)};$('hall').onclick=()=>{stopAuto();hall()};
@@ -2161,7 +2174,7 @@ const label = u => u.name || String(u.email || '').split('@')[0];
 
 function setUser(u, isAdm) {
   user = u; admin = !!isAdm; compte.user = u ? { label: label(u) } : null;
-  $('acctL').textContent = u ? label(u) : 'Mon espace';
+  $('acctL').textContent = u ? label(u) : 'Mon espace'; $('acct').setAttribute('aria-label', $('acctL').textContent); $('acct').title = $('acctL').textContent;
   $('acct').classList.toggle('on', !!u);
   $('depot').hidden = !admin;
   $('selfie').hidden = admin;
