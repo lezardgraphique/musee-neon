@@ -1,4 +1,6 @@
 # Musée néon
+[![Fait avec ❤️, bienveillance & un brin de néon](https://img.shields.io/badge/Fait_avec-%E2%9D%A4%EF%B8%8F%2C_bienveillance_%26_un_brin_de_n%C3%A9on-FF2D95?style=flat-square&labelColor=0D0221)](https://github.com/lezardgraphique)
+
 
 Musée virtuel en 3D (Three.js) pour exposer mes photos et mes dessins : parquet, cimaises blanc cassé, verrière, projecteurs sur rail, bancs et cartels, avec des touches néon rose et cyan.
 
@@ -12,11 +14,9 @@ Musée virtuel en 3D (Three.js) pour exposer mes photos et mes dessins : parquet
 
 ## Visiteurs en direct
 
-Les personnes présentes dans le musée au même moment apparaissent dans la salle et sur le plan. Chaque visiteur a un personnage à l'apparence variée (teint, coiffure, couleur de cheveux, lunettes, tenue), tirée au hasard mais stable pendant la visite. Pour les comptes, cette apparence est tirée une seule fois et enregistrée dans leur profil (table `profiles`) : on retrouve le même personnage à chaque visite. Les visiteurs connectés peuvent créer leur portrait (voir « Portrait d'avatar ») : leur personnage le porte alors comme visage. Le compteur en haut indique combien de visiteurs sont dans la salle et combien de visites ont eu lieu aujourd'hui ; le cartel signale si d'autres regardent la même œuvre. La présence passe par la fonction `netlify/functions/presence.mts` et la base Netlify Database (table `visitors`).
+Les informations géographiques approximatives affichées dans le journal des visites (ville et pays) sont effacées après 30 jours. Le reste du journal continue d'être conservé selon la durée de 13 mois déjà prévue.
 
-## Visiteurs du jour (espace artiste)
-
-En haut de l'espace artiste, la section « Visiteurs du jour », visible par l'artiste seule, liste chaque visite de la journée (heure de Paris) : nom, adresse et portrait du compte s'il était connecté (sinon « Visiteur anonyme »), heure d'arrivée et de départ, durée, ville et pays approximatifs, type d'appareil, et un repère pour les premières visites et les personnes encore dans la salle. Un sélecteur permet de revoir les 30 derniers jours ; les visites plus anciennes sont effacées automatiquement.
+Les personnes présentes dans le musée au même moment apparaissent dans la salle et sur le plan. Chaque visiteur a un personnage aux proportions humaines (bras et jambes articulés qui se balancent à la marche, buste, cou, tête ovale avec oreilles, yeux, sourcils, nez et bouche) et à l'apparence variée (teint, coiffure, couleur de cheveux, lunettes, tenue, manches courtes ou longues), tirée au hasard mais stable pendant la visite. Les visiteurs, avec ou sans compte, peuvent créer leur portrait (voir « Portrait d'avatar ») : leur personnage le porte alors comme visage, fondu dans la tête, avec le teint et la couleur de cheveux tirés du portrait. Les compteurs de présence et de visites du jour comptent chaque compte connecté une seule fois, même s'il revient ou ouvre plusieurs onglets. Les visites sans connexion sont toujours comptées par session. Le cartel signale si d'autres regardent la même œuvre. La présence passe par la fonction `netlify/functions/presence.mts` et la base Netlify Database (table `visitors`).
 
 ## Formats
 
@@ -30,7 +30,7 @@ Un compte visiteur permet de noter les œuvres et de laisser des avis signés de
 
 ## Portrait d'avatar
 
-Dans « Mon compte », un visiteur connecté envoie un selfie : une IA (Gemini, via Netlify AI Gateway) en tire un portrait illustré façon néon qui lui ressemble, et son avatar le porte comme visage dans la salle (sa pastille sur le plan aussi). La photo d'origine n'est jamais conservée : seul le portrait est gardé dans Netlify Blobs (magasin `portraits`), relié au compte dans la table `profiles`. Cinq portraits par jour et par compte au maximum ; le bouton « Retirer » supprime le portrait. Fonctions : `netlify/functions/avatar.mts` (création, suppression) et `netlify/functions/portrait.mts` (affichage).
+Dans la fenêtre « Se connecter » / « Mon compte », un visiteur envoie un selfie : une IA (Gemini 3 Pro Image, avec repli sur Nano Banana 3, via Netlify AI Gateway) en tire un portrait photoréaliste dans une galerie d'art néon (« Photorealistic close-up portrait of the person from the reference photo inside a dark contemporary neon art museum gallery »). Son avatar porte la tête de ce portrait comme visage dans la salle (les nouveaux fichiers finissent par `-photo`), et sa pastille sur le plan montre le rendu entier. Ça marche aussi sans compte : le navigateur garde alors un jeton aléatoire (`localStorage`, clé `mn-anon`) qui relie le visiteur à son portrait, et il peut laisser, s'il le veut, un prénom et un e-mail pour l'artiste. La photo d'origine n'est jamais conservée : seul le portrait est gardé dans Netlify Blobs (magasin `portraits`), relié au compte (ou au jeton `anon:…`) dans la table `profiles`. Cinq portraits par jour et par compte ou navigateur au maximum, et six par jour depuis une même connexion sans compte ; le bouton « Retirer » supprime le portrait. Fonctions : `netlify/functions/avatar.mts` (création, suppression, coordonnées facultatives) et `netlify/functions/portrait.mts` (affichage).
 
 ## Espace artiste (/admin)
 
@@ -44,6 +44,12 @@ Depuis l'espace artiste :
 - **Ajouter une œuvre** : image (redimensionnée à 2400 px max), titre, aile, technique, texte du cartel. Les images sont stockées dans Netlify Blobs, les fiches dans Netlify Database.
 - **Gérer les œuvres** : modifier les cartels, changer l'ordre, décrocher.
 - **Modérer les avis** : approuver, retirer ou supprimer.
+- **Visiteurs venus** : les contacts passés dans le musée — comptes, visiteurs sans compte qui ont créé leur portrait, et personnes qui ont laissé leur e-mail (formulaire Contact, livre d'or) — avec leur portrait (agrandissable), leur e-mail (lien pour écrire), leur nombre de visites, leur dernière venue et s'ils sont dans la salle en ce moment. Bouton « Oublier » pour retirer un contact, export CSV de la liste. Visible de l'artiste seule (table `guests`, remplie par `presence.mts`, `avatar.mts`, `contact.mts` et `guestbook.mts` ; une nouvelle visite est comptée après 30 minutes d'absence ; l'artiste n'y figure pas).
+- **Livre d'or** : les mots laissés par les visiteurs, les nouveaux étant signalés ; on peut les supprimer.
+
+## Livre d'or
+
+Le bouton « ✎ Livre d'or » en haut de l'accueil permet à tout visiteur de laisser un mot à l'artiste : signé du nom de son compte s'il est connecté, sinon d'un prénom ou pseudo. Les messages ne sont jamais affichés dans le musée : seule l'artiste les lit dans son espace. Fonction : `netlify/functions/guestbook.mts` (table `guestbook`), avec piège à robots et limites contre l'envoi en rafale.
 
 ## Avis des visiteurs
 

@@ -1,0 +1,149 @@
+// Décor de la salle choisi par l'artiste (murs, sol, plafond, lumière, néons), gardé dans Netlify Blobs
+import { getStore } from "@netlify/blobs";
+
+const MOTIFS = ["uni", "lambris", "rayures", "briques", "losanges", "neon"];
+const SOLS = ["parquet", "beton", "marbre", "damier"];
+const PLAFONDS = ["verriere", "sombre", "etoiles"];
+const NEONS = ["rose-cyan", "violet-vert", "orange-bleu", "rouge-or", "blanc"];
+export const DECOR0 = { mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1, murImage: "", plafondImage: "", voile: 0.55,
+  murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", acoustique: "naturelle", ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: "gauche", pos: 50, rot: 0, taille: 100, recul: 0, couleur: "origine", cvSalles: [] as string[] }, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false }, playlistCV: {} as Record<string, any> };
+const MODES = ["repeter", "miroir", "etirer"];
+// Habillage : une œuvre du musée (image servie par le site), jamais une adresse extérieure
+const IMG_OK = (v: unknown) => typeof v === "string" && /^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(v);
+export type Decor = typeof DECOR0 & { dj?: { on: boolean; mur: string; pos: number; rot: number; taille: number; recul: number } };
+// Playlist d'un espace : morceaux importés par l'artiste (servis par /api/audio) et/ou lien vers une playlist en ligne
+const PISTE = /^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/;
+const AUDIUS_ID = /^[A-Za-z0-9]{3,16}$/;
+const LIEN_OK = /^https:\/\/((open\.spotify\.com|www\.deezer\.com|deezer\.com|link\.deezer\.com|www\.youtube\.com|youtube\.com|music\.youtube\.com|youtu\.be|soundcloud\.com|on\.soundcloud\.com)\/)/;
+export function cleanPlaylist(p: any) {
+  return {
+    pistes: (Array.isArray(p?.pistes) ? p.pistes : [])
+      .filter((x: any) => PISTE.test(String(x?.key ?? "")) || AUDIUS_ID.test(String(x?.audius ?? "")))
+      .slice(0, 60)
+      .map((x: any) => {
+        const titre = String(x.titre ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Morceau";
+        if (!AUDIUS_ID.test(String(x?.audius ?? ""))) return { key: String(x.key), titre };
+        // Morceau d'un artiste indépendant diffusé par Audius : on garde le crédit et le lien vers sa page
+        const artiste = String(x.artiste ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+        const lien = /^https:\/\/audius\.co\/[\w\-./%]+$/.test(String(x.lien ?? "")) ? String(x.lien).slice(0, 200) : "";
+        const bpm = Math.max(0, Math.min(220, Math.round(Number(x.bpm) || 0)));
+        return { audius: String(x.audius), titre, artiste, lien, bpm };
+      }),
+    lien: LIEN_OK.test(String(p?.lien ?? "")) ? String(p.lien).slice(0, 300) : "",
+    aleatoire: p?.aleatoire === true,
+    // la musique démarre d'elle-même au premier geste du visiteur
+    auto: p?.auto === true,
+    // tempo du lecteur en ligne (BPM) pour le DJ panda ; 0 = non réglé (100 par défaut)
+    bpm: Number.isFinite(Number(p?.bpm)) ? Math.max(0, Math.min(200, Math.round(Number(p.bpm)))) : 0,
+  };
+}
+
+const bound = (v: unknown, a: number, b: number, d: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(Math.max(a, Math.min(b, n)) * 100) / 100 : d;
+};
+
+// Accessoires posés au sol : kakémono, chevalet, panneau, totem néon, plante, banc (12 au maximum)
+const cleanAcc = (l: any) => (Array.isArray(l) ? l : [])
+      .filter((a: any) => a && ["kakemono", "chevalet", "panneau", "totem", "plante", "banc"].includes(a.t))
+      .slice(0, 12)
+      .map((a: any) => ({
+        t: String(a.t),
+        x: Math.max(-100, Math.min(100, Math.round(Number(a.x)) || 0)),
+        p: Math.max(0, Math.min(100, Math.round(Number(a.p ?? 50)) || 0)),
+        rot: Math.max(-180, Math.min(180, Math.round(Number(a.rot)) || 0)),
+        taille: Math.max(50, Math.min(200, Math.round(Number(a.taille ?? 100)) || 100)),
+        img: IMG_OK(a.img) ? a.img : "",
+        texte: String(a.texte ?? "").replace(/[<>]/g, "").slice(0, 60),
+        couleur: /^#[0-9a-f]{6}$/i.test(String(a.couleur)) ? String(a.couleur) : "#ff2d95",
+      }));
+
+export function cleanDecor(d: any): Decor {
+  d = d && typeof d === "object" ? d : {};
+  return {
+    mur: /^#[0-9a-f]{6}$/i.test(String(d.mur ?? "")) ? String(d.mur).toLowerCase() : DECOR0.mur,
+    motif: MOTIFS.includes(d.motif) ? d.motif : DECOR0.motif,
+    sol: SOLS.includes(d.sol) ? d.sol : DECOR0.sol,
+    plafond: PLAFONDS.includes(d.plafond) ? d.plafond : DECOR0.plafond,
+    lumiere: bound(d.lumiere, 0.3, 1.6, DECOR0.lumiere),
+    neon: NEONS.includes(d.neon) ? d.neon : DECOR0.neon,
+    neonForce: bound(d.neonForce, 0, 1.5, DECOR0.neonForce),
+    murImage: IMG_OK(d.murImage) ? d.murImage : "",
+    plafondImage: IMG_OK(d.plafondImage) ? d.plafondImage : "",
+    voile: bound(d.voile, 0, 0.9, DECOR0.voile),
+    murMode: MODES.includes(d.murMode) ? d.murMode : DECOR0.murMode,
+    murTaille: bound(d.murTaille, 0.25, 3, DECOR0.murTaille),
+    murDecX: bound(d.murDecX, 0, 1, 0),
+    murDecY: bound(d.murDecY, 0, 1, 0),
+    plafMode: MODES.includes(d.plafMode) ? d.plafMode : DECOR0.plafMode,
+    plafTaille: bound(d.plafTaille, 0.25, 3, DECOR0.plafTaille),
+    plafDec: bound(d.plafDec, 0, 1, 0),
+    plafZone: ["verriere", "autour", "tout"].includes(d.plafZone) ? d.plafZone : DECOR0.plafZone,
+    realiste: d.realiste === true,
+    ambiance: ["aucune", "musee", "galerie", "vernissage", "pluie", "musique", "nuit"].includes(d.ambiance) ? d.ambiance : "aucune",
+    acoustique: ["seche", "naturelle", "grande", "cathedrale"].includes(d.acoustique) ? d.acoustique : "naturelle",
+    ambVol: Number.isFinite(Number(d.ambVol)) && d.ambVol !== null && d.ambVol !== "" ? Math.max(0, Math.min(1, Number(d.ambVol))) : 0.7,
+    ambMix: d.ambMix === true,
+    solCire: d.solCire === true,
+    cordons: d.cordons === true,
+    details: d.details === true,
+    // DJ panda : absent du réglage tant que l'artiste ne l'a pas réglé (le hall l'affiche alors par défaut)
+    ...(d.dj && typeof d.dj === "object"
+      ? {
+          dj: {
+            on: d.dj.on === true,
+            mur: ["gauche", "droite", "fond", "entree"].includes(d.dj.mur) ? d.dj.mur : "gauche",
+            pos: Math.max(0, Math.min(100, Math.round(Number(d.dj.pos ?? 50)) || 0)),
+            rot: Math.max(-180, Math.min(180, Math.round(Number(d.dj.rot ?? 0)) || 0)),
+            taille: Math.max(50, Math.min(200, Math.round(Number(d.dj.taille ?? 100)) || 100)),
+            recul: Math.max(0, Math.min(200, Math.round(Number(d.dj.recul ?? 0)) || 0)),
+          },
+        }
+      : {}),
+    // Accessoires posés au sol : kakémono, chevalet, panneau, totem néon, plante, banc (12 au maximum)
+    accessoires: cleanAcc(d.accessoires),
+    // Accessoires des salles CV (rangés dans le décor du hall, qu'elles reprennent)
+    accCV: Object.fromEntries(["parcours", "missions", "projets"].map((k) => [k, cleanAcc(d.accCV?.[k])])),
+    // Playlist propre à chaque salle du CV (rangée dans le décor du hall, que les salles CV reprennent)
+    playlistCV: Object.fromEntries(["parcours", "missions", "projets"].map((k) => [k, cleanPlaylist(d.playlistCV?.[k])])),
+    // Logo LZG en relief, debout contre un mur : mur, position le long du mur (%), rotation (°), taille (%)
+    logo: {
+      on: d.logo?.on === true,
+      mur: ["gauche", "droite", "fond", "entree"].includes(d.logo?.mur) ? d.logo.mur : "gauche",
+      pos: Math.max(0, Math.min(100, Math.round(Number(d.logo?.pos ?? 50)) || 0)),
+      rot: Math.max(-180, Math.min(180, Math.round(Number(d.logo?.rot ?? 0)) || 0)),
+      taille: Math.max(40, Math.min(250, Math.round(Number(d.logo?.taille ?? 100)) || 100)),
+      recul: Math.max(0, Math.min(200, Math.round(Number(d.logo?.recul ?? 0)) || 0)),
+      cvSalles: Array.isArray(d.logo?.cvSalles) ? ["parcours", "missions", "projets"].filter((k) => d.logo.cvSalles.includes(k)) : [],
+      couleur: d.logo?.couleur === "neon" || /^#[0-9a-f]{6}$/i.test(String(d.logo?.couleur ?? "")) ? d.logo.couleur : "origine",
+    },
+    playlist: cleanPlaylist(d.playlist),
+    neonPorte: /^#[0-9a-f]{6}$/i.test(String(d.neonPorte ?? "")) ? String(d.neonPorte).toLowerCase() : "",
+    neonPlafond: /^#[0-9a-f]{6}$/i.test(String(d.neonPlafond ?? "")) ? String(d.neonPlafond).toLowerCase() : "",
+    enseigne: /^#[0-9a-f]{6}$/i.test(String(d.enseigne ?? "")) ? String(d.enseigne).toLowerCase() : "",
+    enseigneTrait: /^#[0-9a-f]{6}$/i.test(String(d.enseigneTrait ?? "")) ? String(d.enseigneTrait).toLowerCase() : "",
+    cadre: ["auto", "noir", "bois", "chene", "dore", "blanc", "aucun"].includes(d.cadre) ? d.cadre : "auto",
+    plafCouleur: /^#[0-9a-f]{6}$/i.test(String(d.plafCouleur ?? "")) ? String(d.plafCouleur).toLowerCase() : "",
+  };
+}
+
+const store = () => getStore("reglages");
+export async function getDecor(): Promise<Decor> {
+  const d = await store().get("decor", { type: "json" }).catch(() => null);
+  return cleanDecor(d);
+}
+export async function setDecor(d: unknown): Promise<Decor> {
+  const clean = cleanDecor(d);
+  await store().setJSON("decor", clean);
+  return clean;
+}
+
+// Liste des images d'habillage importées par l'artiste (hors musée)
+export type Habillage = { key: string; name: string };
+export async function getHabillages(): Promise<Habillage[]> {
+  const v = await store().get("habillages", { type: "json" }).catch(() => null);
+  return Array.isArray(v) ? v.filter((h) => h && typeof h.key === "string" && typeof h.name === "string") : [];
+}
+export async function setHabillages(list: Habillage[]) {
+  await store().setJSON("habillages", list);
+}

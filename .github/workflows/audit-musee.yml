@@ -1,0 +1,35 @@
+name: Audit produit du musée (Mistral)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["security-agent/audit-musee.demande"]
+
+permissions:
+  contents: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit Mistral
+        env:
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          MISTRAL_MODEL: ${{ vars.MISTRAL_REVIEW_MODEL }}
+        run: python3 security-agent/audit_musee.py /tmp
+      - name: Ranger le rapport sur la branche audit-mistral (sans déploiement)
+        run: |
+          git config user.name "audit-mistral"
+          git config user.email "audit-mistral@users.noreply.github.com"
+          git checkout --orphan audit-mistral
+          git rm -rfq . >/dev/null
+          cp /tmp/audit-musee.md /tmp/audit-musee.json .
+          git add audit-musee.md audit-musee.json
+          git commit -qm "Audit produit Mistral [skip netlify]"
+          git push -f origin audit-mistral

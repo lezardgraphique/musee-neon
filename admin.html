@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Espace artiste · Musée néon</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=Monoton&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#07060c;--ink:#f4f0ff;--mute:#a99fce;--pink:#ff2d95;--cyan:#22e4ff;--panel:#100e1b;--line:rgba(255,255,255,.12)}
 *{box-sizing:border-box;min-width:0}
@@ -28,6 +28,9 @@ button.main{background:var(--pink);color:#07060c;border-color:var(--pink);font-w
 button.ghost{border-color:var(--line)}
 button.danger{border-color:rgba(255,110,110,.6);color:#ffb3b3}
 button.sm{min-height:36px;padding:0 12px;font-size:14px}
+.dgrp[hidden]{display:none}
+.savebar{position:sticky;bottom:0;z-index:5;margin-top:14px;padding:10px 0;background:linear-gradient(transparent,var(--bg,#07060c) 30%);align-items:center}
+#decoDirty{color:var(--pink)}
 label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#c9c0e8}
 input,select,textarea{font:inherit;color:var(--ink);background:#15121f;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px 12px;width:100%}
 textarea{min-height:80px;resize:vertical}
@@ -48,9 +51,21 @@ textarea{min-height:80px;resize:vertical}
 .tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .tabs button[aria-pressed=true]{background:var(--pink);color:#07060c;border-color:var(--pink)}
 .list{display:flex;flex-direction:column;gap:12px;list-style:none;margin:0;padding:0}
-.art{display:grid;grid-template-columns:110px 1fr;gap:14px;border:1px solid var(--line);border-radius:12px;padding:12px}
-.art img{width:110px;height:110px;object-fit:contain;background:#000;border-radius:6px}
+.art{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.art img{width:44px;height:44px;object-fit:contain;background:#000;border-radius:6px;flex:none}
 .art .f{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.artform{flex-basis:100%;margin-top:4px}
+.artnum{color:var(--mute);font-variant-numeric:tabular-nums;min-width:2ch;text-align:right;flex:none}
+.arttitle{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.art .msg{flex-basis:100%;margin:0}
+.art .msg:empty{display:none}
+.art button.sm{min-height:30px;padding:0 9px;font-size:13px}
+#arts{gap:6px}
+.artsalle{list-style:none;margin:14px 0 2px;padding:0 0 4px;border-bottom:1px solid var(--line)}
+.artsalle:first-child{margin-top:0}
+.artsalle h3{margin:0;font-size:1.05rem;color:var(--pink)}
+.artwing{list-style:none;margin:8px 0 2px;padding:0}
+.artwing h4{margin:0;font-size:.85rem;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid}
 .badge.ph{color:var(--pink);border-color:var(--pink)}.badge.dr{color:var(--cyan);border-color:var(--cyan)}
 .com{border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -58,15 +73,76 @@ textarea{min-height:80px;resize:vertical}
 .com .stars{color:#ffd166}
 .com p{margin:6px 0 10px;white-space:pre-wrap}
 .empty{color:var(--mute);font-size:14px;margin:0}
-.vhead{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
-.vhead label{width:180px}
-.visit{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-.visit .pic{width:44px;height:44px;border-radius:50%;background:#241f3a center/cover;display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--mute)}
-.visit .pic.acc{border:2px solid var(--cyan)}
-.visit .n{font-weight:600}.visit .d{font-size:13px;color:var(--mute)}
-.visit .t{font-size:14px;text-align:right;color:#c9c0e8;white-space:nowrap}
-.live{color:#3dff9a;font-size:12px;font-weight:600}
-@media(max-width:560px){.art{grid-template-columns:1fr}.art img{width:100%;height:180px}}
+.links{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.links li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.links .t{grid-column:1/-1}
+.links .acts{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
+@media(max-width:560px){.links li{grid-template-columns:1fr}}
+.days tbody tr{cursor:pointer}.days tbody tr:hover td,.days tbody tr.on td{background:rgba(255,46,160,.12)}.days td.z{color:var(--mute)}
+h3.sub{margin:22px 0 6px;font-size:17px}
+.jstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.jstats div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.jstats b{display:block;font-size:26px;line-height:1.1;color:var(--ink)}
+.jstats span{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+.jr{width:100%;border-collapse:collapse;font-size:14px}
+.jr th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.jr td{padding:8px;border-bottom:1px solid rgba(255,255,255,.06);white-space:nowrap}
+.jr td.n{white-space:normal;overflow-wrap:anywhere}
+.jr .in{color:var(--cyan);font-weight:600}
+.jr .anon{color:var(--mute)}
+.jr .live{color:#3dff9a;font-size:12px;font-weight:600;margin-left:6px;white-space:nowrap}
+@media(max-width:560px){.jr thead{display:none}.jr,.jr tbody{display:block}
+.jr tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
+.jr td{border:0;padding:0}.jr td:nth-child(1){grid-row:2;color:var(--mute);font-size:13px}.jr td:nth-child(2){grid-row:1}
+.jr td:nth-child(3){grid-column:2;grid-row:1;text-align:right}.jr td:nth-child(5){grid-column:2;grid-row:2;text-align:right;color:var(--mute);font-size:13px}.jr td.pc{grid-column:1/-1;grid-row:3;color:var(--mute);font-size:13px}}
+.jr td.pc{white-space:normal;max-width:340px}
+.ppl{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));list-style:none;margin:0;padding:0}
+.ppl li{border:1px solid var(--line);border-radius:14px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.ppl .pic{width:84px;height:84px;border-radius:50%;border:2px solid var(--cyan);box-shadow:0 0 12px rgba(34,228,255,.35);background:#15121f center/cover no-repeat;display:grid;place-items:center;font:600 32px "Outfit",sans-serif;color:#7d73a8}
+.ppl .pic.no{border-color:rgba(255,255,255,.2);box-shadow:none}
+.ppl b{font-size:15px;overflow-wrap:anywhere}
+.ppl small{color:var(--mute);font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.ppl .here{color:#3dff9a;font-size:12px;font-weight:600}
+.ppl .here::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#3dff9a;box-shadow:0 0 6px #3dff9a;margin-right:5px;vertical-align:1px}
+.stat{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:0 0 12px}.stat b{color:var(--ink)}
+.gb{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.gb.new{border-color:rgba(255,45,149,.7);box-shadow:0 0 10px rgba(255,45,149,.2)}
+.gb .meta{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gb p{margin:6px 0 10px;white-space:pre-wrap;font-family:"Cormorant Garamond",Georgia,serif;font-size:19px;line-height:1.4}
+.badge.nw{color:var(--pink);border-color:var(--pink)}
+.badge.ac{color:var(--cyan);border-color:var(--cyan)}
+.badge.mail{color:#ffd166;border-color:#ffd166}
+.ppl a.mail{color:var(--cyan);font-size:12px;overflow-wrap:anywhere}
+.ppl a.pic{text-decoration:none}
+#apercu{width:100%;aspect-ratio:16/9;max-height:420px;border:1px solid var(--line);border-radius:12px;background:#000;display:block}
+.deco{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:14px}
+.sw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sw button{width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
+.sw button[aria-pressed=true]{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan)}
+.sw input[type=color]{width:44px;height:36px;padding:2px;border-radius:10px}
+input[type=range]{padding:0;accent-color:var(--pink)}
+.val{color:var(--ink);font-weight:600}
+.place{grid-column:1/-1;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));border:1px solid rgba(34,228,255,.3);border-radius:12px;padding:12px 14px;margin:0}
+.habs{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.habs li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 8px 6px 6px;font-size:14px}
+.habs img{width:48px;height:48px;object-fit:cover;border-radius:6px;background:#000}
+.place legend{padding:0 6px;font-size:14px;color:var(--cyan)}
+@media(max-width:560px){.art{gap:6px 8px;padding:5px 8px}.art img{width:40px;height:40px}.art button.sm{min-height:28px;padding:0 7px;font-size:12px}}
+.tabbar{position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:10px 0;background:var(--bg,#0a0812);border-bottom:1px solid var(--line);margin-bottom:6px;overflow-x:auto}
+.tabbar button{min-height:40px;padding:0 16px;border-color:var(--line);white-space:nowrap;gap:8px}
+.tabbar button[aria-current=page]{background:var(--pink);color:#07060c;border-color:var(--pink);font-weight:600}
+.tabbar .cnt{background:#ff2d95;color:#07060c;border-radius:999px;font-size:12px;font-weight:700;padding:1px 7px}
+.tabbar button[aria-current=page] .cnt{background:#07060c;color:#ff2d95}
+.pane{display:flex;flex-direction:column;gap:18px}.pane[hidden]{display:none}
+.pl{margin:4px 0 0}
+.chk{display:flex!important;flex-direction:row!important;gap:10px;align-items:flex-start}.chk input{width:auto;margin-top:3px}
+details.mv{border:1px solid rgba(255,45,149,.3);border-radius:10px;padding:8px 12px;margin-top:10px;display:grid;gap:10px}
+details.mv[open]{padding-bottom:12px}details.mv summary{cursor:pointer;font-weight:600;color:#ffd6ec;min-height:32px;display:flex;align-items:center}
+details.mv .f{margin-top:4px}
+ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex-wrap:wrap;gap:8px;align-items:center}ol.pl li input{flex:1 1 180px}
+.cvhelp{font-size:13px;margin:6px 0 10px}.cvhelp code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:5px}
+#p-cv textarea{font:13px/1.5 ui-monospace,Menlo,monospace}
 </style>
 </head>
 <body>
@@ -91,18 +167,52 @@ textarea{min-height:80px;resize:vertical}
 </div>
 
 <main id="app" hidden>
-  <section aria-labelledby="hVis">
-    <h2 id="hVis">Visiteurs du jour</h2>
-    <p class="lead">Visible par vous seule : chaque visite du musée, avec le compte du visiteur s'il était connecté. Le journal garde les 30 derniers jours.</p>
-    <div class="vhead">
-      <label>Journée<input type="date" id="vDay"></label>
-      <div class="meter" id="vMeter"></div>
-      <button class="sm ghost" id="vRefresh">Actualiser</button>
-    </div>
-    <div class="list" id="visits"></div>
-  </section>
 
-  <section aria-labelledby="hSize">
+  <nav class="tabbar" aria-label="Rubriques de l'espace artiste">
+    <button type="button" data-pane="oeuvres" aria-controls="p-oeuvres">Œuvres<span class="cnt" id="c-oeuvres" hidden></span></button>
+    <button type="button" data-pane="scene" aria-controls="p-scene">Mise en scène<span class="cnt" id="c-scene" hidden></span></button>
+    <button type="button" data-pane="cv" aria-controls="p-cv">CV</button>
+    <button type="button" data-pane="visiteurs" aria-controls="p-visiteurs">Visiteurs<span class="cnt" id="c-visiteurs" hidden></span></button>
+  </nav>
+  <div class="pane" id="p-oeuvres" data-pane="oeuvres" hidden>
+    <p class="lead pl">Ajoutez vos photos et dessins, rangez-les dans les salles.</p>
+    <section aria-labelledby="hCle">
+    <h2 id="hCle">Accès sans connexion</h2>
+    <p class="lead">Sur vos appareils de confiance, l'espace artiste s'ouvre directement, sans e-mail ni mot de passe. N'autorisez que des appareils à vous, protégés par un code : quiconque les utilise peut modifier le musée. Vous pouvez retirer un appareil à tout moment.</p>
+    <div class="row"><button type="button" class="btn sm" id="cleMoi">Mémoriser cet appareil</button><button type="button" class="btn sm ghost" id="cleLien">Créer un lien pour un autre appareil</button></div>
+    <p class="msg" id="cleM" role="status"></p>
+    <ul class="ppl" id="cleL"></ul>
+    </section>
+    <section aria-labelledby="hAdd">
+    <h2 id="hAdd">Ajouter une œuvre</h2>
+    <p class="lead">L'image est redimensionnée si besoin (2400 px maximum) et le cadre s'adapte à son format.</p>
+    <form id="addF" class="grid">
+      <label class="drop full" id="drop"><input type="file" name="image" id="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" required><img id="prev" alt=""><span id="dropT">Choisir ou déposer une image</span></label>
+      <label>Titre<input name="title" maxlength="120" required></label>
+      <label>Type<select name="wing"><option>Photographie</option><option>Dessin</option></select></label>
+      <label>Salle<select name="salle" id="addSalle"></select></label>
+      <label class="full">Technique et année<input name="technique" maxlength="120" placeholder="Photo argentique, 2024"></label>
+      <label class="full">Texte du cartel<textarea name="description" maxlength="600"></textarea></label>
+      <div class="full row"><button class="main" type="submit" id="addB">Accrocher l'œuvre</button><p class="msg" id="addM" role="status"></p></div>
+    </form>
+  </section>
+    <section aria-labelledby="hArt">
+    <h2 id="hArt">Œuvres accrochées</h2>
+    <p class="lead">Les œuvres sont groupées par salle puis par aile, dans l’ordre d’accrochage. Dépliez « Modifier » pour changer un cartel, utilisez ↑ ↓ pour changer l’ordre dans l’aile, ou décrochez une œuvre.</p>
+    <label style="max-width:360px">Afficher<select id="artF"></select></label>
+    <ul class="list" id="arts"></ul>
+  </section>
+    <section aria-labelledby="hSal">
+    <h2 id="hSal">Salles du musée</h2>
+    <p class="lead">Le hall d'accueil a une porte néon par salle, dans cet ordre. Rangez ensuite chaque œuvre dans sa salle (liste « Œuvres accrochées ») et donnez à chaque salle son décor. Chaque porte peut aussi être habillée d'une image (une de vos œuvres ou une image importée). Une salle supprimée renvoie ses œuvres dans la première salle.</p>
+    <ul class="links" id="salL"></ul>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="salAdd" type="button">+ Nouvelle salle</button>
+      <button class="main" id="salSave" type="button">Enregistrer les salles</button>
+    </div>
+    <p class="msg" id="salM" role="status"></p>
+  </section>
+    <section aria-labelledby="hSize" hidden>
     <h2 id="hSize">Agrandir le musée</h2>
     <p class="lead">Nombre d'emplacements par aile. La salle s'allonge pour les accueillir ; elle s'agrandit aussi d'elle-même quand une aile a plus d'œuvres que d'emplacements.</p>
     <div class="size">
@@ -112,32 +222,288 @@ textarea{min-height:80px;resize:vertical}
     </div>
     <p class="msg" id="sizeM" role="status"></p>
   </section>
-
-  <section aria-labelledby="hAdd">
-    <h2 id="hAdd">Ajouter une œuvre</h2>
-    <p class="lead">L'image est redimensionnée si besoin (2400 px maximum) et le cadre s'adapte à son format.</p>
-    <form id="addF" class="grid">
-      <label class="drop full" id="drop"><input type="file" name="image" id="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" required><img id="prev" alt=""><span id="dropT">Choisir ou déposer une image</span></label>
-      <label>Titre<input name="title" maxlength="120" required></label>
-      <label>Aile<select name="wing"><option>Photographie</option><option>Dessin</option></select></label>
-      <label class="full">Technique et année<input name="technique" maxlength="120" placeholder="Photo argentique, 2024"></label>
-      <label class="full">Texte du cartel<textarea name="description" maxlength="600"></textarea></label>
-      <div class="full row"><button class="main" type="submit" id="addB">Accrocher l'œuvre</button><p class="msg" id="addM" role="status"></p></div>
-    </form>
+  </div>
+  <div class="pane" id="p-scene" data-pane="scene" hidden>
+    <p class="lead pl">Décor, textes sur les murs et écran de vos autres sites.</p>
+    <section aria-labelledby="hDeco">
+    <h2 id="hDeco">Décor des espaces</h2>
+    <label style="max-width:360px">Espace à décorer<select id="dSpace"></select></label>
+    <p class="lead">Changez les murs, le sol, le plafond, la lumière et les néons, ou habillez les murs et le plafond avec une de vos œuvres ou une image importée. L'aperçu se met à jour tout de suite ; les visiteurs voient le nouveau décor une fois enregistré.</p>
+    <iframe id="apercu" title="Aperçu de l'espace" src="/?apercu=1#hall" loading="lazy"></iframe>
+    <div class="row" id="dPresets" style="margin-top:12px;gap:8px;align-items:center"><span class="lead" style="margin:0">Préréglages :</span>
+      <button type="button" class="ghost sm" data-preset="reel">Musée réaliste</button><button type="button" class="ghost sm" data-preset="nuit">Néon de nuit</button><button type="button" class="ghost sm" data-preset="galerie">Galerie blanche</button><button type="button" class="ghost sm" data-preset="vernissage">Soir de vernissage</button></div>
+    <div class="tabs" id="dTabs" role="tablist" style="margin-top:12px">
+      <button class="sm" data-g="murs" aria-pressed="true">Murs, sol, plafond</button><button class="sm" data-g="lum" aria-pressed="false">Lumière et néons</button><button class="sm" data-g="esprit" aria-pressed="false">Esprit musée</button><button class="sm" data-g="son" aria-pressed="false">Son et musique</button><button class="sm" data-g="logo" aria-pressed="false">Logo, DJ et porte</button></div>
+    <div class="deco dgrp" data-g="murs">
+      <div class="full"><label id="lMur">Couleur des murs</label>
+        <div class="sw" id="murs" role="group" aria-labelledby="lMur"></div></div>
+      <label>Décor mural<select id="dMotif">
+        <option value="uni">Uni</option><option value="lambris">Lambris</option><option value="rayures">Rayures</option>
+        <option value="briques">Briques</option><option value="losanges">Losanges art déco</option><option value="neon">Filets néon</option></select></label>
+      <label>Sol<select id="dSol">
+        <option value="parquet">Parquet ciré</option><option value="beton">Béton ciré</option><option value="marbre">Marbre noir</option><option value="damier">Damier noir et blanc</option></select></label>
+      <label>Plafond<select id="dPlafond">
+        <option value="verriere">Verrière (lumière du jour)</option><option value="sombre">Sombre</option><option value="etoiles">Ciel étoilé</option></select></label>
+      <div class="full"><label id="lPlafC">Couleur du plafond (autour de la verrière, qui reste inchangée)</label>
+        <div class="sw" id="plafC" role="group" aria-labelledby="lPlafC"></div></div>
+      <div class="full row" id="habRow">
+        <label class="btn" for="habFile" style="flex-direction:row">Importer une image d'habillage<input type="file" id="habFile" accept="image/*" hidden></label>
+        <span class="lead" style="margin:0">Une image qui ne fait pas partie du musée (texture, motif, photo d'ambiance). Elle s'ajoute aux choix des murs et du plafond.</span>
+      </div>
+      <ul class="full habs" id="habs"></ul>
+      <label>Habiller les murs avec une image<select id="dMurImg"></select></label>
+      <fieldset class="place" id="pMur" hidden><legend>Placement sur les murs</legend>
+        <label>Disposition<select id="dMurMode"><option value="repeter">Répéter</option><option value="miroir">Répéter en miroir</option><option value="etirer">Étirer sur toute la surface</option></select></label>
+        <label>Taille : <span class="val" id="vMurT"></span><input type="range" id="dMurT" min="25" max="300" step="5"></label>
+        <label>Décalage horizontal : <span class="val" id="vMurX"></span><input type="range" id="dMurX" min="0" max="100" step="1"></label>
+        <label>Décalage vertical : <span class="val" id="vMurY"></span><input type="range" id="dMurY" min="0" max="100" step="1"></label>
+      </fieldset>
+      <label>Habiller le plafond avec une image<select id="dPlafImg"></select></label>
+      <fieldset class="place" id="pPlaf" hidden><legend>Placement au plafond</legend>
+        <label>Zone habillée<select id="dPlafZone"><option value="verriere">La verrière seule</option><option value="autour">Autour de la verrière</option><option value="tout">Tout le plafond</option></select></label>
+        <label>Disposition<select id="dPlafMode"><option value="repeter">Répéter</option><option value="miroir">Répéter en miroir</option><option value="etirer">Étirer sur toute la surface</option></select></label>
+        <label>Taille : <span class="val" id="vPlafT"></span><input type="range" id="dPlafT" min="25" max="300" step="5"></label>
+        <label>Décalage : <span class="val" id="vPlafD"></span><input type="range" id="dPlafD" min="0" max="100" step="1"></label>
+        <p class="lead full" id="hPlafE" hidden style="margin:0">« Étirer » pose une seule image sur toute la longueur de la salle : elle devient méconnaissable. Pour voir l'œuvre, choisissez « Répéter ».</p>
+      </fieldset>
+      <label>Voile sur l'habillage : <span class="val" id="vVoile"></span><input type="range" id="dVoile" min="0" max="90" step="5"></label>
+    </div>
+    <div class="deco dgrp" data-g="lum" hidden>
+      <label>Luminosité générale : <span class="val" id="vLum"></span><input type="range" id="dLum" min="30" max="160" step="5"></label>
+      <label>Intensité des néons : <span class="val" id="vNeon"></span><input type="range" id="dNeonF" min="0" max="150" step="5"></label>
+      <div class="full"><label id="lNeonP">Néons du plafond (les deux lignes lumineuses le long des murs)</label><div class="sw" id="neonP" role="group" aria-labelledby="lNeonP"></div></div>
+      <div class="full"><label id="lNeonD">Néons des portes (cadre lumineux, nom de la salle et « Entrer »)</label><div class="sw" id="neonD" role="group" aria-labelledby="lNeonD"></div></div>
+      <label>Couleur des néons<select id="dNeon">
+        <option value="rose-cyan">Rose et cyan</option><option value="violet-vert">Violet et vert</option><option value="orange-bleu">Orange et bleu</option>
+        <option value="rouge-or">Rouge et or</option><option value="blanc">Blanc</option></select></label>
+      <fieldset class="place" style="display:grid"><legend>Enseigne au mur du fond (nom de l'espace)</legend>
+        <div class="full"><label id="lEnsN">Couleur du nom</label><div class="sw" id="ensN" role="group" aria-labelledby="lEnsN"></div></div>
+        <div class="full"><label id="lEnsT">Couleur des traits sous le nom</label><div class="sw" id="ensT" role="group" aria-labelledby="lEnsT"></div></div>
+        <p class="lead full" style="margin:0">Indépendantes des néons du plafond et des murs. « Comme les néons » reprend leurs couleurs.</p>
+      </fieldset>
+    </div>
+    <div class="deco dgrp" data-g="esprit" hidden>
+      <fieldset class="place" style="display:grid">
+        <legend>Esprit musée</legend>
+        <label class="chk full"><input type="checkbox" id="dReel"> <span><b>Rendu musée réaliste</b> : lumière plus naturelle, comme photographiée, sans cônes de lumière visibles, avec des ombres plus marquées sous les cadres et un léger vignettage. Vos œuvres, néons et portes gardent leurs vraies couleurs.</span></label>
+        <label>Cadres des œuvres<select id="dCadre">
+          <option value="auto">Noir pour les photos, bois pour les dessins</option><option value="noir">Noir mat pour toutes</option><option value="bois">Bois foncé</option><option value="chene">Chêne clair</option><option value="dore">Doré classique</option><option value="blanc">Blanc galerie</option><option value="aucun">Sans cadre (passe-partout seul)</option></select></label>
+        <label class="chk full"><input type="checkbox" id="dCire"> <span><b>Sol ciré</b> : reflets de la verrière, des néons et des œuvres dans le sol</span></label>
+        <label class="chk full"><input type="checkbox" id="dCord"> <span><b>Cordons</b> devant les œuvres (poteaux laiton, corde de velours)</span></label>
+        <label class="chk full"><input type="checkbox" id="dDet"> <span><b>Détails de sécurité</b> : panneau Sortie, extincteurs, prises</span></label>
+        <p class="lead full" style="margin:0">Astuce : le préréglage « Musée réaliste » en haut règle tout cela d'un coup.</p>
+      </fieldset>
+    </div>
+    <div class="deco dgrp" data-g="son" hidden>
+      <fieldset class="place" style="display:grid"><legend>Ambiance et acoustique</legend>
+        <label class="full">Ambiance sonore<select id="dAmb"><option value="aucune">Aucune</option><option value="musee">Rumeur de musée (murmures, pas, porte au loin)</option><option value="galerie">Galerie feutrée (calme, pas lointains)</option><option value="vernissage">Vernissage (foule, verres qui tintent)</option><option value="pluie">Pluie sur la verrière (et orage au loin)</option><option value="nuit">Ville la nuit (voitures qui passent)</option><option value="musique">Musique douce (nappes)</option></select></label>
+        <label>Volume de l'ambiance : <span class="val" id="vAmbV"></span><input type="range" id="dAmbV" min="0" max="100" step="5"></label>
+        <label class="full">Acoustique de la salle (réverbération)<select id="dAcou"><option value="seche">Sèche (petite pièce, moquette)</option><option value="naturelle">Naturelle (musée)</option><option value="grande">Grande salle (résonance ample)</option><option value="cathedrale">Cathédrale (très longue résonance)</option></select></label>
+        <label class="chk full"><input type="checkbox" id="dAmbMix"> <span><b>Garder l'ambiance sous la musique</b> : la rumeur de la salle reste en fond, plus discrète, quand vos morceaux jouent</span></label>
+        <p class="lead full" style="margin:0">La réverbération s'applique à l'ambiance, aux pas des visiteurs et à <b>vos morceaux importés</b>. Les playlists Spotify, Deezer, YouTube ou SoundCloud jouent dans leur propre lecteur : le navigateur interdit d'y ajouter un effet.</p>
+        <div class="row full"><button type="button" class="ghost" id="dEcoute" aria-pressed="false">▶ Écouter dans l'aperçu</button></div>
+      </fieldset>
+      <fieldset class="place" style="display:grid"><legend>Playlist</legend>
+        <p class="lead full" style="margin:0">Vos morceaux jouent à la suite quand le visiteur active « ♪ Son » ; l'ambiance sonore s'efface (ou reste en fond si vous cochez « Garder l'ambiance sous la musique »). Importez uniquement de la musique dont vous avez les droits (la vôtre, ou libre de droits). Jusqu'à 40 Mo par morceau (environ 40 minutes en MP3) : les gros fichiers partent en plusieurs tranches.</p>
+        <ol class="pl full" id="plL"></ol>
+        <div class="row full" id="plDrop"><button type="button" class="ghost" id="plAdd">+ Importer des morceaux</button><input type="file" id="plFile" accept="audio/*" multiple hidden><span class="lead" style="margin:0">ou déposez plusieurs fichiers ici : titre et artiste sont lus dans les fichiers</span></div>
+        <div class="row full" style="gap:10px;align-items:flex-end"><label>Musique automatique selon l'ambiance<select id="plAmb"><option value="calme">Calme (ambient, piano)</option><option value="lofi">Lo-fi chill</option><option value="jazz">Jazz lounge</option><option value="electro">Électro douce</option><option value="synthwave">Synthwave néon</option><option value="classique">Néo-classique</option><option value="vernissage">Vernissage (house lounge)</option></select></label>
+          <label>Nombre<select id="plNb"><option>3</option><option selected>6</option><option>10</option></select></label><button type="button" class="ghost" id="plAuto">✨ Ajouter des musiques</button></div>
+        <p class="lead full" style="margin:0">Morceaux d'artistes indépendants trouvés sur Audius, lus en entier et gratuitement ; le titre et l'artiste s'affichent pendant l'écoute. Écoutez-les, retirez ceux qui ne vous plaisent pas.</p>
+        <div class="row full">
+          <label class="chk"><input type="checkbox" id="plRnd"> <span>Lecture aléatoire</span></label>
+          <label class="chk"><input type="checkbox" id="plAutoOn"> <span>Lecture automatique dès l'arrivée</span></label></div>
+        <p class="lead full" style="margin:0">Lecture automatique : la musique démarre au premier geste du visiteur (toucher, clic ou touche), car les navigateurs bloquent le son avant ; un visiteur qui coupe le son n'est plus relancé.</p>
+        <label class="full">Ou une playlist en ligne (Spotify, Deezer, YouTube, SoundCloud) : lien à coller<input id="plLien" type="url" maxlength="300" placeholder="https://open.spotify.com/playlist/…"></label>
+        <div class="row full" style="gap:10px;align-items:flex-end"><label>Tempo de la playlist en ligne (BPM)<input id="plBpm" type="number" min="60" max="200" step="1" placeholder="100" style="width:110px"></label><button type="button" class="ghost sm" id="plTap">👆 Taper le tempo</button><span class="lead" id="plTapV" style="margin:0"></span></div>
+        <p class="lead full" style="margin:0">Le DJ panda suit tout seul le rythme de vos morceaux importés. Pour une playlist en ligne, le navigateur ne laisse pas le musée écouter le lecteur : indiquez son tempo, ou tapez le bouton en rythme pendant l'écoute.</p>
+        <p class="lead full" style="margin:0">La playlist en ligne démarre seule quand le visiteur active « ♪ Son », dans un lecteur réduit qui le laisse parcourir les œuvres sans quitter le musée (Spotify ne permet pas le démarrage automatique : le visiteur appuie sur ▶). Sur Spotify et Deezer, les visiteurs non connectés n'entendent que des extraits de 30 secondes ; YouTube et SoundCloud jouent les morceaux en entier.</p>
+        <fieldset class="full" id="plSaved" style="border:0;padding:0;margin:6px 0 0">
+          <legend><b>Playlists enregistrées</b></legend>
+          <p class="lead" style="margin:0">Gardez une sélection de morceaux sous un nom (par exemple « Noël ») pour la recharger quand vous voulez, dans n'importe quel espace.</p>
+          <div class="row" style="gap:10px;align-items:flex-end"><label>Enregistrer la sélection actuelle<input id="plSaveName" type="text" maxlength="40" placeholder="Nom (ex. Noël)"></label><button type="button" class="ghost" id="plSave">Enregistrer</button></div>
+          <div class="row" style="gap:10px;align-items:flex-end"><label>Choisir une playlist<select id="plPick"></select></label><button type="button" class="sm danger" id="plDel">Supprimer</button></div>
+          <fieldset class="full" style="border:0;padding:0;margin:4px 0 0"><legend>Appliquer à ces espaces</legend><div class="row" id="plTargets" style="gap:6px 16px;flex-wrap:wrap"></div></fieldset>
+          <div class="row"><button type="button" class="ghost" id="plApply">Appliquer aux espaces cochés</button></div>
+        </fieldset>
+        <p class="msg full" id="plM" role="status"></p>
+      </fieldset>
+    </div>
+    <div class="deco dgrp" data-g="logo" hidden>
+      <fieldset class="place" style="display:grid"><legend>Logo LZG en relief</legend>
+        <fieldset class="full" id="lgWhere" style="border:0;padding:0;margin:0"><legend><b>Afficher le logo dans</b></legend>
+          <div class="row" id="lgList" style="gap:6px 18px;flex-wrap:wrap"></div>
+          <p class="lead" style="margin:4px 0 0">Chaque salle garde son propre placement (réglé ci-dessous quand elle est choisie comme espace à décorer). Les salles du CV reprennent le placement du hall. Une case cochée ou décochée pour un autre espace est enregistrée aussitôt.</p>
+        </fieldset>
+      <fieldset class="place" style="display:grid"><legend>DJ panda</legend>
+        <label class="chk full"><input type="checkbox" id="djOn"> <span><b>Afficher le DJ panda</b> à ses platines dans cet espace (il bouge au rythme quand la playlist joue ; le toucher ouvre la playlist)</span></label>
+        <label>Mur<select id="djMur"><option value="gauche">Mur de gauche</option><option value="droite">Mur de droite</option><option value="fond">Mur du fond</option><option value="entree">Mur d'entrée</option></select></label>
+        <label>Position le long du mur : <span class="val" id="djPosV"></span><input type="range" id="djPos" min="0" max="100" step="1"></label>
+        <label>Rotation : <span class="val" id="djRotV"></span><input type="range" id="djRot" min="-180" max="180" step="5"></label>
+        <label>Décalage du mur : <span class="val" id="djReV"></span><input type="range" id="djRe" min="0" max="200" step="5"></label>
+        <label>Taille : <span class="val" id="djTaV"></span><input type="range" id="djTa" min="50" max="200" step="5"></label>
+      </fieldset>
+      <fieldset class="place" style="display:grid"><legend>Accessoires</legend>
+        <p class="lead full" style="margin:0">Posez au sol des éléments de décor (12 au maximum par espace). Les visiteurs les contournent.</p>
+        <div class="row full" id="accAdd" style="gap:6px;flex-wrap:wrap"></div>
+        <div class="full" id="accList" style="display:grid;gap:10px"></div>
+        <div class="full" id="accCV" style="display:grid;gap:6px"></div>
+      </fieldset>
+        <input type="checkbox" id="lgOn" hidden>
+        <label>Mur<select id="lgMur"><option value="gauche">Mur de gauche</option><option value="droite">Mur de droite</option><option value="fond">Mur du fond</option><option value="entree">Mur d'entrée</option></select></label>
+        <label>Position le long du mur : <span class="val" id="lgPosV"></span><input type="range" id="lgPos" min="0" max="100" step="1"></label>
+        <label>Rotation : <span class="val" id="lgRotV"></span><input type="range" id="lgRot" min="-180" max="180" step="5"></label>
+        <label>Taille : <span class="val" id="lgTaV"></span><input type="range" id="lgTa" min="40" max="250" step="5"></label>
+        <label>Couleur du logo<select id="lgCol"><option value="origine">D'origine (ampoules dorées)</option><option value="neon">Suivre le néon de l'espace</option><option value="#ff2d95">Rose néon</option><option value="#22e4ff">Cyan</option><option value="#b46bff">Violet</option><option value="#3dff9a">Vert</option><option value="#ff3b3b">Rouge</option><option value="#f4f0ff">Blanc froid</option><option value="perso">Couleur personnalisée…</option></select></label>
+        <label id="lgColPL" hidden>Teinte personnalisée<input type="color" id="lgColP" value="#ff2d95"></label>
+        <label>Décalage du mur : <span class="val" id="lgReV"></span><input type="range" id="lgRe" min="0" max="200" step="5"></label>
+        <p class="lead full" style="margin:0">Pour le poser en biais dans un coin : position près d'un bout du mur, décalage d'environ 60 cm, rotation de 45°.</p>
+        <p class="lead full" style="margin:0">Glissez les curseurs : l'aperçu bouge en direct. Position 0 % = côté entrée (ou gauche pour les murs du fond et d'entrée).</p>
+      </fieldset>
+      <label class="full" id="lPorteD" hidden>Habillage de la porte de cette salle (dans le hall)<select id="dPorte"></select></label>
+    </div>
+    <div class="row savebar" id="decoBar">
+      <button class="main" id="saveDeco">Enregistrer le décor</button>
+      <button class="ghost" id="undoDeco">Annuler les changements</button>
+      <button class="ghost" id="resetDeco">Décor d'origine</button>
+      <span class="lead" id="decoDirty" style="margin:0" hidden>● Modifications non enregistrées</span>
+    </div>
+    <p class="msg" id="decoM" role="status"></p>
+  </section>
+    <section aria-labelledby="hAc">
+    <h2 id="hAc">Accueil : vernissage et boutique</h2>
+    <p class="lead">Un vernissage annoncé s'affiche en haut du musée avec un compte à rebours (jusqu'à 45 jours avant), puis « en cours » pendant sa durée. La boutique est un comptoir dans le hall.</p>
+    <div class="f">
+      <label>Titre du vernissage<input id="vT" maxlength="80" placeholder="Vernissage « Paris néon »"></label>
+      <label>Date et heure (heure de Paris)<input id="vD" type="datetime-local"></label>
+      <label>Durée (heures)<input id="vH" type="number" min="0.5" max="12" step="0.5" value="2"></label>
+      <label>Style du personnel (hôtesse et agents de salle)<select id="vPers"><option value="photo">Photo réaliste (personnes qui n'existent pas)</option><option value="illustre">Illustré néon</option><option value="dessin">Dessin au crayon (mon style)</option><option value="panda">Mon panda (dessin au crayon)</option></select></label>
+      <label class="chk full"><input type="checkbox" id="vHolo"> <span><b>Pandas en hologramme</b> : de petits glitchs néon passent de temps en temps sur les pandas (personnel et DJ)</span></label>
+      <label class="chk full"><input type="checkbox" id="vParole"> <span><b>Pandas qui parlent</b> : touché, un panda explique où l'on est et comment visiter (à voix haute si le son est activé) ; il propose son aide au visiteur qui semble perdu</span></label>
+    </div>
+    <h3 style="margin:16px 0 6px;font-size:16px">Articles de la boutique</h3>
+    <ul class="links" id="bqL"></ul>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="bqAdd" type="button">+ Ajouter un article</button>
+      <button class="main" id="acSave" type="button">Enregistrer l'accueil</button>
+    </div>
+    <p class="msg" id="acM" role="status"></p>
   </section>
 
-  <section aria-labelledby="hArt">
-    <h2 id="hArt">Œuvres accrochées</h2>
-    <p class="lead">Modifiez les cartels, changez l'ordre d'accrochage ou décrochez une œuvre.</p>
-    <ul class="list" id="arts"></ul>
+  <section aria-labelledby="hTx">
+    <h2 id="hTx">Textes dans les espaces</h2>
+    <p class="lead">Posez une phrase sur un emplacement prévu du hall ou d'une salle : à gauche, au centre ou à droite du mur du fond, de part et d'autre de l'entrée, ou sur les murs de côté (près de l'entrée ou près du fond). Un texte par emplacement, 240 caractères au plus. La taille va de 50 à 150 % ; sur les côtés, un texte trop grand se réduit pour ne pas couvrir l'écran ou la porte. Le centre du fond du hall est pris par l'écran tant qu'il est affiché.</p>
+    <ul class="links" id="txL"></ul>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="txAdd" type="button">+ Ajouter un texte</button>
+      <button class="main" id="txSave" type="button">Enregistrer les textes</button>
+    </div>
+    <p class="msg" id="txM" role="status"></p>
   </section>
-
-  <section aria-labelledby="hCom">
+    <section aria-labelledby="hScr">
+    <h2 id="hScr">Écran : éléments intégrés</h2>
+    <p class="lead">Un grand écran au fond du hall fait défiler vos éléments. Pour chacun, choisissez son type : un <b>lien</b> vers un de vos sites, une <b>image</b>, un <b>texte</b> (annonce), ou un <b>contenu externe</b> intégré (vidéo YouTube/Vimeo, widget…). En touchant l'écran, les visiteurs ouvrent la liste : ils suivent les liens, voient les images et les textes, et lancent les contenus intégrés sur place (12 éléments au plus).</p>
+    <label>Titre de l'écran<input type="text" id="scT" maxlength="40"></label>
+    <ul class="links" id="scL"></ul>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="scAdd" type="button">+ Ajouter un élément</button>
+      <button class="main" id="scSave" type="button">Enregistrer l'écran</button>
+    </div>
+    <p class="msg" id="scM" role="status"></p>
+  </section>
+  </div>
+  <div class="pane" id="p-cv" data-pane="cv" hidden>
+    <p class="lead pl">Votre CV à parcourir : salles Parcours, Missions et Projets, et un comptoir « Espace recrutement » dans le hall (contact, liens, visite express). Lien direct à donner aux recruteurs : <b>https://musee-neon.netlify.app/#cv</b> (ouvre la visite express).</p>
+  <section aria-labelledby="hCv">
+    <h2 id="hCv">Aile CV</h2>
+    <label class="chk"><input type="checkbox" id="cvOn"> <span><b>Afficher l'aile CV</b> dans le musée</span></label>
+    <div class="f">
+      <label>Nom<input id="cvNom" maxlength="80"></label>
+      <label>Accroche<input id="cvAcc" maxlength="140" placeholder="Assistant marketing · emailings, webinaires…"></label>
+    </div>
+    <div class="cvhelp lead">Une section = des blocs séparés par une <b>ligne vide</b>. Première ligne d'un bloc : <code>Titre | Sous-titre | Dates | objet ou lien | Chiffre clé | mot-clé, mot-clé | image</code> (les champs de la fin sont facultatifs), puis le texte ; une ligne qui commence par <code>-</code> devient une puce. Le <b>chiffre clé</b> (ex. <code>120 webinaires/an</code>) et les <b>mots-clés</b> s'affichent en grand sur le panneau, lisibles de loin.<br>
+      Objets du Parcours et des Missions (posés sur socle près du panneau) : <code>emailing</code>, <code>webinaire</code>, <code>salon</code>, <code>signaletique</code>, <code>campagne</code>, <code>badge</code>, <code>diplome</code>. Dans Projets, mettez le lien du site à la place de l'objet, et une capture en 7e position (bouton « Insérer une image » ci-dessous). Vous pouvez coller ici le contenu de votre profil LinkedIn et le découper en blocs.</div>
+    <label>Parcours : vos postes, du plus récent au plus ancien (une frise au sol les relie)<textarea id="cvPar" rows="8" maxlength="6000"></textarea></label>
+    <label>Missions : ce que vous faites dans vos postes, une mission par bloc<textarea id="cvMis" rows="14" maxlength="6000"></textarea></label>
+    <label>Formation (s'ajoute à la fin du Parcours, objet conseillé : diplome)<textarea id="cvFor" rows="4" maxlength="3000" placeholder="BTS Communication | Lycée … | 2012 | diplome"></textarea></label>
+    <label>Compétences : un groupe par bloc, affiché en étiquettes à la fin de la salle Missions<textarea id="cvCom" rows="10" maxlength="4000"></textarea></label>
+    <label>Projets : un projet par bloc ; lien du site en 4e position, capture en 7e<textarea id="cvPro" rows="10" maxlength="4000"></textarea></label>
+    <div class="row"><label style="flex:1">Insérer une image (capture d'un projet, importée dans « Images d'habillage »)<select id="cvImg"></select></label><button type="button" class="ghost" id="cvImgB">Insérer à la fin de la ligne du curseur</button></div>
+    <h3 style="margin:14px 0 6px;font-size:16px">Visites de l'aile CV</h3>
+    <div id="cvSt" class="lead">Pas encore de visite enregistrée.</div>
+    <h3 style="margin:14px 0 6px;font-size:16px">Habillage des portes de l'aile CV (dans le hall)</h3>
+    <div class="f">
+      <label>Porte « CV · Parcours »<select id="cvP1"></select></label>
+      <label>Porte « CV · Missions »<select id="cvP2"></select></label>
+      <label>Porte « CV · Projets »<select id="cvP3"></select></label>
+    </div>
+    <h3 style="margin:14px 0 6px;font-size:16px">Contact</h3>
+    <div class="f">
+      <label>E-mail affiché (facultatif)<input id="cvMail" type="email" maxlength="190" placeholder="Laisser vide pour n'afficher que le formulaire"></label>
+      <label>LinkedIn<input id="cvLi" type="url" maxlength="300"></label>
+      <label>Instagram<input id="cvIg" type="url" maxlength="300"></label>
+      <label>Portfolio<input id="cvSite" type="url" maxlength="300"></label>
+      <label>Ko-fi<input id="cvKo" type="url" maxlength="300"></label>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="main" id="cvSave" type="button">Enregistrer le CV</button><a class="btn ghost" href="/#salle-cv-parcours" target="_blank">Voir l'aile CV ↗</a></div>
+    <p class="msg" id="cvM" role="status"></p>
+  </section>
+  </div>
+  <div class="pane" id="p-visiteurs" data-pane="visiteurs" hidden>
+  <section aria-labelledby="hMsg">
+    <h2 id="hMsg">Messages reçus (salle Contact)</h2>
+    <ul class="links" id="msgL"></ul>
+    <p class="lead" id="msgE">Aucun message pour le moment.</p>
+  </section>
+  <section aria-labelledby="hSig">
+    <h2 id="hSig">Signatures sur les murs</h2>
+    <p class="lead">Les visiteurs peuvent signer au néon sur un endroit libre de vos murs (jamais sur une œuvre, une porte ou un texte).</p>
+    <div class="row" style="gap:18px;flex-wrap:wrap">
+      <label class="chk"><input type="checkbox" id="sigOn"> <span>Autoriser les signatures</span></label>
+      <label class="chk"><input type="checkbox" id="sigMod"> <span>Les valider avant qu'elles apparaissent</span></label>
+    </div>
+    <p class="msg" id="sigM" role="status"></p>
+    <ul class="links sigs" id="sigL"></ul>
+    <p class="lead" id="sigE">Aucune signature pour le moment.</p>
+  </section>
+    <p class="lead pl">Avis à valider, livre d'or et passages.</p>
+    <section aria-labelledby="hCom">
     <h2 id="hCom">Avis des visiteurs</h2>
     <p class="lead">Les avis n'apparaissent dans le musée qu'une fois approuvés.</p>
     <div class="tabs"><button class="sm" id="tPend" aria-pressed="true">En attente</button><button class="sm" id="tPub" aria-pressed="false">Publiés</button></div>
     <div class="list" id="coms"></div>
   </section>
+    <section aria-labelledby="hGb">
+    <h2 id="hGb">Livre d'or</h2>
+    <p class="lead">Les mots que les visiteurs vous ont laissés depuis le musée. Ils ne sont visibles que par vous.</p>
+    <div class="list" id="gb"></div>
+  </section>
+    <section aria-labelledby="hPpl">
+    <h2 id="hPpl">Visiteurs venus</h2>
+    <p class="lead">Toutes les visites du musée, jour par jour (heure de Paris), avec ou sans compte. Vos propres visites et les robots ne sont pas comptés. Touchez une journée pour voir le détail de ses visites dans le journal.</p>
+    <div class="jstats" id="dayStats"></div>
+    <div class="scroll"><table class="jr days"><thead><tr><th>Journée</th><th>Visites</th><th>Sans compte</th><th>Connectées</th><th>Sur mobile</th><th>Temps passé</th></tr></thead><tbody id="dayBody"></tbody></table></div>
+    <p class="stat" id="dayMsg"></p>
+    <h3 class="sub">Contacts identifiés</h3>
+    <p class="lead">Les comptes, les visiteurs sans compte qui ont créé leur portrait, et ceux qui vous ont laissé leur e-mail (formulaire Contact, livre d'or). Touchez un portrait pour l'agrandir. Vous seule voyez cette liste ; les autres visiteurs sans compte restent anonymes.</p>
+    <p class="stat" id="pplStat"></p>
+    <div class="row" style="margin:0 0 12px"><button type="button" class="btn sm ghost" id="pplCsv">Télécharger la liste (CSV)</button></div>
+    <ul class="ppl" id="ppl"></ul>
+  </section>
+    <section aria-labelledby="hJr">
+    <h2 id="hJr">Journal des visites</h2>
+    <p class="lead">Chaque passage dans le musée, avec ou sans compte : l'heure d'arrivée, la durée, les espaces traversés et le nombre d'œuvres regardées de près, l'appareil, la localisation approximative des 30 derniers jours, et le nom pour les visiteurs connectés. Vos propres visites n'y figurent pas.</p>
+    <div class="row">
+      <label>Période<select id="jrDays"><option value="1">Aujourd'hui et hier</option><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">3 derniers mois</option><option value="365">12 derniers mois</option></select></label>
+      <label>Journée<select id="jrDay"><option value="">Toutes</option></select></label>
+      <label>Visiteurs<select id="jrWho"><option value="all">Tous</option><option value="in">Connectés</option><option value="anon">Sans compte</option></select></label>
+      <button class="ghost" id="jrRe" type="button">Actualiser</button>
+    </div>
+    <div class="jstats" id="jrStats"></div>
+    <div class="scroll"><table class="jr"><thead><tr><th>Arrivée</th><th>Visiteur</th><th>Durée</th><th>Parcours</th><th>Appareil</th><th>Localisation</th></tr></thead><tbody id="jrBody"></tbody></table></div>
+    <p class="stat" id="jrMsg"></p>
+  </section>
+  </div>
 </main>
 
 <script type="module">
@@ -148,9 +514,12 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const say = (node, text, cls = '') => { node.className = 'msg ' + cls; node.textContent = text; };
 let state = null, tab = 'pending', mode = 'login', token = null;
 
+// Appareil de confiance : la clé gardée dans ce navigateur remplace la connexion (lien « #cle=… » pour l'enregistrer)
+let CLE = ''; try { const h = /[#&]cle=([a-f0-9]{64})/.exec(location.hash); if (h) { localStorage.setItem('mn-cle-admin', h[1]); history.replaceState(null, '', location.pathname); } CLE = localStorage.getItem('mn-cle-admin') || ''; } catch (e) {}
+const aFetch = (u, o = {}) => CLE ? fetch(u, { credentials: 'same-origin', ...o, headers: { ...(o.headers || {}), 'x-cle-admin': CLE } }) : authFetch(u, o);
 async function api(path, opts = {}) {
-  const r = await authFetch('/api/admin/' + path, opts);
-  if (r.status === 401) { showLogin(); throw new Error('Session expirée, reconnectez-vous.'); }
+  const r = await aFetch('/api/admin/' + path, opts);
+  if (r.status === 401) { if (CLE) { CLE = ''; try { localStorage.removeItem('mn-cle-admin'); } catch (e) {} } showLogin(); throw new Error('Session expirée, reconnectez-vous.'); }
   if (r.status === 403 && path === 'state') { showLogin(); say($('lgM'), 'Ce compte est un compte visiteur : seule l\'artiste peut accrocher des tableaux.', 'err'); throw new Error('Réservé à l\'artiste'); }
   if (r.status === 204) return null;
   const d = await r.json().catch(() => ({}));
@@ -187,16 +556,387 @@ $('lgF').addEventListener('submit', async e => {
     f.reset(); setMode('login'); await enter();
   } catch (err) { say(m, authMessage(err), 'err'); } finally { $('lgB').disabled = false; }
 });
-$('out').onclick = async () => { try { await logout(); } catch (e) {} state = null; showLogin(); };
+$('out').onclick = async () => { if (CLE && !confirm('Se déconnecter oublie aussi cet appareil de confiance : il faudra se reconnecter. Continuer ?')) return; CLE = ''; try { localStorage.removeItem('mn-cle-admin'); } catch (e) {} try { await logout(); } catch (e) {} state = null; showLogin(); };
 
 async function enter() {
   try { state = await api('state'); } catch (e) { return; }
   // Œuvres du dépôt GitHub encore en cours de copie : on relance jusqu'à ce qu'elles soient toutes là
   for (let k = 0; k < 6 && state && state.depotLeft > 0; k++) { try { state = await api('state'); } catch (e) { break; } }
-  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render();
-  const today = parisDay(); $('vDay').max = today; if (!$('vDay').value) $('vDay').value = today;
-  $('vDay').min = parisDay(new Date(Date.now() - 30 * 864e5)); loadVisits();
+  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(); loadGuests(); loadJournal(); loadCles();
+  liens = ((state.ecran && state.ecran.liens) || []).map(l => ({ ...l })); $('scT').value = (state.ecran && state.ecran.titre) || ''; renderLinks();
+  playlists = (state.playlists || []).map(p => ({ ...p })); renderSaved(); renderTargets();
+  sals = salList().map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })); renderSalles(); txs = (state.textes || []).map(t => ({ ...t })); renderTextes(); renderAccueil(); renderCV(); renderMsgs(); renderSigs();
+  saved = { ...DECOR0, ...spaceDecor($('dSpace').value) }; deco = { ...saved }; renderDeco(); pushDeco();
 }
+
+// ---------- Appareils de confiance ----------
+const devName = () => { const u = navigator.userAgent; return (/iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'PC Windows' : 'Appareil') + ' · ' + (/Edg\//.test(u) ? 'Edge' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'navigateur'); };
+async function loadCles() {
+  try { const L = await api('cles'); $('cleMoi').hidden = !!CLE;
+    $('cleL').replaceChildren(...L.map(c => el('li', {}, el('span', { textContent: c.nom + (c.actuel ? ' (cet appareil)' : '') + (c.date ? ' — autorisé le ' + new Date(c.date).toLocaleDateString('fr-FR') : '') }),
+      (() => { const b = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' }); b.onclick = async () => { if (!confirm('Retirer cet appareil ? Il devra se reconnecter.')) return; await api('cles/' + c.id, { method: 'DELETE' }); if (c.actuel) { CLE = ''; try { localStorage.removeItem('mn-cle-admin'); } catch (e) {} } loadCles(); }; return b; })()))); }
+  catch (e) { say($('cleM'), e.message, 'err'); }
+}
+$('cleMoi').onclick = async () => { try { const { cle } = await send('cles', 'POST', { nom: devName() }); localStorage.setItem('mn-cle-admin', cle); CLE = cle; say($('cleM'), 'Cet appareil est mémorisé : l\'espace artiste s\'ouvrira sans connexion.', 'ok'); loadCles(); } catch (e) { say($('cleM'), e.message, 'err'); } };
+$('cleLien').onclick = async () => { const nom = prompt('Nom de l\'autre appareil (ex. : iPad, PC du bureau)', 'Autre appareil'); if (nom === null) return;
+  try { const { cle } = await send('cles', 'POST', { nom }); const url = location.origin + '/admin.html#cle=' + cle; try { await navigator.clipboard.writeText(url); } catch (e) {}
+    say($('cleM'), 'Lien copié. Ouvrez-le une seule fois sur l\'autre appareil (ne le partagez pas) : ' + url, 'ok'); loadCles(); } catch (e) { say($('cleM'), e.message, 'err'); } };
+
+// ---------- Décor de la salle ----------
+const DECOR0 = { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neon: 'rose-cyan', neonForce: 1, murImage: '', plafondImage: '', voile: 0.55, murMode: 'repeter', murTaille: 1, murDecX: 0, murDecY: 0, plafMode: 'repeter', plafTaille: 1, plafDec: 0, plafZone: 'verriere', plafCouleur: '', realiste: false, cadre: 'auto', enseigne: '', enseigneTrait: '', neonPlafond: '', neonPorte: '', ambiance: 'aucune', acoustique: 'naturelle', ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, recul: 0, couleur: 'origine', cvSalles: [] }, playlist: { pistes: [], lien: '', aleatoire: false } };
+const MURS = [['#d9d3c9', 'Blanc cassé'], ['#efe9df', 'Ivoire'], ['#a8a29a', 'Gris perle'], ['#3b3a40', 'Anthracite'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#e8c4c8', 'Rose poudré'], ['#111014', 'Noir']];
+let deco = { ...DECOR0 }, saved = { ...DECOR0 };
+function pushDeco() { dirtyMark(); try { $('apercu').contentWindow.postMessage({ type: 'decor', decor: deco }, location.origin); } catch (e) {} }
+function renderDeco() {
+  const sw = $('murs');
+  sw.replaceChildren(...MURS.map(([c, n]) => { const b = el('button', { type: 'button', title: n, ariaLabel: n }); b.style.background = c; b.setAttribute('aria-pressed', String(deco.mur === c)); b.onclick = () => { deco.mur = c; renderDeco(); pushDeco(); }; return b; }),
+    (() => { const i = el('input', { type: 'color', value: deco.mur, title: 'Autre couleur', ariaLabel: 'Autre couleur' }); i.oninput = () => { deco.mur = i.value; pushDeco(); sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); }; return i; })());
+  const pc = $('plafC'), PLAFC = [['', 'Automatique (selon le plafond)'], ['#ebe6de', 'Blanc cassé'], ['#2c2733', 'Anthracite'], ['#111014', 'Noir'], ['#1c2240', 'Bleu nuit'], ['#4a2238', 'Prune'], ['#2f4a3c', 'Vert sapin'], ['#3a1030', 'Néon rose sombre']];
+  pc.replaceChildren(...PLAFC.map(([c, n]) => { const b = el('button', { type: 'button', title: n, ariaLabel: n }); b.style.background = c || 'linear-gradient(135deg,#ebe6de 50%,#2c2733 50%)'; b.setAttribute('aria-pressed', String((deco.plafCouleur || '') === c)); b.onclick = () => { deco.plafCouleur = c; renderDeco(); pushDeco(); }; return b; }),
+    (() => { const i = el('input', { type: 'color', value: deco.plafCouleur || '#2c2733', title: 'Autre couleur', ariaLabel: 'Autre couleur du plafond' }); i.oninput = () => { deco.plafCouleur = i.value; pushDeco(); pc.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); }; return i; })());
+  const ENS = [['', 'Comme les néons'], ['#ff2d95', 'Rose'], ['#22e4ff', 'Cyan'], ['#b44dff', 'Violet'], ['#3dff9a', 'Vert'], ['#ff8a1f', 'Orange'], ['#ffc94d', 'Or'], ['#ff3b3b', 'Rouge'], ['#f4f0ff', 'Blanc']];
+  for (const [id, k] of [['ensN', 'enseigne'], ['ensT', 'enseigneTrait'], ['neonP', 'neonPlafond'], ['neonD', 'neonPorte']]) {
+    const box = $(id);
+    box.replaceChildren(...ENS.map(([c, n]) => { const nn = !c && (k === 'neonPlafond' || k === 'neonPorte') ? 'Deux couleurs (celles du thème)' : n; const b = el('button', { type: 'button', title: nn, ariaLabel: nn }); b.style.background = c || 'linear-gradient(135deg,#ff2d95 50%,#22e4ff 50%)'; b.setAttribute('aria-pressed', String((deco[k] || '') === c)); b.onclick = () => { deco[k] = c; renderDeco(); pushDeco(); }; return b; }),
+      (() => { const i = el('input', { type: 'color', value: deco[k] || '#ff2d95', title: 'Autre couleur', ariaLabel: 'Autre couleur' }); i.oninput = () => { deco[k] = i.value; pushDeco(); box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); }; return i; })());
+  }
+  // Œuvres proposées pour l'habillage : celles de l'espace artiste
+  const habs = state.habillages || [];
+  const opts = (cur) => {
+    const g1 = el('optgroup', { label: 'Mes images d\'habillage' }, ...habs.map(h => el('option', { value: h.src, textContent: h.name })));
+    const g2 = el('optgroup', { label: 'Œuvres du musée' }, ...state.artworks.map(w => el('option', { value: w.src, textContent: w.title + ' (' + (w.wing === 'Photographie' ? 'photo' : 'dessin') + ')' })));
+    const known = habs.some(h => h.src === cur) || state.artworks.some(w => w.src === cur);
+    return [el('option', { value: '', textContent: 'Aucune' }), ...(habs.length ? [g1] : []), g2, ...(cur && !known ? [el('option', { value: cur, textContent: '⚠ Image supprimée : choisissez-en une autre' })] : [])];
+  };
+  $('habs').replaceChildren(...habs.map(h => el('li', {}, el('img', { src: h.src, alt: '' }), h.name,
+    (() => { const b = el('button', { type: 'button', className: 'sm danger', textContent: 'Supprimer' }); b.onclick = () => delHab(h); return b; })())));
+  $('dMurImg').replaceChildren(...opts(deco.murImage)); $('dMurImg').value = deco.murImage || '';
+  $('dPlafImg').replaceChildren(...opts(deco.plafondImage)); $('dPlafImg').value = deco.plafondImage || '';
+  $('dVoile').value = Math.round(deco.voile * 100); $('vVoile').textContent = Math.round(deco.voile * 100) + ' %';
+  $('dMotif').disabled = !!deco.murImage;
+  renderPlace();
+  renderPl();
+  { const l = deco.logo = { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, ...(deco.logo || {}) };
+    $('lgOn').checked = l.on; renderLgWhere(); renderDj(); renderAcc(); renderAccCV(); $('lgMur').value = l.mur; $('lgPos').value = l.pos; $('lgRot').value = l.rot; $('lgTa').value = l.taille; $('lgRe').value = l.recul || 0; { const c = l.couleur || 'origine', known = [...$('lgCol').options].some(o => o.value === c); $('lgCol').value = known ? c : 'perso'; $('lgColPL').hidden = known; if (!known) $('lgColP').value = c; } $('lgReV').textContent = (l.recul || 0) ? (l.recul || 0) + ' cm' : 'contre le mur';
+    $('lgPosV').textContent = l.pos + ' %'; $('lgRotV').textContent = l.rot + '°'; $('lgTaV').textContent = l.taille + ' %'; }
+  { const sp = $('dSpace').value, x = sals.find(y => y.id === sp), dp = $('dPorte'); $('lPorteD').hidden = !x;
+    if (x) { dp.replaceChildren(...imgOptions(x.porte || '', 'Porte néon simple')); dp.value = x.porte || '';
+      dp.onchange = async () => { x.porte = dp.value; renderSalles(); await $('salSave').onclick(); say($('decoM'), 'Porte enregistrée.', 'ok'); }; } }
+  $('dAcou').value = deco.acoustique || 'naturelle'; { const v = Math.round((deco.ambVol == null ? .7 : deco.ambVol) * 100); $('dAmbV').value = v; $('vAmbV').textContent = v ? v + ' %' : 'coupée'; } $('dAmbMix').checked = !!deco.ambMix; dirtyMark();
+  $('dReel').checked = !!deco.realiste; $('dCire').checked = !!deco.solCire; $('dCord').checked = !!deco.cordons; $('dDet').checked = !!deco.details; $('dAmb').value = deco.ambiance || 'aucune'; $('dCadre').value = deco.cadre || 'auto';
+  $('dMotif').value = deco.motif; $('dSol').value = deco.sol; $('dPlafond').value = deco.plafond; $('dNeon').value = deco.neon;
+  $('dLum').value = Math.round(deco.lumiere * 100); $('vLum').textContent = Math.round(deco.lumiere * 100) + ' %';
+  $('dNeonF').value = Math.round(deco.neonForce * 100); $('vNeon').textContent = deco.neonForce ? Math.round(deco.neonForce * 100) + ' %' : 'éteints';
+}
+[['dMotif', 'motif'], ['dSol', 'sol'], ['dPlafond', 'plafond'], ['dNeon', 'neon'], ['dCadre', 'cadre'], ['dAmb', 'ambiance'], ['dAcou', 'acoustique']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.value; pushDeco(); });
+// Décor rangé en onglets : un thème à la fois, l'aperçu reste au-dessus
+document.querySelectorAll('#dTabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#dTabs button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); document.querySelectorAll('.dgrp').forEach(g => g.hidden = g.dataset.g !== b.dataset.g); });
+// Repère « non enregistré » dans la barre d'enregistrement, toujours visible en bas
+function dirtyMark() { const d = $('decoDirty'); if (d) d.hidden = JSON.stringify(deco) === JSON.stringify(saved); }
+$('dAmbV').oninput = e => { const v = +e.target.value; deco.ambVol = v / 100; $('vAmbV').textContent = v ? v + ' %' : 'coupée'; pushDeco(); };
+$('dAmbMix').onchange = e => { deco.ambMix = e.target.checked; pushDeco(); };
+$('dEcoute').onclick = () => { const b = $('dEcoute'), on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '■ Couper le son de l\'aperçu' : '▶ Écouter dans l\'aperçu';
+  try { $('apercu').contentWindow.postMessage({ type: 'son', on }, location.origin); } catch (e) {} };
+// Préréglages : règlent d'un coup lumière, néons, sol, esprit musée et son (images d'habillage et playlist conservées)
+const PRESETS = {
+  reel: { mur: '#d9d3c9', motif: 'uni', sol: 'parquet', plafond: 'verriere', lumiere: 1, neonForce: .2, realiste: true, cadre: 'auto', solCire: true, cordons: true, details: true, ambiance: 'musee', acoustique: 'naturelle', ambMix: false },
+  nuit: { mur: '#24213a', motif: 'neon', sol: 'damier', plafond: 'etoiles', lumiere: .55, neonForce: 1.3, realiste: false, solCire: true, cordons: false, details: false, ambiance: 'nuit', acoustique: 'grande', ambMix: true },
+  galerie: { mur: '#f2f0eb', motif: 'uni', sol: 'beton', plafond: 'verriere', lumiere: 1.25, neonForce: .1, realiste: true, cadre: 'blanc', solCire: false, cordons: false, details: true, ambiance: 'galerie', acoustique: 'naturelle', ambMix: false },
+  vernissage: { lumiere: .9, neonForce: .8, realiste: true, solCire: true, cordons: true, details: true, ambiance: 'vernissage', acoustique: 'grande', ambMix: true }
+};
+document.querySelectorAll('#dPresets button').forEach(b => b.onclick = () => { deco = { ...deco, ...PRESETS[b.dataset.preset] }; renderDeco(); pushDeco(); say($('decoM'), 'Préréglage « ' + b.textContent + ' » appliqué à l\'aperçu : enregistrez pour le garder, ou « Annuler les changements ».'); });
+// Images d'habillage : import et suppression
+$('habFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  const m = $('decoM'); say(m, 'Import de l\'image…');
+  try {
+    const p = await prepare(file); const fd = new FormData();
+    fd.append('image', p.blob, 'habillage.' + (p.blob.type.split('/')[1] || 'jpg')); fd.append('name', p.name.replace(/[-_]+/g, ' '));
+    const h = await api('habillages', { method: 'POST', body: fd });
+    state.habillages = [h, ...(state.habillages || [])]; renderDeco(); say(m, 'Image importée : choisissez-la pour les murs ou le plafond.', 'ok');
+  } catch (err) { say(m, err.message, 'err'); }
+};
+async function delHab(h) {
+  if (deco.murImage === h.src || deco.plafondImage === h.src || saved.murImage === h.src || saved.plafondImage === h.src) { say($('decoM'), 'Cette image habille la salle : choisissez-en une autre et enregistrez avant de la supprimer.', 'err'); return; }
+  try { await api('habillages/' + encodeURIComponent(h.key), { method: 'DELETE' }); state.habillages = state.habillages.filter(x => x.key !== h.key); renderDeco(); say($('decoM'), 'Image supprimée.', 'ok'); } catch (err) { say($('decoM'), err.message, 'err'); }
+}
+$('dMurImg').onchange = e => { deco.murImage = e.target.value; $('dMotif').disabled = !!deco.murImage; renderPlace(); pushDeco(); };
+// Placement de l'image : disposition, taille, décalage
+const PCT = v => Math.round(v * 100) + ' %';
+const PLACE = [['dMurT', 'murTaille', 'vMurT'], ['dMurX', 'murDecX', 'vMurX'], ['dMurY', 'murDecY', 'vMurY'], ['dPlafT', 'plafTaille', 'vPlafT'], ['dPlafD', 'plafDec', 'vPlafD']];
+function renderPlace() {
+  $('pMur').hidden = !deco.murImage; $('pPlaf').hidden = !deco.plafondImage;
+  $('dMurMode').value = deco.murMode; $('dPlafMode').value = deco.plafMode; $('dPlafZone').value = deco.plafZone || 'verriere';
+  PLACE.forEach(([id, k, v]) => { $(id).value = Math.round(deco[k] * 100); $(v).textContent = PCT(deco[k]); });
+  ['dMurT', 'dMurX', 'dMurY'].forEach(id => $(id).disabled = deco.murMode === 'etirer');
+  ['dPlafT', 'dPlafD'].forEach(id => $(id).disabled = deco.plafMode === 'etirer');
+  $('hPlafE').hidden = deco.plafMode !== 'etirer';
+}
+PLACE.forEach(([id, k, v]) => $(id).oninput = e => { deco[k] = e.target.value / 100; $(v).textContent = PCT(deco[k]); pushDeco(); });
+$('dMurMode').onchange = e => { deco.murMode = e.target.value; renderPlace(); pushDeco(); };
+$('dPlafMode').onchange = e => { deco.plafMode = e.target.value; renderPlace(); pushDeco(); };
+$('dPlafZone').onchange = e => { deco.plafZone = e.target.value; pushDeco(); };
+$('dPlafImg').onchange = e => { deco.plafondImage = e.target.value; renderPlace(); pushDeco(); };
+$('dVoile').oninput = e => { deco.voile = e.target.value / 100; $('vVoile').textContent = e.target.value + ' %'; pushDeco(); };
+$('dLum').oninput = e => { deco.lumiere = e.target.value / 100; $('vLum').textContent = e.target.value + ' %'; pushDeco(); };
+$('dReel').onchange = e => { deco.realiste = e.target.checked; pushDeco(); };
+[['dCire', 'solCire'], ['dCord', 'cordons'], ['dDet', 'details']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.checked; pushDeco(); });
+$('dNeonF').oninput = e => { deco.neonForce = e.target.value / 100; $('vNeon').textContent = +e.target.value ? e.target.value + ' %' : 'éteints'; pushDeco(); };
+addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'apercu-pret') pushDeco(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pushDeco(); });
+$('saveDeco').onclick = async () => {
+  const m = $('decoM'), sp = $('dSpace').value; try { const d = await send(sp ? 'salles/' + sp + '/decor' : 'decor', 'PUT', deco); saved = { ...d.decor }; deco = { ...d.decor }; dirtyMark();
+    if (sp) { const x = (state.salles || []).find(y => y.id === sp); if (x) x.decor = { ...d.decor }; } else state.decor = { ...d.decor }; renderDeco(); say(m, 'Décor enregistré : les visiteurs le voient dès leur prochaine visite.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+};
+$('undoDeco').onclick = () => { deco = { ...saved }; renderDeco(); pushDeco(); say($('decoM'), 'Retour au décor enregistré.'); };
+$('resetDeco').onclick = () => { deco = { ...DECOR0 }; renderDeco(); pushDeco(); say($('decoM'), 'Décor d\'origine affiché : enregistrez pour le garder.'); };
+
+// ---------- DJ panda : réglé comme le logo, présent dans le hall par défaut ----------
+const djOf = () => deco.dj || ($('dSpace').value ? { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, recul: 0 } : { on: true, mur: 'fond', pos: 84, rot: -20, taille: 100, recul: 110 });
+function renderDj() { const j = djOf(); $('djOn').checked = j.on; $('djMur').value = j.mur; $('djPos').value = j.pos; $('djRot').value = j.rot; $('djRe').value = j.recul; $('djTa').value = j.taille;
+  $('djPosV').textContent = j.pos + ' %'; $('djRotV').textContent = j.rot + '°'; $('djReV').textContent = j.recul ? j.recul + ' cm' : 'contre le mur'; $('djTaV').textContent = j.taille + ' %'; }
+const djSet = (k, v) => { deco.dj = { ...djOf(), [k]: v }; renderDj(); pushDeco(); };
+$('djOn').onchange = e => djSet('on', e.target.checked); $('djMur').onchange = e => djSet('mur', e.target.value);
+[['djPos', 'pos'], ['djRot', 'rot'], ['djRe', 'recul'], ['djTa', 'taille']].forEach(([id, k]) => $(id).oninput = e => djSet(k, +e.target.value));
+// ---------- Accessoires de décor posés au sol ----------
+const ACC = { kakemono: ['🎌', 'Kakémono', 'Bâche enroulable avec une image ou un texte'], chevalet: ['🎨', 'Chevalet', 'Chevalet en bois avec une toile'],
+  panneau: ['➡️', 'Panneau', 'Panneau directionnel « Par ici »'], totem: ['🔆', 'Totem néon', 'Colonne lumineuse avec un mot vertical'],
+  plante: ['🪴', 'Plante', 'Grande plante en pot'], banc: ['🪑', 'Banc', 'Banc de musée pour s\'asseoir'] };
+const accList = () => deco.accessoires || (deco.accessoires = []);
+function accSet(i, k, v, redraw) { accList()[i][k] = v; if (redraw) renderAcc(); pushDeco(); }
+function renderAcc() {
+  const L = accList(), full = L.length >= 12;
+  $('accAdd').replaceChildren(...Object.entries(ACC).map(([t, [ic, nom, tip]]) => { const b = el('button', { type: 'button', className: 'sm', textContent: ic + ' ' + nom, title: tip, disabled: full });
+    b.onclick = () => { L.push({ t, x: 0, p: 50, rot: 0, taille: 100, img: '', texte: t === 'panneau' ? 'Par ici' : t === 'totem' ? 'NÉON' : '', couleur: '#ff2d95' }); renderAcc(); pushDeco(); }; return b; }));
+  const habs = state.habillages || [];
+  const imgOpts = cur => [el('option', { value: '', textContent: 'Aucune (texte)' }),
+    ...(habs.length ? [el('optgroup', { label: 'Mes images d\'habillage' }, ...habs.map(h => el('option', { value: h.src, textContent: h.name })))] : []),
+    el('optgroup', { label: 'Œuvres du musée' }, ...state.artworks.map(w => el('option', { value: w.src, textContent: w.title })))];
+  const range = (lab, i, k, min, max, step, fmt) => { const v = el('span', { className: 'val', textContent: fmt(L[i][k]) }), r = el('input', { type: 'range', min, max, step, value: L[i][k] });
+    r.oninput = () => { v.textContent = fmt(+r.value); accSet(i, k, +r.value); }; return el('label', {}, lab + ' : ', v, r); };
+  $('accList').replaceChildren(...L.map((a, i) => {
+    const [ic, nom] = ACC[a.t] || ['?', a.t], kids = [el('b', { textContent: ic + ' ' + nom + ' ' + (i + 1) })];
+    if (a.t === 'kakemono' || a.t === 'chevalet') { const s = el('select', {}, ...imgOpts()); s.value = a.img || ''; s.onchange = () => accSet(i, 'img', s.value, true); kids.push(el('label', {}, 'Image', s)); }
+    if ((a.t === 'kakemono' && !a.img) || a.t === 'panneau' || a.t === 'totem') { const t = el('input', { type: 'text', maxLength: a.t === 'totem' ? 14 : 60, value: a.texte || '' }); t.oninput = () => accSet(i, 'texte', t.value); kids.push(el('label', {}, 'Texte', t)); }
+    if (a.t === 'kakemono' || a.t === 'panneau' || a.t === 'totem') { const c = el('input', { type: 'color', value: a.couleur || '#ff2d95' }); c.oninput = () => accSet(i, 'couleur', c.value); kids.push(el('label', {}, 'Couleur du néon', c)); }
+    kids.push(range('Gauche ↔ droite', i, 'x', -100, 100, 1, v => v < -5 ? 'à gauche (' + -v + ' %)' : v > 5 ? 'à droite (' + v + ' %)' : 'au centre'),
+      range("De l'entrée au fond", i, 'p', 0, 100, 1, v => v + ' %'), range('Rotation', i, 'rot', -180, 180, 5, v => v + '°'), range('Taille', i, 'taille', 50, 200, 5, v => v + ' %'));
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' }); del.onclick = () => { L.splice(i, 1); renderAcc(); pushDeco(); }; kids.push(accCopie([a], 'Ajouter aussi dans d\'autres espaces…'), del);
+    return el('div', { style: 'display:grid;gap:6px;padding:10px;border:1px solid #ffffff22;border-radius:10px' }, ...kids); }),
+    ...(L.length > 1 ? [accCopie(L, 'Copier tous ces accessoires dans d\'autres espaces…')] : []));
+}
+// Accessoires déjà posés dans les salles CV (elles n'ont pas de réglage de décor propre) : liste et retrait
+function renderAccCV() {
+  const acc = (state.decor && state.decor.accCV) || {}, rows = [];
+  for (const [k, nom] of CV_LOGO) (acc[k] || []).forEach((a, i) => { const b = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' });
+    b.onclick = async () => { const A = { ...acc, [k]: acc[k].filter((_, j) => j !== i) }; try { const r = await send('decor', 'PUT', { ...DECOR0, ...(state.decor || {}), ...(!$('dSpace').value ? deco : {}), accCV: A }); state.decor = { ...r.decor }; if (!$('dSpace').value) { deco.accCV = r.decor.accCV; saved = { ...saved, accCV: r.decor.accCV }; } renderAccCV(); } catch (e) { alert(e.message); } };
+    rows.push(el('div', { className: 'row', style: 'justify-content:space-between;gap:8px' }, el('span', { textContent: 'Salle ' + nom + ' — ' + ((ACC[a.t] || [])[0] || '') + ' ' + ((ACC[a.t] || [])[1] || a.t) + (a.texte ? ' « ' + a.texte + ' »' : '') }), b)); });
+  $('accCV').replaceChildren(...(rows.length ? [el('b', { textContent: 'Dans les salles CV' }), ...rows] : []));
+}
+// Copie d'un ou plusieurs accessoires dans les espaces cochés (ajoutés à leurs accessoires, enregistrés aussitôt)
+function accCopie(items, titre) {
+  const cur = $('dSpace').value, spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, 'Salle : ' + x.nom]), ...CV_LOGO.map(([k, nom]) => ['cv:' + k, 'Salle ' + nom])].filter(([id]) => id !== cur);
+  const boxes = spaces.map(([id, nom]) => { const i = el('input', { type: 'checkbox' }); i.dataset.id = id; return el('label', { className: 'chk' }, i, el('span', { textContent: nom })); });
+  const m = el('p', { className: 'msg', role: 'status' }), go = el('button', { type: 'button', className: 'sm', textContent: 'Ajouter dans les espaces cochés' });
+  go.onclick = async () => {
+    const ids = boxes.map(b => b.querySelector('input')).filter(i => i.checked).map(i => i.dataset.id);
+    if (!ids.length) { say(m, 'Cochez au moins un espace.', 'err'); return; }
+    go.disabled = true; let ok = 0; const pleins = [];
+    for (const id of ids) {
+      if (id.startsWith('cv:')) { // salles CV : rangées dans le décor du hall
+        const k = id.slice(3), hall = $('dSpace').value ? { ...DECOR0, ...(state.decor || {}) } : deco, acc = { ...(hall.accCV || {}) }, L = [...(acc[k] || [])];
+        if (L.length + items.length > 12) { pleins.push((spaces.find(x => x[0] === id) || [, id])[1]); continue; }
+        acc[k] = [...L, ...items.map(a => ({ ...a }))];
+        if (!$('dSpace').value) { deco.accCV = acc; pushDeco(); }
+        try { const r = await send('decor', 'PUT', { ...hall, accCV: acc }); state.decor = { ...r.decor }; if (!$('dSpace').value) { saved = { ...saved, accCV: r.decor.accCV }; deco.accCV = r.decor.accCV; } ok++; renderAccCV(); }
+        catch (e) { say(m, e.message, 'err'); go.disabled = false; return; }
+        continue;
+      }
+      const d = { ...DECOR0, ...spaceDecor(id) }, L = [...(d.accessoires || [])];
+      if (L.length + items.length > 12) { pleins.push((spaces.find(x => x[0] === id) || [, id])[1]); continue; }
+      d.accessoires = [...L, ...items.map(a => ({ ...a }))];
+      try { const r = await send(id ? 'salles/' + id + '/decor' : 'decor', 'PUT', d); if (id) { const x = salList().find(y => y.id === id); if (x) x.decor = { ...r.decor }; } else state.decor = { ...r.decor }; ok++; }
+      catch (e) { say(m, e.message, 'err'); go.disabled = false; return; }
+    }
+    go.disabled = false; boxes.forEach(b => { b.querySelector('input').checked = false; });
+    say(m, (ok ? `Ajouté dans ${ok} espace${ok > 1 ? 's' : ''}, à la même place.` : '') + (pleins.length ? ` Déjà 12 accessoires (maximum) : ${pleins.join(', ')}.` : ''), pleins.length && !ok ? 'err' : 'ok');
+  };
+  return el('details', {}, el('summary', { textContent: titre, style: 'cursor:pointer;color:#7fe9ff' }), el('div', { style: 'display:grid;gap:4px;margin-top:6px' }, ...boxes, go, m));
+}
+// ---------- Logo LZG en relief : salles où il apparaît ----------
+// L'espace en cours se règle avec l'aperçu (puis « Enregistrer ») ; les autres espaces sont enregistrés aussitôt
+const CV_LOGO = [['parcours', 'CV : Parcours'], ['missions', 'CV : Missions'], ['projets', 'CV : Projets']];
+function renderLgWhere() {
+  const cur = $('dSpace').value, hall = cur ? (state.decor || {}) : deco, cvl = (hall.logo && hall.logo.cvSalles) || [];
+  const box = (label, on, fn, isCur) => { const i = el('input', { type: 'checkbox', checked: !!on }); i.onchange = () => fn(i.checked, i);
+    return el('label', { className: 'chk' }, i, el('span', { textContent: label + (isCur ? ' (cet espace)' : '') })); };
+  const spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, x.nom])];
+  $('lgList').replaceChildren(
+    ...spaces.map(([id, nom]) => box(nom, id === cur ? deco.logo && deco.logo.on : (spaceDecor(id).logo || {}).on, (v, i) => id === cur ? lgSet('on', v) : lgSaveOther(id, v, i), id === cur)),
+    ...CV_LOGO.map(([k, nom]) => box(nom, cvl.includes(k), (v, i) => lgSaveCV(k, v, i))));
+}
+async function lgSaveOther(id, v, i) {
+  const d = { ...DECOR0, ...spaceDecor(id) }; d.logo = { ...DECOR0.logo, ...(d.logo || {}), on: v };
+  try { const r = await send(id ? 'salles/' + id + '/decor' : 'decor', 'PUT', d); if (id) { const x = salList().find(y => y.id === id); if (x) x.decor = { ...r.decor }; } else state.decor = { ...r.decor }; say($('decoM'), 'Logo ' + (v ? 'affiché' : 'retiré') + ' : enregistré.', 'ok'); }
+  catch (e) { i.checked = !v; say($('decoM'), e.message, 'err'); }
+}
+async function lgSaveCV(k, v, i) {
+  const upd = l => { const c = new Set((l && l.cvSalles) || []); v ? c.add(k) : c.delete(k); return { ...DECOR0.logo, ...(l || {}), cvSalles: [...c] }; };
+  if (!$('dSpace').value) { deco.logo = upd(deco.logo); pushDeco(); say($('decoM'), 'Pensez à enregistrer le décor du hall.'); return; }
+  const d = { ...DECOR0, ...(state.decor || {}) }; d.logo = upd(d.logo);
+  try { const r = await send('decor', 'PUT', d); state.decor = { ...r.decor }; say($('decoM'), 'Salle du CV mise à jour : enregistré.', 'ok'); } catch (e) { i.checked = !v; say($('decoM'), e.message, 'err'); }
+}
+// ---------- Logo LZG en relief : réglages avec aperçu en direct ----------
+const lgSet = (k, v) => { deco.logo = { on: false, mur: 'gauche', pos: 50, rot: 0, taille: 100, ...(deco.logo || {}), [k]: v };
+  $('lgPosV').textContent = deco.logo.pos + ' %'; $('lgRotV').textContent = deco.logo.rot + '°'; $('lgTaV').textContent = deco.logo.taille + ' %'; $('lgReV').textContent = deco.logo.recul ? deco.logo.recul + ' cm' : 'contre le mur'; pushDeco(); };
+$('lgOn').onchange = e => lgSet('on', e.target.checked); $('lgMur').onchange = e => lgSet('mur', e.target.value);
+$('lgPos').oninput = e => lgSet('pos', +e.target.value); $('lgRot').oninput = e => lgSet('rot', +e.target.value); $('lgTa').oninput = e => lgSet('taille', +e.target.value); $('lgRe').oninput = e => lgSet('recul', +e.target.value);
+$('lgCol').onchange = e => { const v = e.target.value; $('lgColPL').hidden = v !== 'perso'; lgSet('couleur', v === 'perso' ? $('lgColP').value : v); };
+$('lgColP').oninput = e => lgSet('couleur', e.target.value);
+
+// ---------- Playlist de l'espace ----------
+const plOf = () => (deco.playlist = { pistes: [], lien: '', aleatoire: false, ...(deco.playlist || {}) });
+function renderPl() {
+  const p = plOf();
+  $('plRnd').checked = !!p.aleatoire; $('plAutoOn').checked = !!p.auto; if (document.activeElement !== $('plBpm')) $('plBpm').value = p.bpm || ''; if (document.activeElement !== $('plLien')) $('plLien').value = p.lien || '';
+  $('plL').replaceChildren(...p.pistes.map((x, i) => {
+    const t = el('input', { value: x.titre, maxLength: 80, ariaLabel: 'Titre du morceau' }); t.onchange = () => { x.titre = t.value.trim() || 'Morceau'; autoSave(); };
+    const play = el('audio', { controls: true, preload: 'none', src: x.audius ? 'https://api.audius.co/v1/tracks/' + x.audius + '/stream?app_name=MuseeNeon' : '/api/audio/' + x.key }); play.style.height = '34px'; play.style.maxWidth = '200px';
+    const cr = x.audius ? el('a', { href: x.lien || 'https://audius.co', target: '_blank', rel: 'noopener', className: 'lead', style: 'margin:0;font-size:12px', textContent: (x.artiste || 'Artiste') + ' · Audius ↗' }) : null;
+    const mv = d => () => { const j = i + d; if (j < 0 || j >= p.pistes.length) return; [p.pistes[i], p.pistes[j]] = [p.pistes[j], p.pistes[i]]; renderPl(); autoSave(); };
+    const up = el('button', { type: 'button', className: 'sm ghost', textContent: '↑', ariaLabel: 'Monter ' + x.titre }); up.onclick = mv(-1);
+    const dn = el('button', { type: 'button', className: 'sm ghost', textContent: '↓', ariaLabel: 'Descendre ' + x.titre }); dn.onclick = mv(1);
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' });
+    del.onclick = async () => { const kept = x.key && savedUses(x.key); if (!confirm(`Retirer « ${x.titre} » de la playlist${x.audius || kept ? '' : ' et le supprimer'} ?`)) return; p.pistes.splice(i, 1); renderPl(); await autoSave(); if (x.key && !kept) api('pistes/' + x.key, { method: 'DELETE' }).catch(() => {}); };
+    return el('li', {}, t, cr, play, el('div', { className: 'row', style: 'gap:6px' }, up, dn, del));
+  }));
+  $('plAdd').disabled = $('plAuto').disabled = p.pistes.length >= 60;
+}
+// Les changements de playlist s'enregistrent tout de suite avec le décor de l'espace
+async function autoSave() { pushDeco(); await $('saveDeco').onclick(); }
+$('plAdd').onclick = () => $('plFile').click();
+// Titre et artiste lus dans les étiquettes ID3 du fichier (MP3), sinon tirés du nom du fichier
+async function tags(f) {
+  try {
+    const b = new Uint8Array(await f.slice(0, 256 * 1024).arrayBuffer()); if (b[0] !== 73 || b[1] !== 68 || b[2] !== 51) return {};
+    const v = b[3], end = 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]), out = {}; let i = 10;
+    const txt = (s, e) => { const enc = b[s], d = b.slice(s + 1, e); try { return new TextDecoder(enc === 1 ? 'utf-16' : enc === 2 ? 'utf-16be' : enc === 3 ? 'utf-8' : 'latin1').decode(d).replace(/\0/g, '').trim(); } catch (e) { return ''; } };
+    while (i + 10 < Math.min(end, b.length)) {
+      const id = String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]); if (!/^[A-Z0-9]{4}$/.test(id)) break;
+      const sz = v === 4 ? (b[i + 4] << 21) | (b[i + 5] << 14) | (b[i + 6] << 7) | b[i + 7] : (b[i + 4] << 24) | (b[i + 5] << 16) | (b[i + 6] << 8) | b[i + 7];
+      if (id === 'TIT2') out.titre = txt(i + 10, i + 10 + sz); if (id === 'TPE1') out.artiste = txt(i + 10, i + 10 + sz); i += 10 + sz;
+    }
+    return out;
+  } catch (e) { return {}; }
+}
+// Un morceau part en tranches de 4 Mo : aucune requête ne dépasse la limite de Netlify (6 Mo), quelle que soit la taille du fichier
+const AUDIO_TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm' };
+async function envoyerPiste(f, titre, prog) {
+  const type = (f.type && f.type !== 'audio/x-mpeg' ? f.type : '') || AUDIO_TYPES[(f.name.split('.').pop() || '').toLowerCase()] || 'audio/mpeg';
+  if (f.size > 40 * 1024 * 1024) throw new Error('fichier trop lourd (40 Mo maximum)');
+  const { key } = await send('pistes/debut', 'POST', { type, size: f.size, titre }), T = 4 * 1024 * 1024, n = Math.ceil(f.size / T);
+  for (let k = 0; k < n; k++) {
+    prog(Math.round(k / n * 100));
+    for (let essai = 0; ; essai++) { try { await api('pistes/' + key + '/' + k, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: f.slice(k * T, (k + 1) * T) }); break; } catch (e) { if (essai >= 2) throw e; await new Promise(r => setTimeout(r, 800)); } }
+  }
+  prog(100); return await send('pistes/' + key + '/fin', 'POST', { parts: n, titre });
+}
+async function importer(list) {
+  const p = plOf(), m = $('plM'), files = [...list].filter(f => /^audio\//.test(f.type) || /\.(mp3|m4a|ogg|wav|webm)$/i.test(f.name)).slice(0, 60 - p.pistes.length);
+  if (!files.length) return say(m, 'Aucun fichier audio reconnu.', 'err');
+  for (const [k, f] of files.entries()) {
+    say(m, `Envoi ${k + 1}/${files.length} : ${f.name}…`, 'ok');
+    const tg = await tags(f), titre = (tg.titre ? tg.titre + (tg.artiste ? ' — ' + tg.artiste : '') : f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ')).slice(0, 80);
+    try { p.pistes.push(await envoyerPiste(f, titre, pc => say(m, `Envoi ${k + 1}/${files.length} : ${f.name}… ${pc} %`, 'ok'))); renderPl(); } catch (e) { say(m, f.name + ' : ' + e.message, 'err'); return; }
+  }
+  await autoSave(); say(m, files.length > 1 ? files.length + ' morceaux ajoutés.' : 'Morceau ajouté.', 'ok');
+}
+$('plFile').onchange = () => { const l = [...$('plFile').files]; $('plFile').value = ''; importer(l); };
+// ---------- Playlists enregistrées : bibliothèque réutilisable (ex. « Noël ») ----------
+let playlists = [];
+const savedUses = key => (playlists || []).some(pl => (pl.pistes || []).some(t => t.key === key));
+function renderSaved() {
+  const sel = $('plPick'), cur = sel.value;
+  if (!playlists.length) sel.replaceChildren(el('option', { value: '', textContent: 'Aucune playlist enregistrée' }));
+  else sel.replaceChildren(...playlists.map(pl => el('option', { value: pl.nom, textContent: pl.nom + ' (' + (pl.pistes.length ? pl.pistes.length + (pl.pistes.length > 1 ? ' morceaux' : ' morceau') : 'lien en ligne') + ')' })));
+  sel.value = playlists.some(p => p.nom === cur) ? cur : (playlists[0] ? playlists[0].nom : '');
+  $('plApply').disabled = $('plDel').disabled = !playlists.length;
+}
+async function saveLib() { const d = await send('playlists', 'PUT', { playlists }); playlists = d.playlists.map(p => ({ ...p })); renderSaved(); }
+$('plSave').onclick = async () => {
+  const m = $('plM'), nom = $('plSaveName').value.trim();
+  if (!nom) { say(m, 'Donnez un nom à la playlist (par exemple « Noël »).', 'err'); return; }
+  const p = plOf();
+  if (!p.pistes.length && !p.lien) { say(m, 'Ajoutez d\'abord des morceaux ou un lien avant d\'enregistrer.', 'err'); return; }
+  const entry = { nom, pistes: p.pistes.map(x => ({ ...x })), lien: p.lien || '', aleatoire: !!p.aleatoire, auto: !!p.auto, bpm: p.bpm || 0 };
+  const idx = playlists.findIndex(x => x.nom.toLowerCase() === nom.toLowerCase());
+  if (idx >= 0) { if (!confirm(`Remplacer la playlist « ${playlists[idx].nom} » ?`)) return; playlists[idx] = entry; } else playlists.push(entry);
+  try { await saveLib(); $('plSaveName').value = ''; say(m, 'Playlist « ' + nom + ' » enregistrée.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+};
+function renderTargets() {
+  const cur = $('dSpace').value, spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, x.nom])];
+  if (!state.cv || state.cv.actif !== false) spaces.push(...CV_LOGO.map(([k, nom]) => ['cv-' + k, nom]));
+  $('plTargets').replaceChildren(...spaces.map(([id, nom]) => {
+    const cb = el('input', { type: 'checkbox', value: id }); cb.checked = id === cur;
+    return el('label', { className: 'chk' }, cb, el('span', { textContent: nom }));
+  }));
+}
+$('plApply').onclick = async () => {
+  const m = $('plM'), pl = playlists.find(x => x.nom === $('plPick').value);
+  if (!pl) { say(m, 'Choisissez d\'abord une playlist à appliquer.', 'err'); return; }
+  const targets = [...$('plTargets').querySelectorAll('input:checked')].map(i => i.value);
+  if (!targets.length) { say(m, 'Cochez au moins un espace.', 'err'); return; }
+  const mk = () => ({ pistes: pl.pistes.map(x => ({ ...x })), lien: pl.lien || '', aleatoire: !!pl.aleatoire, auto: !!pl.auto, bpm: pl.bpm || 0 });
+  const cvKeys = targets.filter(t => t.startsWith('cv-')).map(t => t.slice(3));
+  const rooms = targets.filter(t => t && !t.startsWith('cv-'));
+  const hallChecked = targets.includes('');
+  try {
+    // Hall et/ou salles du CV : une seule écriture du décor du hall (il porte les playlists des salles CV)
+    if (hallChecked || cvKeys.length) {
+      const base = $('dSpace').value === '' ? deco : { ...DECOR0, ...(state.decor || {}) };
+      const d = { ...base };
+      if (hallChecked) d.playlist = mk();
+      if (cvKeys.length) { d.playlistCV = { ...(base.playlistCV || {}) }; for (const k of cvKeys) d.playlistCV[k] = mk(); }
+      const r = await send('decor', 'PUT', d);
+      state.decor = { ...r.decor };
+      if ($('dSpace').value === '') { saved = { ...r.decor }; deco = { ...r.decor }; renderDeco(); renderPl(); }
+    }
+    for (const sp of rooms) {
+      const base = sp === $('dSpace').value ? deco : { ...DECOR0, ...spaceDecor(sp) };
+      const r = await send('salles/' + sp + '/decor', 'PUT', { ...base, playlist: mk() });
+      const x = (state.salles || []).find(y => y.id === sp); if (x) x.decor = { ...r.decor };
+      if (sp === $('dSpace').value) { saved = { ...r.decor }; deco = { ...r.decor }; renderDeco(); renderPl(); }
+    }
+    say(m, 'Playlist « ' + pl.nom + ' » appliquée à ' + targets.length + (targets.length > 1 ? ' espaces.' : ' espace.'), 'ok');
+  } catch (e) { say(m, e.message, 'err'); }
+};
+$('plDel').onclick = async () => {
+  const m = $('plM'), nom = $('plPick').value, i = playlists.findIndex(x => x.nom === nom); if (i < 0) return;
+  if (!confirm(`Supprimer la playlist enregistrée « ${nom} » ? (les morceaux restent dans les espaces qui les utilisent)`)) return;
+  playlists.splice(i, 1);
+  try { await saveLib(); say(m, 'Playlist supprimée.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+};
+// Glisser-déposer plusieurs fichiers sur la zone d'import
+['dragover', 'dragenter'].forEach(ev => $('plDrop').addEventListener(ev, e => { e.preventDefault(); $('plDrop').style.outline = '2px dashed var(--cyan)'; }));
+['dragleave', 'drop'].forEach(ev => $('plDrop').addEventListener(ev, e => { e.preventDefault(); $('plDrop').style.outline = ''; if (ev === 'drop') importer(e.dataTransfer.files); }));
+// Musique automatique : des morceaux trouvés selon l'ambiance choisie, ajoutés à la suite (sans doublon)
+$('plAuto').onclick = async () => {
+  const p = plOf(), m = $('plM'), b = $('plAuto'); b.disabled = true; say(m, 'Recherche de morceaux…', 'ok');
+  try {
+    const sauf = p.pistes.filter(x => x.audius).map(x => x.audius).join(',');
+    const r = await api('musique-auto?ambiance=' + $('plAmb').value + '&n=' + $('plNb').value + '&sauf=' + encodeURIComponent(sauf));
+    const add = r.pistes.slice(0, 60 - p.pistes.length); p.pistes.push(...add); renderPl(); await autoSave();
+    say(m, add.length + ' morceau' + (add.length > 1 ? 'x' : '') + ' ajouté' + (add.length > 1 ? 's' : '') + ' : écoutez-les ci-dessus.', 'ok');
+  } catch (e) { say(m, e.message, 'err'); } finally { b.disabled = p.pistes.length >= 60; }
+};
+$('plRnd').onchange = () => { plOf().aleatoire = $('plRnd').checked; autoSave(); };
+$('plAutoOn').onchange = () => { plOf().auto = $('plAutoOn').checked; autoSave(); };
+// Tempo du lecteur en ligne : saisi ou tapé en rythme (moyenne des derniers intervalles)
+$('plBpm').onchange = () => { const v = Math.round(+$('plBpm').value || 0); plOf().bpm = v ? Math.max(60, Math.min(200, v)) : 0; $('plBpm').value = plOf().bpm || ''; pushDeco(); autoSave(); };
+{ let taps = []; $('plTap').onclick = () => { const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 2000) taps = []; taps.push(t); if (taps.length > 8) taps.shift();
+  if (taps.length >= 4) { const iv = (taps[taps.length - 1] - taps[0]) / (taps.length - 1), bpm = Math.round(60000 / iv); if (bpm >= 60 && bpm <= 200) { plOf().bpm = bpm; $('plBpm').value = bpm; $('plTapV').textContent = bpm + ' BPM'; pushDeco(); clearTimeout(window.__tapT); window.__tapT = setTimeout(autoSave, 1500); } }
+  else $('plTapV').textContent = 'Encore ' + (4 - taps.length) + '…'; }; }
+$('plLien').onchange = () => { const v = $('plLien').value.trim(); plOf().lien = v; if (v && !/^https:\/\/(open\.spotify\.com|(www\.)?deezer\.com|link\.deezer\.com|(www\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com)\//.test(v)) { say($('plM'), 'Lien non reconnu : collez l\'adresse d\'une playlist Spotify, Deezer, YouTube ou SoundCloud.', 'err'); return; } autoSave(); say($('plM'), v ? 'Playlist en ligne enregistrée.' : 'Playlist en ligne retirée.', 'ok'); };
 
 // ---------- Taille du musée ----------
 function renderSize() {
@@ -243,7 +983,7 @@ $('addF').addEventListener('submit', async e => {
   if (!f.title.value.trim()) { say(m, 'Donnez un titre à l\'œuvre.', 'err'); f.title.focus(); return; }
   const fd = new FormData(); const ext = prepared.blob.type.split('/')[1] || 'jpg';
   fd.append('image', prepared.blob, 'oeuvre.' + ext);
-  for (const k of ['title', 'wing', 'technique', 'description']) fd.append(k, f[k].value);
+  for (const k of ['title', 'wing', 'technique', 'description', 'salle']) fd.append(k, f[k].value);
   fd.append('aspect', String(prepared.aspect));
   $('addB').disabled = true; say(m, 'Envoi en cours…');
   try { await api('artworks', { method: 'POST', body: fd }); f.reset(); prepared = null; $('prev').style.display = 'none'; $('dropT').textContent = 'Choisir ou déposer une image';
@@ -251,64 +991,118 @@ $('addF').addEventListener('submit', async e => {
   } catch (err) { say(m, err.message, 'err'); } finally { $('addB').disabled = false; }
 });
 
-// ---------- Liste des œuvres ----------
+// ---------- Liste des œuvres : groupées par salle puis par aile, dans l'ordre d'accrochage ----------
 function renderArts() {
   const ul = $('arts'); ul.replaceChildren();
   if (!state.artworks.length) { ul.append(el('li', { className: 'empty', textContent: 'Aucune œuvre ajoutée depuis cet espace. Tant qu\'il n\'y en a aucune (ni dans oeuvres.json), le musée montre des œuvres d\'exemple.' })); return; }
-  const count = { Photographie: 0, Dessin: 0 };
+  const sal = salList(), salOf = a => sal.some(x => x.id === a.salle) ? a.salle : sal[0].id, only = $('artF').value;
+  // Position de chaque œuvre dans son aile (ordre global aile + position, comme le serveur) pour borner les flèches
+  const wingPos = new Map();
+  for (const w of ['Photographie', 'Dessin']) {
+    const arr = state.artworks.filter(a => (a.wing === 'Dessin' ? 'Dessin' : 'Photographie') === w);
+    arr.forEach((a, i) => wingPos.set(a.id, { i, n: arr.length }));
+  }
+  // Regrouper par salle puis par aile ; state.artworks arrive trié par aile puis position
+  const groups = new Map();
   for (const a of state.artworks) {
-    const n = ++count[a.wing], ph = a.wing === 'Photographie';
-    const title = el('input', { value: a.title, maxLength: 120 }), tech = el('input', { value: a.technique, maxLength: 120, placeholder: 'Technique, année' });
-    const wing = el('select', {}, el('option', { textContent: 'Photographie', selected: ph }), el('option', { textContent: 'Dessin', selected: !ph }));
-    const desc = el('textarea', { value: a.description, maxLength: 600 });
-    const msg = el('p', { className: 'msg' });
-    const save = el('button', { className: 'sm main', textContent: 'Enregistrer' });
-    save.onclick = async () => { try { await send('artworks/' + a.id, 'PATCH', { title: title.value, technique: tech.value, wing: wing.value, description: desc.value }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
-    const mv = dir => async () => { try { await send(`artworks/${a.id}/move`, 'POST', { dir }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
-    const del = el('button', { className: 'sm danger', textContent: 'Décrocher' });
-    del.onclick = async () => { if (!confirm(`Décrocher « ${a.title} » ? L'image et ses avis seront supprimés.`)) return; try { await api('artworks/' + a.id, { method: 'DELETE' }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
-    const up = el('button', { className: 'sm ghost', textContent: '↑', title: 'Avancer vers l\'entrée' }); up.setAttribute('aria-label', 'Monter ' + a.title); up.onclick = mv(-1);
-    const dn = el('button', { className: 'sm ghost', textContent: '↓', title: 'Reculer vers le fond' }); dn.setAttribute('aria-label', 'Descendre ' + a.title); dn.onclick = mv(1);
-    ul.append(el('li', { className: 'art' },
-      el('img', { src: a.src, alt: a.title, loading: 'lazy' }),
-      el('div', {},
-        el('p', { style: 'margin:0 0 8px' }, el('span', { className: 'badge ' + (ph ? 'ph' : 'dr'), textContent: a.wing + ' n° ' + n })),
-        el('div', { className: 'f' }, el('label', {}, 'Titre', title), el('label', {}, 'Aile', wing), el('label', { className: 'full', style: 'grid-column:1/-1' }, 'Technique', tech), el('label', { style: 'grid-column:1/-1' }, 'Texte du cartel', desc)),
-        el('div', { className: 'row', style: 'margin-top:10px' }, save, up, dn, del), msg)));
+    const sid = salOf(a);
+    if (only && only !== sid) continue;
+    if (!groups.has(sid)) groups.set(sid, { Photographie: [], Dessin: [] });
+    groups.get(sid)[a.wing === 'Dessin' ? 'Dessin' : 'Photographie'].push(a);
+  }
+  for (const s of sal) {
+    const g = groups.get(s.id);
+    if (!g) continue;
+    const total = g.Photographie.length + g.Dessin.length;
+    ul.append(el('li', { className: 'artsalle' }, el('h3', { textContent: s.nom + ' — ' + total + ' œuvre' + (total > 1 ? 's' : '') })));
+    for (const w of ['Photographie', 'Dessin']) {
+      const list = g[w];
+      if (!list.length) continue;
+      ul.append(el('li', { className: 'artwing' }, el('h4', { textContent: 'Aile ' + w.toLowerCase() + ' — ' + list.length + ' œuvre' + (list.length > 1 ? 's' : '') })));
+      list.forEach((a, i) => ul.append(artRow(a, s, sal, w, i + 1, wingPos.get(a.id) || { i: 0, n: 1 })));
+    }
   }
 }
 
-// ---------- Visiteurs du jour ----------
-const parisDay = (d = new Date()) => d.toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
-const hm = d => new Date(d).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
-const dur = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'moins d\'1 min' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
-async function loadVisits() {
-  const box = $('visits'), day = $('vDay').value || parisDay();
-  let d; try { d = await api('visits?day=' + encodeURIComponent(day)); } catch (e) { box.replaceChildren(el('p', { className: 'empty', textContent: e.message })); return; }
-  const list = d.visits, accounts = new Set(list.filter(v => v.accountId).map(v => v.accountId));
-  const anon = list.filter(v => !v.accountId).length;
-  $('vMeter').replaceChildren(el('span', {}, el('b', { textContent: list.length }), ` visite${list.length > 1 ? 's' : ''}`),
-    el('span', {}, el('b', { textContent: accounts.size }), ` compte${accounts.size > 1 ? 's' : ''}`),
-    el('span', {}, el('b', { textContent: anon }), ` anonyme${anon > 1 ? 's' : ''}`));
-  box.replaceChildren();
-  if (!list.length) { box.append(el('p', { className: 'empty', textContent: 'Aucune visite ce jour-là.' })); return; }
-  for (const v of list) {
-    const label = v.accountId ? (v.name || (v.email ? v.email.split('@')[0] : 'Compte visiteur')) : 'Visiteur anonyme';
-    const pic = el('div', { className: 'pic' + (v.accountId ? ' acc' : ''), textContent: v.avatar ? '' : label.trim().charAt(0).toUpperCase() || '?' });
-    if (v.avatar) pic.style.backgroundImage = `url("/.netlify/images?url=${encodeURIComponent(v.avatar)}&w=96&fm=webp")`;
-    const where = [v.city, v.country].filter(Boolean).join(', '), first = v.accountId && v.firstVisit && parisDay(new Date(v.firstVisit)) === d.day;
-    const details = [v.accountId && v.email, where, v.device, first ? 'première visite' : null].filter(Boolean).join(' · ');
-    box.append(el('div', { className: 'visit' }, pic,
-      el('div', {}, el('div', { className: 'n' }, label, v.me ? ' (vous)' : ''), details ? el('div', { className: 'd', textContent: details }) : null),
-      el('div', { className: 't' }, `${hm(v.firstSeen)} → ${v.online ? 'maintenant' : hm(v.lastSeen)}`, el('br'),
-        v.online ? el('span', { className: 'live', textContent: '● dans la salle' }) : el('span', { className: 'd', textContent: dur(new Date(v.lastSeen) - new Date(v.firstSeen)) }))));
-  }
+// Une ligne compacte par œuvre ; le formulaire complet se déplie avec « Modifier »
+function artRow(a, s, sal, w, num, wp) {
+  const ph = a.wing === 'Photographie';
+  const msg = el('p', { className: 'msg' });
+  const mv = dir => async () => { try { await send(`artworks/${a.id}/move`, 'POST', { dir }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
+  const up = el('button', { className: 'sm ghost', textContent: '↑', title: 'Monter dans l\'aile ' + w.toLowerCase() });
+  up.setAttribute('aria-label', 'Monter ' + a.title); up.disabled = wp.i === 0; up.onclick = mv(-1);
+  const dn = el('button', { className: 'sm ghost', textContent: '↓', title: 'Descendre dans l\'aile ' + w.toLowerCase() });
+  dn.setAttribute('aria-label', 'Descendre ' + a.title); dn.disabled = wp.i >= wp.n - 1; dn.onclick = mv(1);
+  const salle = el('select', {}, ...sal.map(x => el('option', { value: x.id, textContent: x.nom, selected: x.id === s.id })));
+  const title = el('input', { value: a.title, maxLength: 120 }), tech = el('input', { value: a.technique, maxLength: 120, placeholder: 'Technique, année' });
+  const wing = el('select', {}, el('option', { textContent: 'Photographie', selected: ph }), el('option', { textContent: 'Dessin', selected: !ph }));
+  const desc = el('textarea', { value: a.description, maxLength: 600 });
+  const save = el('button', { className: 'sm main', textContent: 'Enregistrer' });
+  save.onclick = async () => { try { await send('artworks/' + a.id, 'PATCH', { title: title.value, technique: tech.value, wing: wing.value, description: desc.value, salle: salle.value }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
+  const del = el('button', { className: 'sm danger', textContent: 'Décrocher' });
+  del.onclick = async () => { if (!confirm(`Décrocher « ${a.title} » ? L'image et ses avis seront supprimés.`)) return; try { await api('artworks/' + a.id, { method: 'DELETE' }); state = await api('state'); render(); } catch (e) { say(msg, e.message, 'err'); } };
+  const form = el('div', { className: 'artform', hidden: true },
+    el('div', { className: 'f' }, el('label', {}, 'Titre', title), el('label', {}, 'Type', wing), el('label', {}, 'Salle', salle), el('label', { className: 'full', style: 'grid-column:1/-1' }, 'Technique', tech), el('label', { style: 'grid-column:1/-1' }, 'Texte du cartel', desc)),
+    musee(a, msg),
+    el('div', { className: 'row', style: 'margin-top:10px' }, save, del));
+  const edit = el('button', { className: 'sm ghost', textContent: 'Modifier' });
+  edit.setAttribute('aria-expanded', 'false');
+  edit.onclick = () => { form.hidden = !form.hidden; edit.textContent = form.hidden ? 'Modifier' : 'Réduire'; edit.setAttribute('aria-expanded', String(!form.hidden)); };
+  return el('li', { className: 'art' },
+    el('img', { src: a.src, alt: a.title, loading: 'lazy' }),
+    el('span', { className: 'artnum', textContent: num + '.' }),
+    el('strong', { className: 'arttitle', textContent: a.title, title: a.title }),
+    up, dn, edit,
+    msg,
+    form);
 }
-$('vDay').onchange = loadVisits;
-$('vRefresh').onclick = loadVisits;
+// Mise en valeur d'une œuvre : phare, vitrine, esquisse liée, audioguide (voix de l'artiste)
+function musee(a, msg) {
+  const key = 'a' + a.id, ex = (state.extras || {})[key] || {};
+  const put = async patch => { try { const r = await send('extras/' + key, 'PUT', patch); state.extras = { ...(state.extras || {}), [key]: r }; say(msg, 'Enregistré : visible dans le musée.', 'ok'); } catch (e) { say(msg, e.message, 'err'); } };
+  const chk = (lab, k, help) => { const i = el('input', { type: 'checkbox', checked: !!ex[k] }); i.style.width = 'auto'; i.onchange = () => put({ [k]: i.checked }); return el('label', { className: 'chk', title: help }, i, el('span', { textContent: lab })); };
+  const esq = el('select', { ariaLabel: 'Esquisse liée' }); esq.replaceChildren(...imgOptions(ex.esquisse || '', 'Aucune esquisse')); esq.value = ex.esquisse || ''; esq.onchange = () => put({ esquisse: esq.value });
+  // Audioguide : enregistrer au micro, importer un fichier, écouter, supprimer
+  const au = el('div', { className: 'row', style: 'gap:6px' });
+  const paintAu = () => {
+    const has = !!((state.extras || {})[key] || {}).audio, kids = [];
+    if (has) { const p = el('audio', { controls: true, preload: 'none', src: '/api/audio/' + state.extras[key].audio }); p.style.height = '36px'; p.style.maxWidth = '220px'; kids.push(p);
+      const d = el('button', { type: 'button', className: 'sm danger', textContent: 'Supprimer la voix' }); d.onclick = async () => { try { const r = await api('audio/' + key, { method: 'DELETE' }); state.extras[key] = r; paintAu(); } catch (e) { say(msg, e.message, 'err'); } }; kids.push(d); }
+    const rec = el('button', { type: 'button', className: 'sm ghost', textContent: has ? '● Réenregistrer' : '● Enregistrer ma voix' });
+    rec.onclick = async () => {
+      if (rec.mr) { rec.mr.stop(); return; }
+      try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); const mr = new MediaRecorder(st), parts = []; rec.mr = mr;
+        mr.ondataavailable = e => parts.push(e.data); mr.onstop = async () => { st.getTracks().forEach(t => t.stop()); rec.mr = null; const b = new Blob(parts, { type: mr.mimeType.split(';')[0] || 'audio/webm' }); await upload(new File([b], 'voix.' + (/mp4/.test(b.type) ? 'm4a' : 'webm'), { type: b.type })); };
+        mr.start(); rec.textContent = '■ Arrêter l\'enregistrement'; say(msg, 'Enregistrement en cours : lisez votre texte, puis « Arrêter ».', 'ok');
+      } catch (e) { say(msg, 'Micro indisponible : autorisez-le dans le navigateur, ou importez un fichier son.', 'err'); } };
+    const file = el('input', { type: 'file', accept: 'audio/*', hidden: true }); file.onchange = () => file.files[0] && upload(file.files[0]);
+    const imp = el('button', { type: 'button', className: 'sm ghost', textContent: 'Importer un son' }); imp.onclick = () => file.click();
+    au.replaceChildren(...kids, rec, imp, file);
+  };
+  const upload = async f => { say(msg, 'Envoi de la voix…', 'ok'); const fd = new FormData(); fd.append('audio', f); try { const r = await api('audio/' + key, { method: 'POST', body: fd }); state.extras = { ...(state.extras || {}), [key]: r }; paintAu(); say(msg, 'Voix enregistrée : elle remplace la voix de synthèse pour cette œuvre.', 'ok'); } catch (e) { say(msg, e.message, 'err'); } };
+  paintAu();
+  return el('details', { className: 'mv' }, el('summary', { textContent: 'Mise en valeur et audioguide' + (ex.phare ? ' · ★ phare' : '') + (ex.vitrine ? ' · vitrine' : '') + (ex.audio ? ' · voix' : '') }),
+    el('div', { className: 'f' },
+      chk('★ Œuvre phare (plus grande, cimaise de couleur)', 'phare'), chk('Présenter en vitrine, au centre de la salle', 'vitrine'),
+      el('label', { style: 'grid-column:1/-1' }, 'Esquisse ou étape préparatoire (montrée dans « Regarder de près »)', esq),
+      el('div', { style: 'grid-column:1/-1' }, el('p', { className: 'lead', style: 'margin:0 0 6px', textContent: 'Audioguide : sans voix enregistrée, le texte du cartel est lu par une voix de synthèse.' }), au)));
+}
 
 // ---------- Avis ----------
+
+// ---------- Rubriques de l'espace artiste ----------
+function showPane(id) {
+  if (!document.getElementById('p-' + id)) id = 'oeuvres';
+  document.querySelectorAll('.pane').forEach(p => { p.hidden = p.dataset.pane !== id; });
+  document.querySelectorAll('.tabbar button').forEach(b => b.setAttribute('aria-current', b.dataset.pane === id ? 'page' : 'false'));
+  try { localStorage.setItem('admin-pane', id); } catch (e) {}
+  if (id === 'scene' && state) { try { pushDeco(); } catch (e) {} }
+}
+document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => { showPane(b.dataset.pane); window.scrollTo({ top: 0 }); });
+showPane((() => { try { return localStorage.getItem('admin-pane') || 'oeuvres'; } catch (e) { return 'oeuvres'; } })());
+function paneCounts() { const n = (state && state.pending ? state.pending.length : 0) + (state && state.messages ? state.messages.length : 0) + (state && state.signatures ? state.signatures.filter(x => !x.ok).length : 0), c = $('c-visiteurs'); c.hidden = !n; c.textContent = n; c.title = n + ' avis, messages ou signatures en attente'; }
 function renderComs() {
+  paneCounts();
   $('tPend').textContent = `En attente (${state.pending.length})`; $('tPub').textContent = `Publiés (${state.published.length})`;
   $('tPend').setAttribute('aria-pressed', tab === 'pending'); $('tPub').setAttribute('aria-pressed', tab === 'published');
   const box = $('coms'), list = state[tab]; box.replaceChildren();
@@ -327,7 +1121,371 @@ function renderComs() {
 $('tPend').onclick = () => { tab = 'pending'; renderComs(); };
 $('tPub').onclick = () => { tab = 'published'; renderComs(); };
 
-function render() { renderSize(); renderArts(); renderComs(); }
+// ---------- Visiteurs venus et livre d'or ----------
+// ---------- Salles ----------
+let sals = [];
+const salList = () => (state.salles && state.salles.length ? state.salles : [{ id: 'galerie', nom: 'Galerie' }]);
+function salCount(id) { const sal = salList(); return state.artworks.filter(a => (sal.some(x => x.id === a.salle) ? a.salle : sal[0].id) === id).length; }
+function imgOptions(cur, none = 'Porte néon simple', extra = []) {
+  const habs = state.habillages || [];
+  const g1 = el('optgroup', { label: 'Mes images d\'habillage' }, ...habs.map(h => el('option', { value: h.src, textContent: h.name })));
+  const g2 = el('optgroup', { label: 'Œuvres du musée' }, ...state.artworks.map(w => el('option', { value: w.src, textContent: w.title })));
+  const known = !cur || cur.startsWith('picto:') || habs.some(h => h.src === cur) || state.artworks.some(w => w.src === cur);
+  return [el('option', { value: '', textContent: none }), ...extra, ...(habs.length ? [g1] : []), g2, ...(cur && !known ? [el('option', { value: cur, textContent: '⚠ Image supprimée : choisissez-en une autre' })] : [])];
+}
+function renderSalles() {
+  $('salL').replaceChildren(...sals.map((x, i) => {
+    const nom = el('input', { type: 'text', value: x.nom, maxLength: 40, placeholder: 'Nom de la salle', ariaLabel: 'Nom de la salle' }); nom.oninput = () => { x.nom = nom.value; };
+    const b = (t, lab, fn, dis) => { const k = el('button', { type: 'button', className: 'sm' + (t === '✕' ? ' danger' : ''), textContent: t, ariaLabel: lab, title: lab, disabled: !!dis }); k.onclick = fn; return k; };
+    const n = x.id ? salCount(x.id) : 0;
+    const it = el('input', { value: (x.intro || {}).titre || '', maxLength: 80, placeholder: 'Titre de l\'exposition' }); it.oninput = () => { x.intro = { ...(x.intro || {}), titre: it.value }; };
+    const ix = el('textarea', { value: (x.intro || {}).texte || '', maxLength: 700, placeholder: 'Texte d\'introduction affiché à l\'entrée de la salle' }); ix.oninput = () => { x.intro = { ...(x.intro || {}), texte: ix.value }; };
+    const d1 = el('input', { type: 'date', value: x.debut || '' }), d2 = el('input', { type: 'date', value: x.fin || '' }); d1.onchange = () => { x.debut = d1.value; }; d2.onchange = () => { x.fin = d2.value; };
+    const porte = el('select', { ariaLabel: 'Habillage de la porte' }); porte.replaceChildren(...imgOptions(x.porte || '')); porte.value = x.porte || ''; porte.onchange = () => { x.porte = porte.value; };
+    return el('li', {}, nom, el('span', { className: 'lead', style: 'margin:0;align-self:center', textContent: x.id ? n + ' œuvre' + (n > 1 ? 's' : '') + (i === 0 ? ' · reçoit les œuvres sans salle' : '') : 'nouvelle salle' }),
+      el('label', { className: 't', textContent: 'Habillage de la porte dans le hall' }, porte),
+      el('details', { className: 'mv t' }, el('summary', { textContent: 'Texte de salle et dates' + (x.debut || x.fin ? ' · exposition temporaire' : '') }),
+        el('label', {}, 'Titre de l\'exposition', it), el('label', {}, 'Introduction', ix),
+        el('div', { className: 'f' }, el('label', {}, 'Ouverture le', d1), el('label', {}, 'Fermeture le', d2)),
+        el('p', { className: 'lead', style: 'margin:0', textContent: 'Avec des dates, la porte du hall annonce l\'ouverture ou la fin, la salle n\'est accessible que pendant l\'exposition, et l\'écran du hall l\'annonce.' })),
+      el('div', { className: 'acts' },
+        ...(x.id ? [el('a', { className: 'btn sm ghost', href: '/#salle-' + x.id, target: '_blank', textContent: 'Visiter' })] : []),
+        b('↑', 'Monter', () => { [sals[i - 1], sals[i]] = [sals[i], sals[i - 1]]; renderSalles(); }, i === 0),
+        b('↓', 'Descendre', () => { [sals[i + 1], sals[i]] = [sals[i], sals[i + 1]]; renderSalles(); }, i === sals.length - 1),
+        b('✕', 'Supprimer', () => { if (sals.length < 2) { say($('salM'), 'Gardez au moins une salle.', 'err'); return; } if (x.id && n && !confirm(`Supprimer la salle « ${x.nom} » ? Ses ${n} œuvres iront dans la première salle.`)) return; sals.splice(i, 1); renderSalles(); })));
+  }));
+  $('salAdd').disabled = sals.length >= 12;
+}
+function salSelects() {
+  const sal = salList(), opt = (v, t) => el('option', { value: v, textContent: t });
+  const keep = $('addSalle').value; $('addSalle').replaceChildren(...sal.map(x => opt(x.id, x.nom))); if (sal.some(x => x.id === keep)) $('addSalle').value = keep;
+  const f = $('artF').value; $('artF').replaceChildren(opt('', 'Toutes les salles'), ...sal.map(x => opt(x.id, x.nom + ' (' + salCount(x.id) + ')'))); if (sal.some(x => x.id === f)) $('artF').value = f;
+  const sp = $('dSpace').value; $('dSpace').replaceChildren(opt('', 'Hall d\'accueil'), ...sal.map(x => opt(x.id, 'Salle : ' + x.nom))); $('dSpace').value = sal.some(x => x.id === sp) ? sp : '';
+}
+$('artF').onchange = () => renderArts();
+$('salAdd').onclick = () => { sals.push({ id: '', nom: '' }); renderSalles(); $('salL').lastChild.querySelector('input').focus(); };
+$('salSave').onclick = async () => {
+  const m = $('salM'), list = sals.filter(x => x.nom.trim());
+  if (!list.length) { say(m, 'Donnez un nom à au moins une salle.', 'err'); return; }
+  try { const d = await send('salles', 'PUT', { salles: list.map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })) }); state = await api('state'); sals = state.salles.map(x => ({ id: x.id, nom: x.nom, porte: x.porte || '', intro: x.intro || {}, debut: x.debut || '', fin: x.fin || '' })); renderTextes(); renderSalles(); render(); say(m, 'Salles enregistrées : les portes du hall sont à jour.', 'ok'); }
+  catch (e) { say(m, e.message, 'err'); }
+};
+// Décor : l'espace choisi (hall ou salle) s'affiche dans l'aperçu
+const spaceDecor = sp => sp ? ((salList().find(x => x.id === sp) || {}).decor || {}) : (state.decor || {});
+$('dSpace').onchange = () => { renderTargets(); const sp = $('dSpace').value; saved = { ...DECOR0, ...spaceDecor(sp) }; deco = { ...saved }; renderDeco(); $('apercu').src = '/?apercu=1#' + (sp ? 'salle-' + sp : 'hall'); say($('decoM'), ''); };
+
+// ---------- Aile CV ----------
+function renderCV() {
+  const c = state.cv || {}, k = c.contact || {};
+  $('cvOn').checked = c.actif !== false; $('cvNom').value = c.nom || ''; $('cvAcc').value = c.accroche || '';
+  $('cvPar').value = c.parcours || ''; $('cvMis').value = c.missions || '';
+  $('cvImg').replaceChildren(...imgOptions('', 'Choisir une image…'));
+  [['cvP1', 'parcours'], ['cvP2', 'missions'], ['cvP3', 'projets']].forEach(([id, k]) => { const v = (c.portes || {})[k] || ''; $(id).replaceChildren(...imgOptions(v, 'Porte néon simple')); $(id).value = v; });
+  renderCvStats(); $('cvFor').value = c.formation || ''; $('cvCom').value = c.competences || ''; $('cvPro').value = c.projets || '';
+  $('cvMail').value = k.email || ''; $('cvLi').value = k.linkedin || ''; $('cvIg').value = k.instagram || ''; $('cvSite').value = k.site || ''; $('cvKo').value = k.kofi || '';
+}
+$('cvSave').onclick = async () => {
+  const m = $('cvM');
+  try { const r = await send('cv', 'PUT', { actif: $('cvOn').checked, nom: $('cvNom').value, accroche: $('cvAcc').value, portes: { parcours: $('cvP1').value, missions: $('cvP2').value, projets: $('cvP3').value }, parcours: $('cvPar').value, missions: $('cvMis').value, formation: $('cvFor').value, competences: $('cvCom').value, projets: $('cvPro').value,
+      contact: { email: $('cvMail').value.trim(), linkedin: $('cvLi').value.trim(), instagram: $('cvIg').value.trim(), site: $('cvSite').value.trim(), kofi: $('cvKo').value.trim() } });
+    state.cv = r; renderCV(); say(m, 'CV enregistré : il est à jour dans le musée.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+};
+// Insère le chemin d'une image à la fin de la ligne où se trouve le curseur, dans Projets (7e champ)
+$('cvImgB').onclick = () => {
+  const ta = $('cvPro'), v = $('cvImg').value; if (!v) return;
+  const pos = ta.selectionStart ?? ta.value.length, end = ta.value.indexOf('\n', pos), at = end < 0 ? ta.value.length : end;
+  const line = ta.value.slice(ta.value.lastIndexOf('\n', pos - 1) + 1, at), n = line.split('|').length;
+  const add = (n < 7 ? ' |'.repeat(7 - n) : ' |') + ' ' + v;
+  ta.value = ta.value.slice(0, at) + add + ta.value.slice(at); ta.focus();
+};
+function renderCvStats() {
+  const st = state.cvStats; if (!st) return;
+  const lab = { 'salle:cv-parcours': 'Parcours', 'salle:cv-missions': 'Missions', 'salle:cv-projets': 'Projets', 'express:debut': 'Visites express commencées', 'express:fin': 'Visites express terminées', 'lien': 'Arrivées par le lien #cv' };
+  const row = k => `${lab[k]} : ${st.cur[k] || 0} ce mois-ci · ${st.prev[k] || 0} le mois dernier`;
+  const keys = Object.keys(lab).filter(k => st.cur[k] || st.prev[k]);
+  $('cvSt').innerHTML = ''; if (!keys.length) { $('cvSt').textContent = 'Pas encore de visite enregistrée.'; return; }
+  $('cvSt').append(...keys.map(k => el('div', { textContent: row(k) })));
+}
+// Messages de la salle Contact
+// Signatures des visiteurs : réglages, validation et suppression (les dessins en attente sont chargés avec la session de l'artiste)
+const sigUrls = {};
+function renderSigs() {
+  const L = (state.signatures || []).slice().sort((a, b) => (a.ok - b.ok) || b.date.localeCompare(a.date)), cfg = state.sigCfg || { on: true, moderation: true };
+  $('sigOn').checked = cfg.on; $('sigMod').checked = cfg.moderation; $('sigE').hidden = !!L.length;
+  const espN = id => id ? ((salList().find(x => x.id === id) || {}).nom || id) : "Hall d'accueil", murN = { g: 'mur gauche', d: 'mur droit', f: 'mur du fond' };
+  $('sigL').replaceChildren(...L.map(x => {
+    const img = el('img', { alt: 'Signature' + (x.nom ? ' de ' + x.nom : ''), width: 180, height: 90, style: 'background:#120f1e;border-radius:8px;border:1px solid ' + x.couleur + ';filter:drop-shadow(0 0 4px ' + x.couleur + ')' });
+    if (sigUrls[x.id]) img.src = sigUrls[x.id]; else aFetch('/api/admin/signatures/' + x.id).then(r => r.ok ? r.blob() : null).then(b => { if (b) img.src = sigUrls[x.id] = URL.createObjectURL(b); }).catch(() => {});
+    img.style.background = '#120f1e'; img.style.mixBlendMode = 'normal';
+    const tog = el('button', { type: 'button', className: 'sm' + (x.ok ? ' ghost' : ' main'), textContent: x.ok ? 'Masquer' : 'Publier' });
+    tog.onclick = async () => { try { const r = await send('signatures/' + x.id, 'PUT', { ok: !x.ok }); Object.assign(x, r); renderSigs(); paneCounts(); } catch (e) { alert(e.message); } };
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Supprimer' });
+    del.onclick = async () => { if (!confirm('Supprimer cette signature du mur ?')) return; try { await api('signatures/' + x.id, { method: 'DELETE' }); state.signatures = state.signatures.filter(y => y.id !== x.id); renderSigs(); paneCounts(); } catch (e) { alert(e.message); } };
+    const d = new Date(x.date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+    return el('li', { style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' }, img, el('div', { style: 'flex:1;min-width:180px' },
+      el('b', { textContent: (x.nom || 'Anonyme') + (x.ok ? '' : ' · en attente') }), el('p', { className: 'lead', style: 'margin:4px 0', textContent: espN(x.espace) + ', ' + murN[x.mur] + ' · ' + d }), el('div', { className: 'acts' }, tog, del)));
+  }));
+}
+const sigCfgSave = async () => { try { state.sigCfg = await send('signatures', 'PUT', { on: $('sigOn').checked, moderation: $('sigMod').checked }); say($('sigM'), 'Réglage enregistré.', 'ok'); } catch (e) { say($('sigM'), e.message, 'err'); } };
+$('sigOn').onchange = sigCfgSave; $('sigMod').onchange = sigCfgSave;
+function renderMsgs() {
+  const L = state.messages || [];
+  $('msgE').hidden = !!L.length;
+  $('msgL').replaceChildren(...L.map(x => {
+    const d = new Date(x.date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+    const rep = el('a', { className: 'btn sm ghost', href: 'mailto:' + x.email + '?subject=' + encodeURIComponent('Votre message sur le Musée néon'), textContent: 'Répondre' });
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Supprimer' });
+    del.onclick = async () => { if (!confirm('Supprimer ce message ?')) return; try { await api('messages/' + x.id, { method: 'DELETE' }); state.messages = L.filter(y => y.id !== x.id); renderMsgs(); } catch (e) { alert(e.message); } };
+    return el('li', {}, el('b', { textContent: x.nom + ' · ' + x.email }), el('p', { className: 'lead', style: 'margin:4px 0', textContent: d }), el('p', { style: 'white-space:pre-wrap;margin:4px 0', textContent: x.texte }), el('div', { className: 'acts' }, rep, del));
+  }));
+}
+
+// ---------- Accueil : vernissage et boutique ----------
+let bq = [];
+const parisLocal = iso => { if (!iso) return ''; const d = new Date(iso), p = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
+const fromParis = v => { if (!v) return ''; const guess = new Date(v + ':00Z'); const off = new Date(guess.toLocaleString('en-US', { timeZone: 'Europe/Paris' })) - new Date(guess.toLocaleString('en-US', { timeZone: 'UTC' })); return new Date(guess - off).toISOString(); };
+function renderAccueil() {
+  const ac = state.accueil || { vernissage: null, boutique: [] }, v = ac.vernissage;
+  $('vPers').value = ac.personnel || 'photo'; $('vHolo').checked = ac.holo !== false; $('vParole').checked = ac.parole !== false;
+  $('vT').value = v ? v.titre : ''; $('vD').value = v ? parisLocal(v.debut) : ''; $('vH').value = v ? v.duree : 2;
+  bq = (ac.boutique || []).map(x => ({ ...x })); renderBq();
+}
+function renderBq() {
+  $('bqL').replaceChildren(...bq.map((x, i) => {
+    const inp = (k, ph, type, max) => { const e = el('input', { value: x[k] || '', placeholder: ph, type, maxLength: max }); e.oninput = () => { x[k] = e.value; }; return e; };
+    const img = el('select', { ariaLabel: 'Image de l\'article' }); img.replaceChildren(...imgOptions(x.image || '', 'Sans image')); img.value = x.image || ''; img.onchange = () => { x.image = img.value; };
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' }); del.onclick = () => { bq.splice(i, 1); renderBq(); };
+    return el('li', {}, inp('titre', 'Nom de l\'article', 'text', 60), inp('prix', 'Prix ou mention (ex. 25 €)', 'text', 30), (() => { const t = inp('lien', 'Lien (https://…)', 'url', 300); t.className = 't'; return t; })(), el('label', { className: 't' }, 'Image', img), el('div', { className: 'acts' }, del));
+  }));
+  $('bqAdd').disabled = bq.length >= 12;
+}
+$('bqAdd').onclick = () => { bq.push({ titre: '', prix: '', lien: 'https://ko-fi.com/thomaslzg75', image: '' }); renderBq(); };
+$('acSave').onclick = async () => {
+  const m = $('acM'), d = $('vD').value;
+  try { const r = await send('accueil', 'PUT', { vernissage: d ? { titre: $('vT').value, debut: fromParis(d), duree: +$('vH').value } : null, boutique: bq, personnel: $('vPers').value, holo: $('vHolo').checked, parole: $('vParole').checked });
+    state.accueil = r; renderAccueil(); say(m, 'Accueil enregistré.', 'ok'); } catch (e) { say(m, e.message, 'err'); }
+};
+
+// ---------- Textes dans les espaces ----------
+let txs = [];
+const PLACES = [['fond-gauche', 'Mur du fond, à gauche'], ['fond-centre', 'Mur du fond, au centre'], ['fond-droite', 'Mur du fond, à droite'], ['entree-gauche', 'Mur d\'entrée, à gauche'], ['entree-droite', 'Mur d\'entrée, à droite'], ['cote-gauche-entree', 'Mur de gauche, près de l\'entrée'], ['cote-droite-entree', 'Mur de droite, près de l\'entrée'], ['cote-gauche-fond', 'Mur de gauche, près du fond'], ['cote-droite-fond', 'Mur de droite, près du fond']];
+const STYLES = [['neon', 'Néon lumineux'], ['peint', 'Peint sur le mur'], ['grave', 'Gravé dans le mur']];
+const TCOULS = [['', 'Couleur des néons'], ['#ff2d95', 'Rose néon'], ['#22e4ff', 'Cyan'], ['#b36bff', 'Violet'], ['#ffd23f', 'Or'], ['#f4ede2', 'Blanc cassé'], ['#1a1622', 'Noir']];
+function renderTextes() {
+  const opt = (v, t) => el('option', { value: v, textContent: t });
+  const sel = (lab, list, v, fn) => { const s = el('select', { ariaLabel: lab }); s.replaceChildren(...list.map(([a, b]) => opt(a, b))); s.value = v; s.onchange = () => fn(s.value); return el('label', {}, lab, s); };
+  $('txL').replaceChildren(...txs.map((t, i) => {
+    const ta = el('textarea', { value: t.texte, maxLength: 240, placeholder: 'Votre phrase', ariaLabel: 'Texte' }); ta.oninput = () => { t.texte = ta.value; };
+    const sg = el('input', { type: 'checkbox', checked: t.signature !== false }); sg.style.width = 'auto'; sg.onchange = () => { t.signature = sg.checked; };
+    if (t.style === 'plaque') t.style = 'grave'; if (t.style === 'elegant') t.style = 'peint';
+    const sw = el('div', { className: 'sw t', role: 'group', ariaLabel: 'Couleur du texte' });
+    const paint = () => sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.c || '') === (t.couleur || ''))));
+    sw.replaceChildren(...TCOULS.map(([c, n]) => { const b = el('button', { type: 'button', title: n, ariaLabel: n }); b.dataset.c = c; b.style.background = c || 'conic-gradient(#ff2d95,#22e4ff,#b36bff,#ffd23f,#ff2d95)'; b.onclick = () => { t.couleur = c; paint(); }; return b; }),
+      (() => { const i = el('input', { type: 'color', value: t.couleur || '#ff2d95', title: 'Autre couleur', ariaLabel: 'Autre couleur' }); i.oninput = () => { t.couleur = i.value; paint(); }; return i; })());
+    paint();
+    const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' }); del.onclick = () => { txs.splice(i, 1); renderTextes(); };
+    return el('li', {},
+      sel('Espace', [['', 'Hall d\'accueil'], ...salList().map(x => [x.id, 'Salle : ' + x.nom])], t.espace || '', v => { t.espace = v; }),
+      sel('Emplacement', PLACES, t.place, v => { t.place = v; }),
+      el('label', { className: 't' }, 'Texte (passez à la ligne pour couper la phrase)', ta),
+      sel('Style', STYLES, t.style, v => { t.style = v; }),
+      el('label', { className: 't' }, 'Couleur du texte et de la signature', sw),
+      (() => { const v = el('span', { className: 'val', textContent: Math.round((t.taille || 1) * 100) + ' %' }), r = el('input', { type: 'range', min: 50, max: 150, step: 5, value: Math.round((t.taille || 1) * 100), ariaLabel: 'Taille du texte' });
+        r.oninput = () => { t.taille = r.value / 100; v.textContent = r.value + ' %'; }; return el('label', { className: 't' }, 'Taille du texte : ', v, r); })(),
+      el('label', { style: 'flex-direction:row;align-items:center;gap:8px;display:flex' }, sg, 'Signer TC'),
+      el('div', { className: 'acts' }, ...(t.espace ? [el('a', { className: 'btn sm ghost', href: '/#salle-' + t.espace, target: '_blank', textContent: 'Voir' })] : [el('a', { className: 'btn sm ghost', href: '/#hall', target: '_blank', textContent: 'Voir' })]), del));
+  }));
+  $('txAdd').disabled = txs.length >= 30;
+}
+$('txAdd').onclick = () => {
+  const used = new Set(txs.map(t => t.espace + '|' + t.place)), free = PLACES.find(([p]) => !used.has('|' + p));
+  txs.push({ id: 't' + Date.now().toString(36).slice(-6), espace: '', place: free ? free[0] : 'fond-droite', texte: '', style: 'neon', couleur: '', taille: 1, signature: true });
+  renderTextes(); $('txL').lastChild.querySelector('textarea').focus();
+};
+$('txSave').onclick = async () => {
+  const m = $('txM'), seen = new Set();
+  for (const t of txs) { if (!t.texte.trim()) continue; const k = t.espace + '|' + t.place; if (seen.has(k)) { say(m, 'Deux textes sont sur le même emplacement : changez-en un.', 'err'); return; } seen.add(k); }
+  try { await send('textes', 'PUT', { textes: txs.filter(t => t.texte.trim()) }); state = await api('state'); txs = (state.textes || []).map(t => ({ ...t })); renderTextes(); say(m, 'Textes enregistrés : ils sont en place dans le musée.', 'ok'); }
+  catch (e) { say(m, e.message, 'err'); }
+};
+
+// ---------- Écran : autres sites ----------
+let liens = [];
+const EL_TYPES = [['lien', 'Lien'], ['image', 'Image'], ['texte', 'Texte / annonce'], ['embed', 'Contenu externe']];
+function renderLinks() {
+  $('scL').replaceChildren(...liens.map((l, i) => {
+    if (!l.type) l.type = 'lien';
+    const inp = (k, ph, type, max) => { const x = el('input', { type, value: l[k] || '', placeholder: ph, maxLength: max, ariaLabel: ph }); x.oninput = () => { l[k] = x.value; }; return x; };
+    const b = (t, lab, fn, dis) => { const x = el('button', { type: 'button', className: 'sm' + (t === '✕' ? ' danger' : ''), textContent: t, ariaLabel: lab, title: lab, disabled: !!dis }); x.onclick = fn; return x; };
+    const PIC = [['palette', 'Palette'], ['chateau', 'Château'], ['bouclier', 'Bouclier'], ['appareil', 'Appareil photo'], ['crayon', 'Crayon'], ['tasse', 'Tasse'], ['globe', 'Globe']];
+    const tsel = el('select', { ariaLabel: 'Type d\'élément' });
+    tsel.replaceChildren(...EL_TYPES.map(([v, n]) => el('option', { value: v, textContent: n })));
+    tsel.value = l.type; tsel.onchange = () => { l.type = tsel.value; renderLinks(); };
+    const fields = [];
+    if (l.type === 'texte') {
+      const ta = el('textarea', { value: l.body || '', maxLength: 400, placeholder: 'Texte de l\'annonce affichée à l\'écran' }); ta.className = 't'; ta.setAttribute('aria-label', 'Texte de l\'annonce'); ta.oninput = () => { l.body = ta.value; };
+      fields.push(ta);
+    } else {
+      if (l.type !== 'image') fields.push(inp('url', l.type === 'embed' ? 'Adresse à intégrer (YouTube, Vimeo, widget…)' : 'Adresse (https://…)', 'url', 300));
+      const vis = el('select', { ariaLabel: 'Visuel sur l\'écran' });
+      const none = l.type === 'image' ? 'Choisir une image…' : 'Pictogramme néon choisi selon le site';
+      const extra = l.type === 'image' ? [] : [el('optgroup', { label: 'Pictogrammes néon' }, ...PIC.map(([k, n]) => el('option', { value: 'picto:' + k, textContent: n })))];
+      vis.replaceChildren(...imgOptions(l.visuel || '', none, extra));
+      vis.value = l.visuel || ''; vis.onchange = () => { l.visuel = vis.value; };
+      fields.push(el('label', { className: 't' }, l.type === 'image' ? 'Image affichée' : 'Visuel affiché sur l\'écran', vis));
+      const cap = inp('texte', l.type === 'image' ? 'Légende (facultatif)' : 'Phrase de présentation', 'text', 90); cap.className = 't'; fields.push(cap);
+    }
+    return el('li', {},
+      el('label', { className: 't' }, 'Type d\'élément', tsel),
+      inp('titre', l.type === 'texte' ? 'Titre de l\'annonce' : l.type === 'image' ? 'Titre de l\'image' : 'Nom du site', 'text', 40),
+      ...fields,
+      el('div', { className: 'acts' },
+        b('↑', 'Monter', () => { [liens[i - 1], liens[i]] = [liens[i], liens[i - 1]]; renderLinks(); }, i === 0),
+        b('↓', 'Descendre', () => { [liens[i + 1], liens[i]] = [liens[i], liens[i + 1]]; renderLinks(); }, i === liens.length - 1),
+        b('✕', 'Retirer', () => { liens.splice(i, 1); renderLinks(); })));
+  }));
+  $('scAdd').disabled = liens.length >= 12;
+}
+$('scAdd').onclick = () => { liens.push({ type: 'lien', titre: '', url: 'https://', texte: '' }); renderLinks(); const last = $('scL').lastChild, f = last && last.querySelector('input, textarea, select'); if (f) f.focus(); };
+$('scSave').onclick = async () => {
+  const m = $('scM');
+  const bad = liens.find(l => l.titre.trim() && (l.type === 'lien' || l.type === 'embed' || !l.type) && !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test((l.url || '').trim()));
+  if (bad) { say(m, 'Adresse à vérifier pour « ' + bad.titre + ' » : elle doit commencer par https://', 'err'); return; }
+  const imgBad = liens.find(l => l.titre.trim() && l.type === 'image' && !(l.visuel && !l.visuel.startsWith('picto:')));
+  if (imgBad) { say(m, 'Choisissez une image pour « ' + imgBad.titre + ' ».', 'err'); return; }
+  const txtBad = liens.find(l => l.titre.trim() && l.type === 'texte' && !(l.body || '').trim());
+  if (txtBad) { say(m, 'Écrivez le texte de « ' + txtBad.titre + ' ».', 'err'); return; }
+  try {
+    const d = await send('ecran', 'PUT', { titre: $('scT').value, liens: liens.filter(l => l.titre.trim()) });
+    state.ecran = d.ecran; liens = d.ecran.liens.map(l => ({ ...l })); $('scT').value = d.ecran.titre; renderLinks();
+    say(m, 'Écran enregistré : les visiteurs le voient dès leur prochaine visite.', 'ok');
+  } catch (e) { say(m, e.message, 'err'); }
+};
+
+// ---------- Journal des visites ----------
+let journal = null;
+const dfmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+const dur = s => s < 60 ? 'moins d\'1 min' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
+async function loadJournal() {
+  $('jrMsg').textContent = 'Chargement…';
+  try { journal = await api('journal?jours=' + $('jrDays').value); } catch (e) { $('jrMsg').textContent = e.message; return; }
+  renderJournal();
+}
+// Parcours d'une visite : noms des espaces traversés (dans l'ordre) et œuvres regardées de près
+function parcours(v) {
+  const nom = id => id === 'hall' ? 'Hall' : id.startsWith('cv-') ? 'CV ' + id.slice(3) : ((typeof salList === 'function' ? salList() : []).find(x => x.id === id) || {}).nom || id;
+  const r = String(v.rooms || '').split(',').filter(Boolean).map(nom);
+  return (r.length ? r.join(' → ') : '—') + (v.seen ? ' · ' + v.seen + ' œuvre' + (v.seen > 1 ? 's' : '') : '');
+}
+// Récapitulatif jour par jour (section Visiteurs venus), sans trou : une ligne par journée de la période
+const jourFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const jourNom = d => { const t = jourFmt.format(new Date(d + 'T12:00:00Z')); return t.charAt(0).toUpperCase() + t.slice(1); };
+const parisJour = (dt = new Date()) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(dt);
+function renderDays() {
+  if (!journal) return;
+  const byDay = new Map((journal.days || []).map(d => [d.day, d])), out = [];
+  const n = Math.min(journal.jours + 1, 400), today = parisJour();
+  for (let i = 0; i < n; i++) { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - i); const k = d.toISOString().slice(0, 10); out.push(byDay.get(k) || { day: k, total: 0, connected: 0, accounts: 0, seconds: 0, mobile: 0 }); }
+  // On s'arrête au premier jour où le musée a reçu une visite (pas de longue traîne de zéros)
+  let last = out.length - 1; while (last > 6 && !out[last].total) last--;
+  const rows = out.slice(0, last + 1), tot = rows.reduce((a, d) => a + d.total, 0), act = rows.filter(d => d.total).length;
+  const t = byDay.get(today) || { total: 0 }, y = out[1] || { total: 0 };
+  $('dayStats').replaceChildren(...[[t.total, 'aujourd\'hui'], [y.total, 'hier'], [tot, 'visites sur la période'], [act ? Math.round(tot / act * 10) / 10 : 0, 'par jour de visite']]
+    .map(([v, l]) => el('div', {}, el('b', { textContent: String(v).replace('.', ',') }), el('span', { textContent: l }))));
+  const sel = $('jrDay').value;
+  $('dayBody').replaceChildren(...rows.map(d => {
+    const tr = el('tr', { className: d.day === sel ? 'on' : '' },
+      el('td', { textContent: d.day === today ? 'Aujourd\'hui' : jourNom(d.day) }),
+      ...[d.total, d.total - d.connected, d.connected, d.mobile].map(v => el('td', { className: v ? '' : 'z', textContent: String(v) })),
+      el('td', { className: d.seconds ? '' : 'z', textContent: d.total ? dur(d.seconds) : '—' }));
+    tr.onclick = () => { if (!d.total) return; $('jrDay').value = $('jrDay').value === d.day ? '' : d.day; renderJournal(); if ($('jrDay').value) $('hJr').scrollIntoView({ behavior: 'smooth' }); };
+    return tr;
+  }));
+  $('dayMsg').textContent = tot ? '' : 'Aucune visite enregistrée sur cette période.';
+  const keep = $('jrDay').value;
+  $('jrDay').replaceChildren(el('option', { value: '', textContent: 'Toutes' }), ...rows.filter(d => d.total).map(d => el('option', { value: d.day, textContent: (d.day === today ? 'Aujourd\'hui' : jourNom(d.day)) + ' (' + d.total + ')' })));
+  $('jrDay').value = rows.some(d => d.day === keep && d.total) ? keep : '';
+}
+function renderJournal() {
+  if (!journal) return;
+  renderDays();
+  const st = journal.stats || {}, who = $('jrWho').value, jd = $('jrDay').value;
+  $('jrStats').replaceChildren(...[[st.total, 'visites'], [st.today, 'aujourd\'hui'], [st.connected, 'visites connectées'], [st.accounts, 'comptes différents'], [(st.total || 0) - (st.connected || 0), 'visites sans compte']]
+    .map(([v, t]) => el('div', {}, el('b', { textContent: String(v || 0) }), el('span', { textContent: t }))));
+  const rows = journal.visits.filter(v => (!jd || v.day === jd) && (who === 'all' || (who === 'in' ? v.connected : !v.connected)));
+  $('jrBody').replaceChildren(...rows.map(v => el('tr', {},
+    el('td', { textContent: dfmt.format(new Date(v.startedAt)) }),
+    el('td', { className: 'n' }, el('span', { className: v.connected ? 'in' : 'anon', textContent: v.connected ? (v.name || 'Compte sans nom') : 'Visiteur sans compte' }), ...(v.here ? [el('span', { className: 'live', textContent: 'dans la salle' })] : [])),
+    el('td', { textContent: dur(v.seconds || 0) }),
+    el('td', { className: 'pc', textContent: parcours(v) }),
+    el('td', { textContent: v.device || '—' }),
+    el('td', { textContent: [v.city, v.country].filter(Boolean).join(', ') || '—' }))));
+  $('jrMsg').textContent = rows.length ? (journal.visits.length >= 1000 ? 'Les 1 000 visites les plus récentes sont affichées.' : '') : 'Aucune visite sur cette période.';
+}
+$('jrDays').onchange = loadJournal; $('jrWho').onchange = renderJournal; $('jrDay').onchange = renderJournal; $('jrRe').onclick = loadJournal;
+
+let guestsData = null;
+const ago = d => {
+  const s = (Date.now() - new Date(d)) / 1000;
+  if (s < 90) return 'à l\'instant';
+  if (s < 3600) return `il y a ${Math.round(s / 60)} min`;
+  if (s < 86400) return `il y a ${Math.round(s / 3600)} h`;
+  return 'le ' + new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: new Date(d).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+};
+async function loadGuests() {
+  try { guestsData = await api('visitors'); } catch (e) { $('pplStat').textContent = e.message; return; }
+  renderGuests(); renderBook();
+  if (guestsData.unseen) api('guestbook/seen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
+}
+const KIND = { compte: ['compte', 'ac'], anon: ['sans compte', 'nw'], mail: ['e-mail laissé', 'mail'] };
+function renderGuests() {
+  const g = guestsData.guests, ul = $('ppl'); ul.replaceChildren();
+  const here = g.filter(x => x.here).length, withPic = g.filter(x => x.avatar).length, withMail = g.filter(x => x.email).length;
+  $('pplStat').replaceChildren(
+    el('span', {}, el('b', { textContent: g.length }), g.length > 1 ? ' contacts venus' : ' contact venu'),
+    el('span', {}, el('b', { textContent: withPic }), ' avec portrait'),
+    el('span', {}, el('b', { textContent: withMail }), ' avec e-mail'),
+    el('span', {}, el('b', { textContent: here }), ' dans la salle en ce moment'));
+  if (!g.length) { ul.append(el('li', { className: 'empty', style: 'grid-column:1/-1;border:0', textContent: 'Aucun contact pour l\'instant. La liste se remplit à leur prochaine visite.' })); return; }
+  for (const v of g) {
+    const pic = el(v.avatar ? 'a' : 'div', { className: 'pic' + (v.avatar ? '' : ' no'), textContent: v.avatar ? '' : (v.name || '?').trim().charAt(0).toUpperCase() });
+    if (v.avatar) { pic.style.backgroundImage = `url("${v.avatar}")`; pic.href = v.avatar; pic.target = '_blank'; pic.rel = 'noopener'; pic.setAttribute('aria-label', 'Agrandir le portrait de ' + (v.name || 'ce visiteur')); }
+    const [kl, kc] = KIND[v.kind] || KIND.compte;
+    const del = el('button', { type: 'button', className: 'btn sm ghost', textContent: 'Oublier' });
+    del.onclick = async () => { if (!confirm('Retirer ce contact de la liste ?')) return; try { await api('visitors/' + v.ref, { method: 'DELETE' }); guestsData.guests = guestsData.guests.filter(x => x.ref !== v.ref); renderGuests(); } catch (e) { alert(e.message); } };
+    ul.append(el('li', {}, pic, el('b', { textContent: v.name || 'Sans nom' }),
+      el('span', { className: 'badge ' + kc, textContent: kl }),
+      v.here ? el('span', { className: 'here', textContent: 'Dans la salle' }) : null,
+      el('small', { textContent: `${v.visits} visite${v.visits > 1 ? 's' : ''} · dernière ${ago(v.lastVisit)}` }),
+      v.email ? el('a', { className: 'mail', href: 'mailto:' + v.email, textContent: v.email }) : null,
+      del));
+  }
+}
+$('pplCsv').onclick = () => {
+  if (!guestsData) return;
+  const q = x => '"' + String(x ?? '').replace(/"/g, '""') + '"';
+  const rows = [['Nom', 'Type', 'E-mail', 'Visites', 'Première visite', 'Dernière visite', 'Portrait']]
+    .concat(guestsData.guests.map(v => [v.name, (KIND[v.kind] || KIND.compte)[0], v.email, v.visits, new Date(v.firstVisit).toLocaleString('fr-FR'), new Date(v.lastVisit).toLocaleString('fr-FR'), v.avatar ? location.origin + v.avatar : '']));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'contacts-musee-neon.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+function renderBook() {
+  const list = guestsData.guestbook, box = $('gb'); box.replaceChildren();
+  $('hGb').textContent = 'Livre d\'or' + (list.length ? ` (${list.length})` : '');
+  if (!list.length) { box.append(el('p', { className: 'empty', textContent: 'Le livre d\'or est encore vierge. Les visiteurs peuvent l\'ouvrir depuis le bouton « Livre d\'or » en bas du musée.' })); return; }
+  for (const c of list) {
+    const del = el('button', { className: 'sm danger', textContent: 'Supprimer' });
+    del.onclick = async () => { if (!confirm('Supprimer ce message du livre d\'or ?')) return; try { await api('guestbook/' + c.id, { method: 'DELETE' }); guestsData.guestbook = guestsData.guestbook.filter(x => x.id !== c.id); renderBook(); } catch (e) { alert(e.message); } };
+    box.append(el('div', { className: 'gb' + (c.seen ? '' : ' new') },
+      el('div', { className: 'meta' }, c.seen ? null : el('span', { className: 'badge nw', textContent: 'Nouveau' }),
+        el('b', { textContent: c.name || 'Anonyme', style: 'color:var(--ink)' }), c.userId ? el('span', { className: 'badge ac', textContent: 'compte' }) : null,
+        el('span', { textContent: '· ' + new Date(c.createdAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) })),
+      el('p', { textContent: c.body }), el('div', { className: 'row' }, del)));
+  }
+}
+
+function render() { salSelects(); renderSize(); renderArts(); renderComs(); }
 
 // ---------- Démarrage ----------
 (async () => {
@@ -338,6 +1496,7 @@ function render() { renderSize(); renderArts(); renderComs(); }
     if (cb && cb.type === 'confirmation') history.replaceState(null, '', location.pathname);
   } catch (e) { setMode('login'); showLogin(); say($('lgM'), 'Ce lien n\'est plus valide.', 'err'); return; }
   setMode('login');
+  if (CLE) { await enter(); if (state) return; }
   const u = await currentUser();
   if (u && await isAdmin(u)) await enter();
   else { showLogin(); if (u) say($('lgM'), 'Vous êtes connecté avec un compte visiteur : seule l\'artiste peut accrocher des tableaux.', 'err'); }

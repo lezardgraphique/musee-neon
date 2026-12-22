@@ -1,13 +1,17 @@
-import type { Config } from "@netlify/functions";
+import type { Config, Context } from "@netlify/functions";
+import { getStore } from "@netlify/blobs";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { comments } from "../../db/schema.js";
-import { clip, clipText, json, requireUser } from "../../lib/http.js";
+import { clip, clipText, json, purgeLimites, sameSite } from "../../lib/http.js";
 
 const KEY = /^[a-z0-9:._\/-]{1,200}$/i;
+// Sans compte, au plus 20 avis par jour depuis une même connexion (tous restent à valider par l'artiste)
+const PER_DAY = 20;
+const today = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 
-// Avis des visiteurs : lecture des avis approuvés, dépôt d'un avis en attente de validation
-export default async (req: Request) => {
+// Avis des visiteurs : lecture des avis approuvés, dépôt d'un avis (sans compte) en attente de validation
+export default async (req: Request, context: Context) => {
   const url = new URL(req.url);
   if (req.method === "GET") {
     const key = url.searchParams.get("key") || "";
@@ -22,10 +26,10 @@ export default async (req: Request) => {
   }
 
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
-  // Avis réservés aux visiteurs connectés : ils sont signés du nom du compte
-  const auth = await requireUser(req);
-  if (auth.error) return auth.error;
-  const user = auth.user;
+  // Dépôt d'un avis : plus besoin de compte ; la demande doit venir du site (protection CSRF)
+  if (!sameSite(req)) return json({ error: "Origine refusée" }, 403);
+  purgeLimites().catch(() => {});
+
   let b: any;
   try {
     b = await req.json();
@@ -38,23 +42,23 @@ export default async (req: Request) => {
   if (!KEY.test(key)) return json({ error: "Œuvre inconnue" }, 400);
   if (!(rating >= 1 && rating <= 5)) return json({ error: "Choisissez une note de 1 à 5 étoiles" }, 400);
 
-  // Limite simple contre l'envoi en rafale (par compte et au total)
-  const [{ mine }] = await db
-    .select({ mine: sql<number>`count(*)::int` })
-    .from(comments)
-    .where(and(eq(comments.userId, user.id), gt(comments.createdAt, sql`now() - interval '1 hour'`)));
-  if (mine >= 15) return json({ error: "Vous avez envoyé beaucoup d'avis, réessayez plus tard" }, 429);
-  const [{ n }] = await db
-    .select({ n: sql<number>`count(*)::int` })
+  // Anti-spam par connexion (IP) : compteur du jour dans le store « limites », effacé après 48 h
+  const ip = String(context.ip || "inconnu").replace(/[^0-9a-f:.]/gi, "");
+  const lim = getStore({ name: "limites", consistency: "strong" }), k = `avis-${today()}-${ip}`;
+  const n = Number((await lim.get(k).catch(() => null)) ?? 0);
+  if (n >= PER_DAY) return json({ error: "Vous avez envoyé beaucoup d'avis aujourd'hui, réessayez demain." }, 429);
+  // Garde-fou global contre une rafale d'avis en attente
+  const [{ pend }] = await db
+    .select({ pend: sql<number>`count(*)::int` })
     .from(comments)
     .where(and(eq(comments.approved, false), gt(comments.createdAt, sql`now() - interval '1 minute'`)));
-  if (n > 20) return json({ error: "Trop d'avis en ce moment, réessayez dans une minute" }, 429);
+  if (pend > 30) return json({ error: "Trop d'avis en ce moment, réessayez dans une minute." }, 429);
+  await lim.set(k, String(n + 1));
 
   await db.insert(comments).values({
     artKey: key,
     artTitle: clip(b.title, 120),
-    name: clip(user.name || String(user.email ?? "").split("@")[0], 60),
-    userId: user.id,
+    name: clip(b.name, 60) || "Visiteur",
     rating,
     body: clipText(b.body, 800),
   });

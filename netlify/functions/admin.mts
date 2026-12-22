@@ -1,9 +1,18 @@
 import type { Config } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ne, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
-import { artworks, comments, favorites, museum, profiles, visitors } from "../../db/schema.js";
-import { clip, clipText, json, requireAdmin, wingOf } from "../../lib/http.js";
+import { artworks, comments, favorites, guestbook, guests, museum, profiles, visitLog } from "../../db/schema.js";
+import { clip, clipText, json, requireAdmin, sha256, wingOf } from "../../lib/http.js";
+import { getDecor, getHabillages, setDecor, setHabillages } from "../../lib/decor.js";
+import { getEcran, setEcran } from "../../lib/ecran.js";
+import { getPlaylists, setPlaylists } from "../../lib/playlists.js";
+import { cleanDate, cleanIntro, getSalles, MAX_SALLES, PORTE_OK, SALLE_ID, setSalles, slug } from "../../lib/salles.js";
+import { deleteMessage, getCV, getCVStats, listMessages, setCV } from "../../lib/cv.js";
+import { ART_KEY, AUDIO_KEY, getAccueil, getExtras, IMG_OK, setAccueil, setExtra } from "../../lib/accueil.js";
+import { getTextes, setTextes } from "../../lib/textes.js";
+import { cleanDecor as cleanDecorSrv } from "../../lib/decor.js";
+import { delSig, getCfg, listSigs, setCfg, setSigOk, SIG_ID, store as sigStore } from "../../lib/signatures.js";
 
 const TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -99,18 +108,66 @@ export default async (req: Request) => {
   // Qui suis-je
   if (res === "me" && m === "GET") return json({ email: auth.user.email });
 
+  // Appareils de confiance : accrocher ses tableaux sans se connecter
+  if (res === "cles") {
+    const st = getStore({ name: "admin-cles", consistency: "strong" });
+    const cur = (auth as any).appareil || "";
+    if (!idStr && m === "GET") {
+      const { blobs } = await st.list();
+      const L = await Promise.all(blobs.map(async (b) => { const md = await st.getMetadata(b.key).catch(() => null); return { id: b.key, nom: String(md?.metadata?.nom ?? "Appareil"), date: String(md?.metadata?.date ?? ""), actuel: b.key === cur }; }));
+      return json(L.sort((a, b) => b.date.localeCompare(a.date)));
+    }
+    // Créer une clé : seulement depuis une vraie connexion (un appareil de confiance ne peut pas en créer d'autres)
+    if (!idStr && m === "POST") {
+      if (cur) return json({ error: "Connectez-vous avec votre compte pour autoriser un nouvel appareil." }, 403);
+      const { blobs } = await st.list();
+      if (blobs.length >= 10) return json({ error: "10 appareils au maximum : retirez-en un d'abord." }, 400);
+      const b = await req.json().catch(() => ({}));
+      const cle = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      await st.set(await sha256(cle), "", { metadata: { nom: clip(b.nom, 60) || "Appareil", date: new Date().toISOString() } });
+      return json({ cle }, 201);
+    }
+    if (idStr && m === "DELETE" && /^[a-f0-9]{64}$/.test(idStr)) { await st.delete(idStr).catch(() => {}); return new Response(null, { status: 204 }); }
+  }
+
   // Vue d'ensemble pour l'espace admin
   if (res === "state" && m === "GET") {
     const depotLeft = await importDepot(url.origin).catch(() => 0);
-    const [art, places, pending, published] = await Promise.all([
+    const [art, places, pending, published, decor, habillages, ecran, salles, textes, extras, accueil, cv, messages, cvStats, signatures, sigCfg, playlists] = await Promise.all([
       listArtworks(),
       getPlaces(),
       db.select().from(comments).where(eq(comments.approved, false)).orderBy(desc(comments.createdAt)).limit(200),
       db.select().from(comments).where(eq(comments.approved, true)).orderBy(desc(comments.createdAt)).limit(200),
+      getDecor(),
+      getHabillages(),
+      getEcran(),
+      getSalles(),
+      getTextes(),
+      getExtras(),
+      getAccueil(),
+      getCV(),
+      listMessages().catch(() => []),
+      getCVStats().catch(() => null),
+      listSigs().catch(() => []),
+      getCfg(),
+      getPlaylists(),
     ]);
     return json({
+      signatures,
+      sigCfg,
+      cv,
+      cvStats,
+      messages,
+      salles,
+      textes,
+      extras,
+      accueil,
       email: auth.user.email,
       depotLeft,
+      decor,
+      ecran,
+      playlists,
+      habillages: habillages.map((h) => ({ ...h, src: "/api/image/" + h.key })),
       places,
       artworks: art.map((r) => ({ ...r, src: "/api/image/" + encodeURIComponent(r.imageKey) })),
       pending,
@@ -118,40 +175,243 @@ export default async (req: Request) => {
     });
   }
 
-  // Journal des visites d'une journée (heure de Paris), réservé à l'artiste
-  if (res === "visits" && m === "GET") {
-    const q = url.searchParams.get("day") || "";
-    const day = /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
-    const start = sql`(${day}::date)::timestamp at time zone 'Europe/Paris'`;
-    const end = sql`((${day}::date) + 1)::timestamp at time zone 'Europe/Paris'`;
-    const rows = await db
-      .select({
-        id: visitors.id,
-        firstSeen: visitors.firstSeen,
-        lastSeen: visitors.lastSeen,
-        city: visitors.city,
-        country: visitors.country,
-        device: visitors.device,
-        accountId: visitors.accountId,
-        name: profiles.name,
-        email: profiles.email,
-        avatar: profiles.avatarKey,
-        firstVisit: profiles.firstVisit,
-      })
-      .from(visitors)
-      .leftJoin(profiles, eq(profiles.userId, visitors.accountId))
-      .where(and(sql`${visitors.lastSeen} >= ${start}`, sql`${visitors.firstSeen} < ${end}`))
-      .orderBy(desc(visitors.firstSeen))
-      .limit(1000);
-    return json({
-      day,
-      visits: rows.map((r) => ({
-        ...r,
-        avatar: r.avatar ? "/api/portrait/" + r.avatar : null,
-        me: r.accountId === auth.user.id,
-        online: Date.now() - new Date(r.lastSeen).getTime() < 12_000,
-      })),
-    });
+  // Images d'habillage importées pour le décor (hors musée) : rangées avec les images, sous le préfixe « habillage- »
+  if (res === "habillages") {
+    if (!idStr && m === "POST") {
+      const form = await req.formData().catch(() => null);
+      const file = form?.get("image");
+      if (!form || !(file instanceof File)) return json({ error: "Image manquante" }, 400);
+      const ext = TYPES[file.type];
+      if (!ext) return json({ error: "Format accepté : JPEG, PNG, WebP, GIF ou AVIF" }, 400);
+      if (file.size > 5.5 * 1024 * 1024) return json({ error: "Image trop lourde (5 Mo maximum)" }, 400);
+      const key = `habillage-${crypto.randomUUID()}.${ext}`;
+      await getStore("oeuvres").set(key, await file.arrayBuffer(), { metadata: { contentType: file.type } });
+      const list = await getHabillages();
+      const item = { key, name: clip(form.get("name"), 80) || "Image d'habillage" };
+      await setHabillages([item, ...list].slice(0, 60));
+      return json({ ...item, src: "/api/image/" + key }, 201);
+    }
+    if (idStr && m === "DELETE") {
+      if (!/^habillage-[a-z0-9-]+\.(jpg|png|webp|gif|avif)$/.test(idStr)) return json({ error: "Image inconnue" }, 404);
+      await getStore("oeuvres").delete(idStr).catch(() => {});
+      await setHabillages((await getHabillages()).filter((h) => h.key !== idStr));
+      return new Response(null, { status: 204 });
+    }
+  }
+
+  // Œuvre : phare, vitrine, esquisse
+  if (res === "extras" && idStr && ART_KEY.test(idStr) && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    const patch: Record<string, unknown> = {};
+    if (b.phare !== undefined) patch.phare = b.phare === true;
+    if (b.vitrine !== undefined) patch.vitrine = b.vitrine === true;
+    if (b.esquisse !== undefined) patch.esquisse = IMG_OK(b.esquisse) ? b.esquisse : "";
+    return json(await setExtra(idStr, patch as any));
+  }
+
+  // Audioguide : enregistrement de l'artiste pour une œuvre (fichier ou micro)
+  if (res === "audio" && idStr && ART_KEY.test(idStr)) {
+    const old = (await getExtras())[idStr]?.audio;
+    if (m === "POST") {
+      const form = await req.formData().catch(() => null);
+      const file = form?.get("audio");
+      if (!form || !(file instanceof File)) return json({ error: "Son manquant" }, 400);
+      const AT: Record<string, string> = { "audio/webm": "webm", "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "m4a", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav" };
+      const type = file.type.split(";")[0];
+      const ext = AT[type];
+      if (!ext) return json({ error: "Format accepté : MP3, M4A, OGG, WAV ou WebM" }, 400);
+      if (file.size > 5.5 * 1024 * 1024) return json({ error: "Son trop lourd (5,5 Mo maximum, environ 5 minutes en MP3)" }, 400);
+      const key = `audio-${crypto.randomUUID()}.${ext}`;
+      await getStore("oeuvres").set(key, await file.arrayBuffer(), { metadata: { contentType: ext === "m4a" ? "audio/mp4" : ext === "mp3" ? "audio/mpeg" : "audio/" + ext } });
+      if (old && AUDIO_KEY.test(old)) await getStore("oeuvres").delete(old).catch(() => {});
+      return json(await setExtra(idStr, { audio: key }), 201);
+    }
+    if (m === "DELETE") {
+      if (old && AUDIO_KEY.test(old)) await getStore("oeuvres").delete(old).catch(() => {});
+      return json(await setExtra(idStr, { audio: "" }));
+    }
+  }
+
+  // Morceaux des playlists : importés par l'artiste, rangés avec les sons (préfixe « audio- »)
+  if (res === "pistes") {
+    if (!idStr && m === "POST") {
+      const form = await req.formData().catch(() => null);
+      const file = form?.get("audio");
+      if (!form || !(file instanceof File)) return json({ error: "Son manquant" }, 400);
+      const AT: Record<string, string> = { "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "m4a", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/webm": "webm" };
+      const ext = AT[file.type.split(";")[0]];
+      if (!ext) return json({ error: "Format accepté : MP3, M4A, OGG, WAV ou WebM" }, 400);
+      if (file.size > 5.5 * 1024 * 1024) return json({ error: "Morceau trop lourd (5,5 Mo maximum, environ 5 minutes en MP3)" }, 400);
+      const key = `audio-${crypto.randomUUID()}.${ext}`;
+      await getStore("oeuvres").set(key, await file.arrayBuffer(), { metadata: { contentType: ext === "m4a" ? "audio/mp4" : ext === "mp3" ? "audio/mpeg" : "audio/" + ext } });
+      return json({ key, titre: clip(form.get("titre"), 80) || "Morceau" }, 201);
+    }
+    // Gros morceaux : envoyés en tranches de 4 Mo (une requête Netlify ne dépasse pas 6 Mo)
+    // 1) POST pistes/debut {type,size,titre}  2) PUT pistes/<clé>/<n> (tranche brute)  3) POST pistes/<clé>/fin {parts}
+    const PT: Record<string, string> = { "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "m4a", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/webm": "webm" };
+    if (idStr === "debut" && m === "POST") {
+      const b = await req.json().catch(() => ({}));
+      const ext = PT[String(b.type || "").split(";")[0]];
+      if (!ext) return json({ error: "Format accepté : MP3, M4A, OGG, WAV ou WebM" }, 400);
+      if (!(Number(b.size) > 0) || Number(b.size) > 40 * 1024 * 1024) return json({ error: "Morceau trop lourd (40 Mo maximum)" }, 400);
+      return json({ key: `audio-${crypto.randomUUID()}.${ext}` }, 201);
+    }
+    if (idStr && AUDIO_KEY.test(idStr) && action && m === "PUT" && /^\d{1,2}$/.test(action)) {
+      const buf = await req.arrayBuffer();
+      if (!buf.byteLength || buf.byteLength > 4.5 * 1024 * 1024) return json({ error: "Tranche invalide" }, 400);
+      await getStore("oeuvres").set(`part-${idStr}-${action}`, buf);
+      return json({ ok: true });
+    }
+    if (idStr && AUDIO_KEY.test(idStr) && action === "fin" && m === "POST") {
+      const b = await req.json().catch(() => ({}));
+      const n = Math.round(Number(b.parts)), st = getStore("oeuvres");
+      if (!(n >= 1 && n <= 12)) return json({ error: "Envoi incomplet" }, 400);
+      const sizes: number[] = [];
+      for (let k = 0; k < n; k++) { const md = await st.getMetadata(`part-${idStr}-${k}`).catch(() => null); if (!md) return json({ error: "Envoi incomplet, réessayez" }, 400); const p = await st.get(`part-${idStr}-${k}`, { type: "arrayBuffer" }); sizes.push((p as ArrayBuffer).byteLength); }
+      const ext = idStr.split(".").pop()!;
+      await st.set(idStr, "", { metadata: { contentType: ext === "m4a" ? "audio/mp4" : ext === "mp3" ? "audio/mpeg" : "audio/" + ext, parts: n, sizes: sizes.join(",") } });
+      return json({ key: idStr, titre: clip(b.titre, 80) || "Morceau" }, 201);
+    }
+    if (idStr && m === "DELETE") {
+      if (!AUDIO_KEY.test(idStr)) return json({ error: "Morceau inconnu" }, 404);
+      const md = await getStore("oeuvres").getMetadata(idStr).catch(() => null);
+      for (let k = 0; k < Number(md?.metadata?.parts || 0); k++) await getStore("oeuvres").delete(`part-${idStr}-${k}`).catch(() => {});
+      await getStore("oeuvres").delete(idStr).catch(() => {});
+      return new Response(null, { status: 204 });
+    }
+  }
+
+  // Aile CV
+  if (res === "cv" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json(await setCV(b));
+  }
+  // Messages reçus dans la salle Contact
+  if (res === "messages" && idStr && m === "DELETE") {
+    await deleteMessage(idStr);
+    return new Response(null, { status: 204 });
+  }
+
+  // Musique automatique : morceaux d'artistes indépendants trouvés sur Audius selon une ambiance, lus en entier dans le musée.
+  // L'API ouverte d'Audius est gratuite ; on garde le titre, l'artiste et le lien de sa page pour le créditer.
+  if (res === "musique-auto" && m === "GET") {
+    const AMB: Record<string, string[]> = {
+      calme: ["ambient piano", "ambient calm"],
+      lofi: ["lofi chill", "lofi beats"],
+      jazz: ["jazz lounge", "smooth jazz"],
+      electro: ["chillwave", "chill electronic"],
+      synthwave: ["synthwave", "retrowave"],
+      classique: ["classical piano", "neoclassical"],
+      vernissage: ["deep house lounge", "nu disco"],
+    };
+    const amb = AMB[String(url.searchParams.get("ambiance"))] ? String(url.searchParams.get("ambiance")) : "calme";
+    const n = Math.max(1, Math.min(10, Number(url.searchParams.get("n")) || 6));
+    const exclure = new Set(String(url.searchParams.get("sauf") ?? "").split(",").filter(Boolean));
+    const found: any[] = [];
+    for (const q of AMB[amb]) {
+      const r = await fetch(`https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=40&app_name=MuseeNeon`).catch(() => null);
+      const j: any = r && r.ok ? await r.json().catch(() => null) : null;
+      for (const t of j?.data ?? []) {
+        if (!t?.id || t.is_streamable === false || t.stream_conditions || t.is_delete || exclure.has(t.id)) continue;
+        if (!(t.duration >= 90 && t.duration <= 480)) continue;
+        if (found.some((f) => f.audius === t.id)) continue;
+        found.push({
+          audius: String(t.id),
+          titre: String(t.title ?? "Morceau").slice(0, 80),
+          artiste: String(t.user?.name ?? "").slice(0, 60),
+          lien: t.permalink ? `https://audius.co${t.permalink}` : "",
+          bpm: Math.round(Number(t.bpm) || 0),
+          plays: Number(t.play_count) || 0,
+        });
+      }
+    }
+    if (!found.length) return json({ error: "Aucun morceau trouvé pour cette ambiance pour le moment. Réessayez dans un instant." }, 502);
+    // Les plus écoutés d'abord, puis un peu de hasard pour varier d'un clic à l'autre
+    found.sort((a, b) => b.plays - a.plays);
+    const pool = found.slice(0, Math.max(n * 3, 12)).sort(() => Math.random() - 0.5).slice(0, n).map(({ plays, ...t }) => t);
+    return json({ ambiance: amb, pistes: pool });
+  }
+
+  // Signatures des visiteurs sur les murs : réglages, dessin (même en attente), validation, suppression
+  if (res === "signatures") {
+    if (!idStr && m === "PUT") return json(await setCfg(await req.json().catch(() => ({}))));
+    if (!idStr || !SIG_ID.test(idStr)) return json({ error: "Signature inconnue" }, 404);
+    if (m === "GET") {
+      const png = await sigStore().get("i/" + idStr, { type: "arrayBuffer" }).catch(() => null);
+      return png ? new Response(png, { headers: { "content-type": "image/png", "cache-control": "no-store" } }) : json({ error: "Introuvable" }, 404);
+    }
+    if (m === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      const r = await setSigOk(idStr, b?.ok === true);
+      return r ? json(r) : json({ error: "Signature inconnue" }, 404);
+    }
+    if (m === "DELETE") {
+      await delSig(idStr);
+      return new Response(null, { status: 204 });
+    }
+  }
+
+  // Accueil : vernissage et boutique
+  if (res === "accueil" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json(await setAccueil(b));
+  }
+
+  // Textes posés dans les espaces
+  if (res === "textes" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json({ textes: await setTextes(b.textes) });
+  }
+
+  // Écran : liens vers les autres sites de l'artiste
+  if (res === "ecran" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json({ ecran: await setEcran(b) });
+  }
+
+  // Playlists nommées : bibliothèque de sélections de morceaux réutilisables
+  if (res === "playlists" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json({ playlists: await setPlaylists(b.playlists) });
+  }
+
+  // Salles : liste ordonnée (nom), création, suppression ; décor propre à chaque salle
+  if (res === "salles") {
+    if (!idStr && m === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      const cur = await getSalles();
+      const byId = new Map(cur.map((s) => [s.id, s]));
+      const taken = new Set<string>();
+      const next = (Array.isArray(b.salles) ? b.salles : []).slice(0, MAX_SALLES).flatMap((s: any) => {
+        const nom = clip(s?.nom, 40);
+        if (!nom) return [];
+        const old = SALLE_ID.test(String(s?.id ?? "")) ? byId.get(String(s.id)) : undefined;
+        const id = old && !taken.has(old.id) ? old.id : slug(nom, new Set([...taken, ...byId.keys()]));
+        taken.add(id);
+        return [{ id, nom, decor: old ? old.decor : cleanDecorSrv(cur[0]?.decor), porte: PORTE_OK(s?.porte) ? String(s.porte) : "", intro: cleanIntro(s?.intro ?? old?.intro), debut: cleanDate(s?.debut), fin: cleanDate(s?.fin) }];
+      });
+      if (!next.length) return json({ error: "Gardez au moins une salle" }, 400);
+      await setSalles(next);
+      // Les œuvres d'une salle supprimée rejoignent la première salle
+      const ids = next.map((s: { id: string }) => s.id);
+      await db.update(artworks).set({ salle: "" }).where(ids.length ? and(ne(artworks.salle, ""), notInArray(artworks.salle, ids)) : ne(artworks.salle, ""));
+      return json({ salles: next });
+    }
+    if (idStr && action === "decor" && m === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      const list = await getSalles();
+      const s = list.find((x) => x.id === idStr);
+      if (!s) return json({ error: "Salle inconnue" }, 404);
+      s.decor = cleanDecorSrv(b);
+      await setSalles(list);
+      return json({ decor: s.decor });
+    }
+  }
+
+  // Décor du hall d'accueil
+  if (res === "decor" && m === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    return json({ decor: await setDecor(b) });
   }
 
   // Taille du musée : nombre d'emplacements par aile
@@ -192,6 +452,7 @@ export default async (req: Request) => {
           imageKey,
           aspect,
           position: max + 1,
+          salle: await (async () => { const v = String(form.get("salle") ?? ""); return (await getSalles()).some((s) => s.id === v) ? v : ""; })(),
         })
         .returning();
       return json(row, 201);
@@ -225,6 +486,10 @@ export default async (req: Request) => {
           description: b.description === undefined ? cur.description : clipText(b.description, 600),
           wing,
         };
+        if (b.salle !== undefined) {
+          const ids = (await getSalles()).map((s) => s.id);
+          set.salle = ids.includes(String(b.salle)) ? String(b.salle) : "";
+        }
         if (wing !== cur.wing) {
           const [{ max }] = await db
             .select({ max: sql<number>`coalesce(max(${artworks.position}), -1)::int` })
@@ -245,6 +510,101 @@ export default async (req: Request) => {
         await renumber(cur.wing);
         return new Response(null, { status: 204 });
       }
+    }
+  }
+
+  // Visiteurs venus (avec leur portrait) et livre d'or : réservés à l'artiste
+  // Journal des visites : toutes les visites des derniers jours, comptes connectés compris
+  if (res === "journal" && m === "GET") {
+    const jours = Math.max(1, Math.min(400, Number(url.searchParams.get("jours")) || 30));
+    const since = sql`now() - (${jours} * interval '1 day')`;
+    // Jour calendaire à Paris (et non en UTC) pour que chaque visite tombe dans la bonne journée
+    const day = sql<string>`to_char(${visitLog.startedAt} at time zone 'Europe/Paris', 'YYYY-MM-DD')`;
+    const [rows, [stats], days] = await Promise.all([
+      db
+        .select({
+          name: visitLog.name,
+          connected: sql<boolean>`${visitLog.userId} is not null`,
+          device: visitLog.device,
+          city: visitLog.city,
+          country: visitLog.country,
+          startedAt: visitLog.startedAt,
+          seconds: sql<number>`extract(epoch from ${visitLog.lastSeen} - ${visitLog.startedAt})::int`,
+          here: sql<boolean>`${visitLog.lastSeen} > now() - interval '45 seconds'`,
+          rooms: visitLog.rooms,
+          seen: sql<number>`case when ${visitLog.seen} = '' then 0 else array_length(string_to_array(${visitLog.seen}, ','), 1) end`,
+        })
+        .from(visitLog)
+        .where(gte(visitLog.startedAt, since))
+        .orderBy(desc(visitLog.startedAt))
+        .limit(1000),
+      db
+        .select({
+          total: sql<number>`count(*)::int`,
+          connected: sql<number>`count(${visitLog.userId})::int`,
+          accounts: sql<number>`count(distinct ${visitLog.userId})::int`,
+          today: sql<number>`count(*) filter (where ${visitLog.startedAt} >= date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris')::int`,
+        })
+        .from(visitLog)
+        .where(gte(visitLog.startedAt, since)),
+      // Récapitulatif par journée, sur toutes les visites de la période (sans la limite des 1 000 lignes)
+      db
+        .select({
+          day,
+          total: sql<number>`count(*)::int`,
+          connected: sql<number>`count(${visitLog.userId})::int`,
+          accounts: sql<number>`count(distinct ${visitLog.userId})::int`,
+          seconds: sql<number>`coalesce(sum(extract(epoch from ${visitLog.lastSeen} - ${visitLog.startedAt})), 0)::int`,
+          mobile: sql<number>`count(*) filter (where ${visitLog.device} <> 'ordinateur')::int`,
+        })
+        .from(visitLog)
+        .where(gte(visitLog.startedAt, since))
+        .groupBy(day)
+        .orderBy(desc(day)),
+    ]);
+    return json({ jours, stats, days, visits: rows.map((r) => ({ ...r, day: new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date(r.startedAt)) })) });
+  }
+
+  if (res === "visitors" && m === "GET") {
+    const [people, book, [{ unseen }]] = await Promise.all([
+      db
+        .select({
+          ref: sql<string>`md5(${guests.userId})`,
+          kind: sql<string>`case when ${guests.userId} like 'anon:%' then 'anon' when ${guests.userId} like 'mail:%' then 'mail' else 'compte' end`,
+          name: guests.name,
+          email: guests.email,
+          visits: guests.visits,
+          firstVisit: guests.firstVisit,
+          lastVisit: guests.lastVisit,
+          avatar: profiles.avatarKey,
+          here: sql<boolean>`exists (select 1 from visitors v where coalesce(v.user_id, 'anon:' || v.anon) = ${guests.userId} and v.last_seen > now() - interval '12 seconds')`,
+        })
+        .from(guests)
+        .leftJoin(profiles, eq(profiles.userId, guests.userId))
+        .orderBy(desc(guests.lastVisit))
+        .limit(500),
+      db.select().from(guestbook).orderBy(desc(guestbook.createdAt)).limit(300),
+      db.select({ unseen: sql<number>`count(*)::int` }).from(guestbook).where(eq(guestbook.seen, false)),
+    ]);
+    return json({
+      guests: people.map(({ avatar, ...g }) => ({ ...g, avatar: avatar ? "/api/portrait/" + avatar : null })),
+      guestbook: book,
+      unseen,
+    });
+  }
+  // Oublier un contact de la liste (il réapparaît s'il revient avec son compte ou son portrait)
+  if (res === "visitors" && idStr && /^[a-f0-9]{32}$/.test(idStr) && m === "DELETE") {
+    await db.delete(guests).where(sql`md5(${guests.userId}) = ${idStr}`);
+    return json({ ok: true });
+  }
+  if (res === "guestbook") {
+    if (idStr === "seen" && m === "POST") {
+      await db.update(guestbook).set({ seen: true }).where(eq(guestbook.seen, false));
+      return json({ ok: true });
+    }
+    if (Number.isInteger(id) && id > 0 && !action && m === "DELETE") {
+      await db.delete(guestbook).where(eq(guestbook.id, id));
+      return new Response(null, { status: 204 });
     }
   }
 

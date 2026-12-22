@@ -9,13 +9,14 @@ export const visitors = pgTable(
     z: real().notNull().default(0),
     yaw: real().notNull().default(0),
     art: integer().notNull().default(-1),
+    // Espace où se trouve le visiteur : "" pour le hall d'accueil, sinon l'identifiant de la salle
+    room: text().notNull().default(""),
     // Compte Netlify Identity du visiteur, s'il est connecté (pour afficher son portrait)
     userId: text("user_id"),
-    // Compte reconnu pendant cette visite (gardé même après déconnexion, pour le journal de l'artiste)
-    accountId: text("account_id"),
-    city: text().notNull().default(""),
-    country: text().notNull().default(""),
-    device: text().notNull().default(""),
+    // Visiteur sans compte qui a créé son portrait : jeton aléatoire gardé par son navigateur
+    anon: text(),
+    // Faux pour les sessions de l'artiste : ses visites ne comptent pas dans le compteur du musée
+    counted: boolean("counted").notNull().default(true),
     firstSeen: timestamp("first_seen", { withTimezone: true }).notNull().defaultNow(),
     lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -34,6 +35,8 @@ export const artworks = pgTable(
     imageKey: text("image_key").notNull(),
     aspect: real().notNull().default(1),
     position: integer().notNull().default(0),
+    // Salle du musée où l'œuvre est accrochée (identifiant de salle ; vide = première salle)
+    salle: text().notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("artworks_wing_position_idx").on(t.wing, t.position)],
@@ -76,17 +79,61 @@ export const favorites = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.artKey] })],
 );
 
-// Profil public des visiteurs connectés : portrait stylisé généré par IA (image dans Netlify Blobs)
+// Profil public des visiteurs connectés : portrait photoréaliste généré par IA (image dans Netlify Blobs)
 export const profiles = pgTable("profiles", {
   userId: text("user_id").primaryKey(),
   avatarKey: text("avatar_key"),
   genDay: text("gen_day").notNull().default(""),
   genCount: integer("gen_count").notNull().default(0),
-  // Apparence du personnage, tirée une fois pour toutes à la première visite du compte
-  lookSeed: text("look_seed"),
-  name: text().notNull().default(""),
-  email: text().notNull().default(""),
-  firstVisit: timestamp("first_visit", { withTimezone: true }),
-  lastVisit: timestamp("last_visit", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Comptes venus au musée (vu seulement par l'artiste dans son espace)
+export const guests = pgTable(
+  "guests",
+  {
+    userId: text("user_id").primaryKey(),
+    name: text().notNull().default(""),
+    email: text().notNull().default(""),
+    visits: integer().notNull().default(1),
+    firstVisit: timestamp("first_visit", { withTimezone: true }).notNull().defaultNow(),
+    lastVisit: timestamp("last_visit", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("guests_last_visit_idx").on(t.lastVisit)],
+);
+
+// Livre d'or : messages des visiteurs à l'artiste (lus seulement par elle)
+export const guestbook = pgTable(
+  "guestbook",
+  {
+    id: serial().primaryKey(),
+    userId: text("user_id"),
+    name: text().notNull().default(""),
+    body: text().notNull(),
+    seen: boolean().notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("guestbook_created_at_idx").on(t.createdAt)],
+);
+
+// Journal des visites : une ligne par visite (onglet ouvert), avec le nom du compte s'il est connecté.
+// Consulté par l'artiste seule ; aucune adresse IP n'est enregistrée.
+export const visitLog = pgTable(
+  "visit_log",
+  {
+    id: serial().primaryKey(),
+    sessionId: text("session_id").notNull().unique(),
+    userId: text("user_id"),
+    name: text().notNull().default(""),
+    device: text().notNull().default(""),
+    // Approximation géographique ajoutée au journal, effacée après 30 jours
+    city: text().notNull().default(""),
+    country: text().notNull().default(""),
+    // Parcours discret : espaces traversés et œuvres regardées (identifiants), sans donnée personnelle
+    rooms: text().notNull().default(""),
+    seen: text().notNull().default(""),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("visit_log_started_idx").on(t.startedAt), index("visit_log_user_idx").on(t.userId)],
+);
