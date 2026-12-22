@@ -64,6 +64,25 @@ html.aide-vue #hint{opacity:0;max-height:0;overflow:hidden;transition:opacity .6
 #moreM{position:fixed;width:230px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;gap:6px;padding:10px;background:rgba(7,6,12,.96);border:1px solid rgba(255,45,149,.6);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.55);z-index:60}
 #moreM button,#moreM a.btn{width:100%;min-height:38px;justify-content:flex-start;box-shadow:none}
 #moreM a.btn{box-shadow:none}
+#moreM small,#moreM .mh,#moreBg{display:none}
+/* Portrait : le menu devient un panneau qui monte du bas, en tuiles larges faciles à toucher */
+@media(orientation:portrait) and (max-width:700px){
+ #moreBg{display:block;position:fixed;inset:0;z-index:59;background:rgba(4,3,8,.62);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:mbg .25s ease}
+ #moreBg[hidden]{display:none}
+ #moreM{top:auto!important;left:0!important;right:0;bottom:0;width:auto;max-width:none;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;border-width:1px 0 0;background:linear-gradient(#120e20,#07060c);box-shadow:0 -14px 40px rgba(255,45,149,.18);animation:msh .28s cubic-bezier(.2,.9,.25,1);max-height:78vh;overflow:auto}
+ #moreM::before{content:"";grid-column:1/-1;justify-self:center;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.28);margin-bottom:2px}
+ #moreM .mh{display:flex;grid-column:1/-1;justify-content:space-between;align-items:center;margin:0 0 4px;font:400 20px/1 Monoton,system-ui;color:var(--pink);text-shadow:0 0 10px rgba(255,45,149,.6)}
+ #moreM .mh button{width:auto;min-height:34px;padding:0 14px;font:600 13px Outfit,system-ui;color:var(--ink);border-color:rgba(255,255,255,.25);text-shadow:none}
+ #moreM>button:not(#moreX),#moreM>a.btn{min-height:92px;flex-direction:column;justify-content:center;align-items:center;gap:4px;text-align:center;padding:10px 8px;border-radius:16px;border-color:rgba(34,228,255,.35);background:rgba(255,255,255,.03);font-size:15px;line-height:1.15}
+ #moreM .ic{font-size:26px;line-height:1;filter:drop-shadow(0 0 6px rgba(34,228,255,.55))}
+ #moreM small{display:block;font-size:12px;font-weight:400;color:#a99fce}
+ #moreM>button:active,#moreM>a.btn:active{transform:scale(.97);background:rgba(255,45,149,.12)}
+ #moreM>button[aria-pressed=true]:not(#moreX){border-color:var(--pink);background:rgba(255,45,149,.14);box-shadow:0 0 14px rgba(255,45,149,.35)}
+ #xpB{border-color:rgba(255,209,102,.6)!important}
+}
+@keyframes msh{from{transform:translateY(100%)}}@keyframes mbg{from{opacity:0}}
+html.safe #moreM,html.safe #moreBg{animation:none}
+@media(orientation:portrait) and (max-width:700px){html.menu-ouvert header{z-index:80}html.menu-ouvert #joy,html.menu-ouvert #planBtn{visibility:hidden}}
 h1{margin:0;font:400 clamp(26px,6vw,44px)/1.05 "Monoton",sans-serif;color:#ffd6ec;text-shadow:0 0 6px var(--pink),0 0 18px var(--pink)}
 .sub{margin:2px 0 0;font-size:13px;color:#c9c0e8}
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -117,12 +136,13 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     <div class="more">
       <button id="moreB" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="moreM"><span aria-hidden="true">☰</span> <span>Plus</span></button>
       <div id="moreM" hidden>
-        <button id="xpB" type="button" hidden title="Visite express du CV, environ 2 minutes">⚡ CV express</button>
-        <button id="plB" type="button" aria-expanded="false" aria-controls="plP" hidden><span aria-hidden="true">🎧</span> Playlist</button>
-        <a id="depot" class="btn" href="/admin" hidden>＋ Accrocher un tableau</a>
-        <button id="loBtn" type="button" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Livre d'or</button>
-        <button id="safeB" type="button" aria-pressed="false" title="Coupe les clignotements, pulsations et scintillements lumineux"><span aria-hidden="true">🛡️</span> <span class="lbl">Mode sans flash</span></button>
-        <button id="sigGo" type="button" aria-pressed="false" hidden title="Laissez votre signature sur un mur, hors des œuvres"><span aria-hidden="true">✍</span> Signer un mur</button>
+        <p class="mh" aria-hidden="true"><span>Menu du musée</span><button type="button" id="moreX" tabindex="-1">Fermer</button></p>
+        <button id="xpB" type="button" hidden title="Visite express du CV, environ 2 minutes"><span class="ic" aria-hidden="true">⚡</span> <span class="lbl">CV express</span><small>Le CV en 2 minutes</small></button>
+        <button id="plB" type="button" aria-expanded="false" aria-controls="plP" hidden><span class="ic" aria-hidden="true">🎧</span> <span class="lbl">Playlist</span><small>Choisir la musique</small></button>
+        <a id="depot" class="btn" href="/admin" hidden><span class="ic" aria-hidden="true">＋</span> <span class="lbl">Accrocher un tableau</span><small>Espace artiste</small></a>
+        <button id="loBtn" type="button" aria-haspopup="dialog"><span class="ic" aria-hidden="true">✎</span> <span class="lbl">Livre d'or</span><small>Laisser un mot</small></button>
+        <button id="safeB" type="button" aria-pressed="false" title="Coupe les clignotements, pulsations et scintillements lumineux"><span class="ic" aria-hidden="true">🛡️</span> <span class="lbl">Mode sans flash</span><small>Couper les effets lumineux</small></button>
+        <button id="sigGo" type="button" aria-pressed="false" hidden title="Laissez votre signature sur un mur, hors des œuvres"><span class="ic" aria-hidden="true">✍</span> <span class="lbl">Signer un mur</span><small>Votre signature néon</small></button>
       </div>
     </div>
     <button id="selfie" type="button" aria-haspopup="dialog" aria-label="Mon portrait" title="Mon portrait"><span aria-hidden="true">📷</span> <span class="lg">Mon portrait</span></button>
@@ -1854,7 +1874,7 @@ $('coF').onsubmit=async e=>{e.preventDefault();const b=$('coB'),r=$('coR');b.dis
 // ---------- Visite express du CV : les salles du CV s'enchaînent, chaque panneau quelques secondes ----------
 const XP_MS=6500;let xpT=null;
 function xpOn(){try{return sessionStorage.getItem('mn-xp')==='1'}catch(e){return false}}
-function xpSet(v){try{v?sessionStorage.setItem('mn-xp','1'):sessionStorage.removeItem('mn-xp')}catch(e){}$('xpB').textContent=v?'■ Arrêter l\u2019express':'⚡ CV express'}
+function xpSet(v){try{v?sessionStorage.setItem('mn-xp','1'):sessionStorage.removeItem('mn-xp')}catch(e){}$('xpB').querySelector('.lbl').textContent=v?'Arrêter l\u2019express':'CV express';$('xpB').querySelector('.ic').textContent=v?'■':'⚡'}
 function xpStop(){clearInterval(xpT);xpT=null;xpSet(false)}
 function xpRun(){clearInterval(xpT);if(!xpOn())return;if(!SALLE||!SALLE.cv){const f=salles.find(x=>x.cv);if(f)enter(f.id);else xpStop();return}
  toast('Visite express · '+SALLE.nom);setTimeout(()=>{if(xpOn())show(0)},900);
@@ -2483,9 +2503,10 @@ function morePlace() {
   moreM.style.top = Math.min(r.bottom + 8, innerHeight - 60) + 'px';
   moreM.style.left = Math.max(8, Math.min(r.right - w, innerWidth - 8 - w)) + 'px';
 }
-function moreSet(open) { moreB.setAttribute('aria-expanded', String(open)); moreM.hidden = !open; if (open) morePlace(); }
-function moreEmpty() { return !moreM.querySelector(':scope > :not([hidden])'); }
-moreB.onclick = () => moreSet(moreM.hidden);
+const moreBg = document.createElement('div'); moreBg.id = 'moreBg'; moreBg.hidden = true; moreM.before(moreBg); moreBg.addEventListener('pointerdown', e => { e.preventDefault(); moreSet(false); });
+function moreSet(open) { moreB.setAttribute('aria-expanded', String(open)); moreM.hidden = !open; moreBg.hidden = !open; document.documentElement.classList.toggle('menu-ouvert', open); if (open) { morePlace(); if (matchMedia('(orientation:portrait) and (max-width:700px)').matches) (moreM.querySelector(':scope > button:not([hidden]):not(#moreX), :scope > a.btn:not([hidden])') || moreM).focus({ preventScroll: true }); } }
+function moreEmpty() { return !moreM.querySelector(':scope > button:not([hidden]):not(#moreX), :scope > a.btn:not([hidden])'); }
+moreB.onclick = () => moreSet(moreM.hidden); $('moreX').onclick = () => { moreSet(false); moreB.focus(); };
 moreM.addEventListener('click', e => { if (e.target.closest('button, a.btn')) moreSet(false); });
 document.addEventListener('pointerdown', e => { if (moreM.hidden) return; if (!e.target.closest('header .more')) moreSet(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !moreM.hidden) { moreSet(false); moreB.focus(); } });
