@@ -731,7 +731,10 @@ function renderAccCV() {
   for (const [k, nom] of CV_LOGO) (acc[k] || []).forEach((a, i) => { const b = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' });
     b.onclick = async () => { const A = { ...acc, [k]: acc[k].filter((_, j) => j !== i) }; try { const r = await send('decor', 'PUT', { ...DECOR0, ...(state.decor || {}), ...(!$('dSpace').value ? deco : {}), accCV: A }); state.decor = { ...r.decor }; if (!$('dSpace').value) { deco.accCV = r.decor.accCV; saved = { ...saved, accCV: r.decor.accCV }; } renderAccCV(); } catch (e) { alert(e.message); } };
     rows.push(el('div', { className: 'row', style: 'justify-content:space-between;gap:8px' }, el('span', { textContent: 'Salle ' + nom + ' — ' + ((ACC[a.t] || [])[0] || '') + ' ' + ((ACC[a.t] || [])[1] || a.t) + (a.texte ? ' « ' + a.texte + ' »' : '') }), b)); });
-  $('accCV').replaceChildren(...(rows.length ? [el('b', { textContent: 'Dans les salles CV' }), ...rows] : []));
+  const cb = el('input', { type: 'checkbox', checked: (state.decor || {}).cvDeco !== false });
+  cb.onchange = async () => { try { const r = await send('decor', 'PUT', { ...DECOR0, ...(state.decor || {}), ...(!$('dSpace').value ? deco : {}), cvDeco: cb.checked }); state.decor = { ...r.decor }; if (!$('dSpace').value) { deco.cvDeco = r.decor.cvDeco; saved = { ...saved, cvDeco: r.decor.cvDeco }; } } catch (e) { alert(e.message); cb.checked = !cb.checked; } };
+  $('accCV').replaceChildren(el('label', { className: 'chk' }, cb, el('span', { textContent: 'Salles CV sans accessoire : les habiller d\'un décor léger (deux totems néon au nom de la salle, deux plantes)' })),
+    ...(rows.length ? [el('b', { textContent: 'Dans les salles CV' }), ...rows] : []));
 }
 // Copie d'un ou plusieurs accessoires dans les espaces cochés (ajoutés à leurs accessoires, enregistrés aussitôt)
 function accCopie(items, titre) {

@@ -103,6 +103,7 @@ export function cleanDecor(d: any): Decor {
     // Accessoires posés au sol : kakémono, chevalet, panneau, totem néon, plante, banc (12 au maximum)
     accessoires: cleanAcc(d.accessoires),
     // Accessoires des salles CV (rangés dans le décor du hall, qu'elles reprennent)
+    cvDeco: d.cvDeco !== false,
     accCV: Object.fromEntries(["parcours", "missions", "projets"].map((k) => [k, cleanAcc(d.accCV?.[k])])),
     // Playlist propre à chaque salle du CV (rangée dans le décor du hall, que les salles CV reprennent)
     playlistCV: Object.fromEntries(["parcours", "missions", "projets"].map((k) => [k, cleanPlaylist(d.playlistCV?.[k])])),

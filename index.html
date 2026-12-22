@@ -409,9 +409,14 @@ const CV_ROOMS=[['parcours','CV · Parcours','Étape'],['missions','CV · Missio
 function cvBlocks(t){return String(t||'').split(/\n\s*\n/).map(b=>b.split('\n').filter(x=>x.trim())).filter(b=>b.length).map(b=>{const [ti,so,da,ob,ch,tg,im]=b[0].split('|').map(x=>(x||'').trim());
  return {t:ti||'',sous:so||'',dates:da||'',obj:ob||'',chiffre:ch||'',tags:(tg||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,4),image:/^(\/api\/image\/|oeuvres\/)/.test(im||'')?im:'',lignes:b.slice(1).map(x=>x.trim())}})}
 function cvGroupes(){return cvBlocks(CVD.competences).map(b=>({...b,obj:'',tags:b.lignes.join(',').replace(/^-\s*/gm,'').split(',').map(x=>x.replace(/^-\s*/,'').trim()).filter(Boolean).slice(0,6),lignes:[]}))}
+// Salles CV : sans accessoire choisi par l'artiste, un décor léger les habille (totems néon au nom de la salle, plantes à l'entrée)
+function cvAcc(k,nom){const L=((HALL_DECOR&&HALL_DECOR.accCV)||{})[k]||[];if(L.length||(HALL_DECOR&&HALL_DECOR.cvDeco===false))return L;
+ const mot=String(nom||k).replace(/^CV\s*[·:-]?\s*/i,'').toUpperCase().slice(0,12);
+ return [{t:'totem',x:-78,p:72,rot:30,taille:110,texte:mot,couleur:'#22e4ff'},{t:'totem',x:78,p:72,rot:-30,taille:110,texte:mot,couleur:'#ff2d95'},
+  {t:'plante',x:-88,p:8,rot:0,taille:110},{t:'plante',x:88,p:8,rot:0,taille:110}]}
 function cvSalles(){if(!CVD||!CVD.actif)return [];const out=[];
  for(const [k,nom] of CV_ROOMS){const has=k==='missions'?(cvBlocks(CVD.missions).length||cvGroupes().length):cvBlocks(k==='parcours'?CVD.parcours+'\n\n'+(CVD.formation||''):CVD[k]).length;if(!has)continue;
-  const hl=(HALL_DECOR&&HALL_DECOR.logo)||{};out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),logo:{...hl,on:(hl.cvSalles||[]).includes(k)},accessoires:((HALL_DECOR&&HALL_DECOR.accCV)||{})[k]||[],murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:((HALL_DECOR&&HALL_DECOR.playlistCV)||{})[k]||{pistes:[],lien:'',aleatoire:false}}),porte:(CVD.portes&&CVD.portes[k])||'',intro:cvIntro(k)})}return out}
+  const hl=(HALL_DECOR&&HALL_DECOR.logo)||{};out.push({id:'cv-'+k,nom,cv:k,decor:cleanDecor({...(HALL_DECOR||{}),logo:{...hl,on:(hl.cvSalles||[]).includes(k)},accessoires:cvAcc(k,nom),murImage:'',plafondImage:'',cadre:'noir',realiste:false,solCire:false,cordons:false,details:false,ambiance:'aucune',playlist:((HALL_DECOR&&HALL_DECOR.playlistCV)||{})[k]||{pistes:[],lien:'',aleatoire:false}}),porte:(CVD.portes&&CVD.portes[k])||'',intro:cvIntro(k)})}return out}
 // Fil conducteur commun : chapitres, introductions par défaut et transitions entre les salles
 const FIL_CV={
  parcours:{etape:'Prologue · Parcours'},
@@ -730,7 +735,7 @@ function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||
   if(room.djG){const g=room.djG,p=(j.pos??50)/100,off=.75+(j.recul||0)/100,RL=room.LEN-ZS;g.visible=!!j.on;let x,z,ry;
    if(j.mur==='gauche'||j.mur==='droite'){const sd=j.mur==='gauche'?-1:1;x=sd*(W/2-off);z=(ZS-1)+(-RL+1-(ZS-1))*p;ry=sd<0?Math.PI/2:-Math.PI/2}
    else if(j.mur==='fond'){x=-W/2+1.4+(W-2.8)*p;z=-RL+off;ry=0}else{x=W/2-1.4-(W-2.8)*p;z=ZS-off;ry=Math.PI}
-   const sc=(j.taille||100)/100;g.position.set(x,0,z);g.rotation.y=ry+(j.rot||0)*Math.PI/180;g.scale.setScalar(sc);g.userData.y0=0;
+   const sc=(j.taille||100)/100;g.position.set(x,0,z);g.rotation.y=ry+(j.rot||0)*Math.PI/180;g.scale.setScalar(sc);g.userData.y0=0;accDegage(j.on?{x,z}:null);
    if(room.djR){const rr=room.djR;rr.visible=!!j.on;rr.position.set(x,0,z);rr.rotation.y=g.rotation.y;rr.scale.set(sc,-sc,sc)}
    for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].dj)obstacles.splice(k,1);if(j.on){const r=1.1*sc;obstacles.push({x0:x-r,x1:x+r,z0:z-r,z1:z+r,dj:true})}}}
  if(window.__ambiance)window.__ambiance(d.ambiance,d.playlist,d);
@@ -745,6 +750,12 @@ function accTextTex(w,h,txt,col,{bg='#0e0b18',size=.16,arrow=false,vertical=fals
  const t=new THREE.CanvasTexture(c);t.anisotropy=maxAniso;return t}
 function accImg(mesh,src,w,h){loadImg(src,1024).then(im=>{if(!mesh.parent)return;const [c,x]=cv(Math.round(512*w/h),512),r=Math.max(c.width/im.width,c.height/im.height),iw=im.width*r,ih=im.height*r;x.drawImage(im,(c.width-iw)/2,(c.height-ih)/2,iw,ih);
  const t=new THREE.CanvasTexture(c);t.anisotropy=maxAniso;mesh.material.map=t;mesh.material.color.set(0xffffff);mesh.material.needsUpdate=true;dirty=true}).catch(()=>{})}
+// Vue dégagée sur le DJ : un accessoire posé entre l'entrée et la cabine est décalé sur le côté (sa place réglée est gardée)
+function accDegage(dj){if(!room.accG)return;const ex=0,ez=ZS-1.5;
+ for(const g of room.accG.children){const a=g.userData.acc;if(!a)continue;let x=a.x;
+  if(dj){const vx=dj.x-ex,vz=dj.z-ez,L2=vx*vx+vz*vz,t=((a.x-ex)*vx+(a.z-ez)*vz)/L2;
+   if(t>.05&&t<.97){const px=ex+vx*t,need=a.rr+.9,dx=a.x-px;if(Math.abs(dx)<need){x=px+(dx>=0?1:-1)*need;x=Math.max(-W/2+a.rr+.2,Math.min(W/2-a.rr-.2,x));if(Math.abs(x-px)<need)x=px-(dx>=0?1:-1)*need}}}
+  g.position.x=x;a.ob.x0=x-a.rr;a.ob.x1=x+a.rr}dirty=true}
 function buildAcc(list){if(room.accG){S.remove(room.accG);room.accG.traverse(o=>{if(o.material&&o.material.map)o.material.map.dispose()})}for(let k=obstacles.length-1;k>=0;k--)if(obstacles[k].acc)obstacles.splice(k,1);
  const G=new THREE.Group();S.add(G);room.accG=G;const RL=room.LEN-ZS;
  const metal=std({color:0xb9bcc4,metalness:.75,roughness:.3}),dark=std({color:0x1b1822,roughness:.6}),wood=std({color:0x8a5a34,roughness:.7});
@@ -773,7 +784,7 @@ function buildAcc(list){if(room.accG){S.remove(room.accG);room.accG.traverse(o=>
    box(1.6,.12,.5,std({color:0x2b2633,roughness:.85}),0,.44,0);for(const sx of [-.7,.7])box(.06,.38,.42,metal,sx,.19,0);r=.85}
   const x=Math.max(-1,Math.min(1,(a.x||0)/100))*(W/2-.7),z=(ZS-1.5)+(-RL+1.5-(ZS-1.5))*Math.max(0,Math.min(1,(a.p??50)/100));
   g.position.set(x,0,z);g.rotation.y=(a.rot||0)*Math.PI/180;g.scale.setScalar(sc);G.add(g);
-  const rr=r*sc;obstacles.push({x0:x-rr,x1:x+rr,z0:z-rr,z1:z+rr,acc:true})});
+  const rr=r*sc,ob={x0:x-rr,x1:x+rr,z0:z-rr,z1:z+rr,acc:true};obstacles.push(ob);g.userData.acc={x,z,rr,ob}});
  G.traverse(o=>{if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial!==undefined){}});dirty=true}
 // Le DJ : deux poses détourées (aux platines, patte levée) qui alternent au rythme quand la musique joue, plus lentement sinon
 function djBuild(){const g=new THREE.Group();S.add(g);room.djG=g;g.userData.poses=[];g.userData.vin=[];const r0=room;
