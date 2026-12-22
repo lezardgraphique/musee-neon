@@ -1296,11 +1296,16 @@ const remain=()=>{let d=0,p=me;for(const q of path){d+=Math.hypot(q.x-p.x,q.z-p.
 function faceTo(p){tYaw=me.yaw+angD(Math.atan2(p.x-me.x,p.z-me.z)-me.yaw);tPitch=Math.atan2(p.y-me.eye,Math.hypot(p.x-me.x,p.z-me.z))}
 
 let curI=-1,auto=null;
+// Cadrage : l'œuvre se place au centre de l'espace libre entre les boutons du haut et la fiche du bas (et non au centre de l'écran)
+function artAim(f){if(f.vit||(goal!==f.look))return;const a=document.querySelector('header .acts'),cd=$('card');if(!a||!cd)return;
+ const top=a.getBoundingClientRect().bottom,bot=cd.getBoundingClientRect().top;if(!(bot>top+80))return;
+ const frac=Math.max(-.05,Math.min(.22,(innerHeight/2-(top+bot)/2)/innerHeight)),d=Math.hypot(f.view.x-f.look.x,f.view.z-f.look.z);
+ const t=f.look.clone();t.y-=frac*2*d*Math.tan(C.fov*Math.PI/360);goal=t}
 function upd(){frames.forEach((f,i)=>f.btn&&f.btn.classList.toggle('act',i===curI))}
 function show(i,keep){if(!frames.length)return;curI=(i+frames.length)%frames.length;const f=frames[curI];if(!keep)go(f.view.x,f.view.z,f.look);else if(goal)goal=f.look;
  $('ct').textContent=f.w.t;const s=document.createElement('span');s.className='wing';s.textContent=(f.w.label||f.w.wing)+' n° '+f.num;$('cm').replaceChildren(s,(f.w.tech?' · '+f.w.tech:'')+' · '+f.dimTxt);
  $('cd').textContent=f.w.desc;{const cl=$('cl');cl.replaceChildren(...(f.w.liens||[]).map(l=>{const a=document.createElement(l.action?'button':'a');a.textContent=l.label;if(l.action){a.type='button';a.onclick=l.action}else{a.href=l.url;a.target='_blank';a.rel='noopener'}return a}));cl.hidden=!cl.children.length}
- $('crs').hidden=!!f.w.cv;if(!f.w.cv)showRating(f);$('card').classList.add('on');document.documentElement.classList.add('vue');upd();watchers();document.dispatchEvent(new CustomEvent('oeuvre',{detail:{key:f.w.key,title:f.w.t}}))}
+ $('crs').hidden=!!f.w.cv;if(!f.w.cv)showRating(f);$('card').classList.add('on');document.documentElement.classList.add('vue');upd();artAim(f);watchers();document.dispatchEvent(new CustomEvent('oeuvre',{detail:{key:f.w.key,title:f.w.t}}))}
 function hide(){curI=-1;$('card').classList.remove('on');document.documentElement.classList.remove('vue');upd()}
 // L'aide du bas s'efface après quelques gestes (elle reste lisible au premier passage)
 {let n=0;const k=()=>{if(++n>=4){document.documentElement.classList.add('aide-vue');removeEventListener('pointerup',k)}};addEventListener('pointerup',k,{passive:true});setTimeout(()=>document.documentElement.classList.add('aide-vue'),45000)}
