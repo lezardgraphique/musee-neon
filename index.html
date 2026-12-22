@@ -325,7 +325,7 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
     </form>
   </div>
 </dialog>
-<div id="pandaB" role="status" hidden><button type="button" id="pandaX" aria-label="Fermer">✕</button><b>🐼 Le panda du musée</b><p id="pandaT"></p><button type="button" id="pandaTour" class="pbtn" hidden>Lancer la visite guidée</button></div>
+<div id="pandaB" role="status" hidden><button type="button" id="pandaX" aria-label="Fermer">✕</button><b>🐼 Le panda du musée</b><p id="pandaT"></p><button type="button" id="pandaOui" class="pbtn" hidden>Oui, expliquez-moi</button><button type="button" id="pandaTour" class="pbtn" hidden>Lancer la visite guidée</button></div>
 <div id="mailyB" role="status" hidden><button type="button" id="mailyX" aria-label="Fermer">✕</button><b>Bonjour, je suis Maily !</b><p>L'assistante IA de <b>Neon Sandbox Pro</b>, l'outil de Thomas pour créer des modules e-mail et web. Je fabrique des blocs, je relis le code et je l'exporte prêt à l'emploi.</p><a href="https://workspaceneon.netlify.app" target="_blank" rel="noopener">Découvrir Neon Sandbox Pro ↗</a></div>
 <div id="sigBar" hidden><span>Touchez un endroit libre du mur pour y signer</span><button type="button" id="sigQ">Annuler</button></div>
 <dialog id="avis" aria-labelledby="avT">
@@ -1372,7 +1372,7 @@ function mailyAnim(now){if(!maily||!maily.g.parent)return false;const g=maily.g,
  return true}
 function mailyBubble(){const b=$('mailyB');b.hidden=false;clearTimeout(mailyBubble.t);mailyBubble.t=setTimeout(()=>{b.hidden=true},9000)}
 $('mailyX').onclick=()=>{$('mailyB').hidden=true};
-$('pandaX').onclick=()=>{$('pandaB').hidden=true;};$('pandaTour').onclick=()=>{$('pandaB').hidden=true;$('tour').click()};
+$('pandaX').onclick=()=>{$('pandaB').hidden=true;};$('pandaTour').onclick=()=>{$('pandaB').hidden=true;$('tour').click()};$('pandaOui').onclick=()=>pandaSay(true);
 // ---- Signatures des visiteurs sur les murs, hors des œuvres ----
 // Mode signature : on touche un endroit libre du mur, on dessine sa signature, elle est peinte au néon (après validation de l'artiste si elle l'a demandé)
 let SIGS=[],SIGCFG={on:false,moderation:true},sigMode=false,sigSpot=null,sigGhost=null,sigHT=0;
@@ -1611,8 +1611,8 @@ const PAROLE=()=>accueil.parole!==false;
 function pandaSay(full){const b=$('pandaB');if(!b)return;const nom=SALLE?SALLE.nom:'';
  const txt=full?(SALLE?`Vous êtes dans « ${nom} ». Touchez un tableau pour le voir en grand et lire son histoire ; touchez le sol pour avancer. La porte du fond mène à la suite du parcours.`
    :`Bienvenue au Musée néon ! Touchez le sol pour avancer et une porte pour entrer dans un espace. Je vous conseille de commencer par le CV, puis de suivre le fil jusqu'à la Galerie.`)
-   :`Besoin d'un coup de patte ? Touchez-moi, je vous explique comment visiter.`;
- $('pandaT').textContent=txt;$('pandaTour').hidden=!full||!$('tour')||$('tour').hidden;b.hidden=false;clearTimeout(pandaSay.t);pandaSay.t=setTimeout(()=>{b.hidden=true},full?16000:8000);
+   :`Besoin d'un coup de patte ? Je peux vous expliquer comment visiter le musée.`;
+ $('pandaT').textContent=txt;$('pandaTour').hidden=!full||!$('tour')||$('tour').hidden;$('pandaOui').hidden=full;b.hidden=false;clearTimeout(pandaSay.t);pandaSay.t=setTimeout(()=>{b.hidden=true},full?16000:8000);
 }
 function pandaHit(e){if(!PAROLE())return null;const L=[];for(const v of staff)if(v.bb&&v.style==='panda')L.push(...[v.corps,v.salut].filter(m=>m&&m.material.opacity>.3));if(!L.length)return null;
  v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);return ray.intersectObjects(L,false).length?true:null}
