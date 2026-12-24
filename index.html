@@ -28,6 +28,12 @@ img,canvas,#zoom img,.vis,.pf{-webkit-user-drag:none;-webkit-touch-callout:none;
 <style>
 #scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 /* Fondu entre deux espaces, avec le nom de l'espace qui s'ouvre */
+#affiche{position:fixed;inset:0;z-index:95;background:#07060c;opacity:0;transition:opacity .45s;display:grid;place-items:center;cursor:pointer;overflow:hidden}#affiche.on{opacity:1}
+#affiche .afB{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(28px) brightness(.45);transform:scale(1.1)}
+#affiche img{position:relative;max-width:100vw;max-height:100dvh;width:100%;height:100%;object-fit:contain}
+#affiche .afT{position:absolute;left:0;right:0;bottom:0;padding:60px 20px calc(26px + env(safe-area-inset-bottom));text-align:center;background:linear-gradient(#07060c00,#07060cd9);display:grid;gap:6px}
+#affiche b{font:400 clamp(26px,7vw,52px)/1.05 Monoton,system-ui;color:#ffd6ec;text-shadow:0 0 8px var(--pink),0 0 22px var(--pink)}#affiche span{color:#cfc6ee;font-size:14px;letter-spacing:.08em}
+html.safe #affiche{transition:none}
 #fade{position:fixed;inset:0;background:#07060c;opacity:0;pointer-events:none;transition:opacity .32s ease;display:grid;place-items:center;z-index:4}
 #fade.on{opacity:1;pointer-events:auto}
 #fadeN{font:clamp(26px,6vw,54px) Monoton,sans-serif;color:#ffe3f2;text-shadow:0 0 18px #ff2d95,0 0 40px #ff2d95;opacity:0;transform:scale(.96);transition:opacity .4s ease .1s,transform .6s ease}
@@ -244,7 +250,8 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
   <p id="legal"><a href="mentions-legales.html">Mentions légales</a> · <a href="confidentialite.html">Confidentialité</a></p>
 </div>
 <dialog id="zoom" aria-labelledby="zmT">
-  <div class="zt"><h2 id="zmT"></h2><div class="za"><button type="button" id="zmEsq" aria-pressed="false" hidden>Voir l'esquisse</button><button type="button" id="zmOut" aria-label="Dézoomer">−</button><button type="button" id="zmIn" aria-label="Zoomer">+</button><button class="x" type="button" id="zmX" aria-label="Fermer">×</button></div></div>
+  <div class="zt"><h2 id="zmT"></h2><div class="za"><button type="button" id="zmEsq" aria-pressed="false" hidden>Voir l'esquisse</button><button type="button" id="zmFs" aria-label="Plein écran" aria-pressed="false" title="Plein écran">⛶</button><button type="button" id="zmOut" aria-label="Dézoomer">−</button><button type="button" id="zmIn" aria-label="Zoomer">+</button><button class="x" type="button" id="zmX" aria-label="Fermer">×</button></div></div>
+  <button type="button" class="znav" id="zmPrev" aria-label="Œuvre précédente">‹</button><button type="button" class="znav" id="zmNext" aria-label="Œuvre suivante">›</button>
   <div class="zv" id="zmV"><div class="zp" id="zmP"><img id="zmI" alt=""><figure id="zmE" hidden><img id="zmEI" alt=""><figcaption>Esquisse</figcaption></figure></div></div>
   <p class="zh">Molette ou pincement pour zoomer · glisser pour se déplacer · double-clic pour revenir</p>
 </dialog>
@@ -253,6 +260,8 @@ html.apercu header,html.apercu #bar,html.apercu #joy,html.apercu #plan,html.aper
   <ul id="shL"></ul><p class="sh-n">Les achats et dons se font sur le site indiqué, dans un nouvel onglet.</p></div>
 </dialog>
 <style>
+#zoom .zt,#zoom .zh,#zoom .znav{transition:opacity .4s}#zoom.calme .zt,#zoom.calme .zh,#zoom.calme .znav{opacity:0;pointer-events:none}
+#zoom .znav{position:absolute;top:50%;z-index:2;transform:translateY(-50%);width:46px;height:64px;padding:0;justify-content:center;font-size:30px;border-radius:14px;background:rgba(7,6,12,.55)}#zmPrev{left:8px}#zmNext{right:8px}
 #zoom{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#07060c;color:var(--ink)}
 #zoom::backdrop{background:#07060c}
 #zoom .zt{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(#07060ce6,#07060c00)}
@@ -516,7 +525,7 @@ function enter(id){const sl=salles.find(x=>x.id===id),e=expo(sl);
 const APERCU=new URLSearchParams(location.search).has('apercu');
 async function manifest(){const out=[];
  try{const r=await fetch('/api/museum',{cache:'no-store'});if(r.ok){const d=await r.json();places=d.places||0;if(Array.isArray(d.salles))salles=d.salles;if(Array.isArray(d.textes))textes=d.textes;if(d.accueil)accueil=d.accueil;if(d.cv)CVD=d.cv;ratings=d.ratings||{};if(d.ecran&&Array.isArray(d.ecran.liens))ecran=d.ecran;decor=d.decor||{};imported=new Set(d.imported||[]);
-  (d.artworks||[]).forEach(o=>out.push({key:o.key,t:o.t,wing:o.wing===DR?DR:PH,tech:o.tech||'',desc:o.desc||'',src:o.src,a:o.a||1,salle:o.salle||'',pos:o.pos||0,phare:!!o.phare,vitrine:!!o.vitrine,esquisse:o.esquisse||'',audio:o.audio||''}))}}catch(e){}
+  (d.artworks||[]).forEach(o=>out.push({key:o.key,t:o.t,wing:o.wing===DR?DR:PH,tech:o.tech||'',desc:o.desc||'',src:o.src,a:o.a||1,salle:o.salle||'',pos:o.pos||0,phare:!!o.phare,vitrine:!!o.vitrine,geante:!!o.geante,esquisse:o.esquisse||'',audio:o.audio||''}))}}catch(e){}
  try{const r=await fetch('oeuvres.json',{cache:'no-cache'});if(r.ok){const a=await r.json();if(Array.isArray(a))a.filter(o=>!imported.has(String(o.fichier||''))).forEach((o,ji)=>out.push({salle:'',pos:1000+ji,key:'j:'+String(o.fichier||o.titre||'').slice(0,190),t:String(o.titre||'Sans titre'),wing:o.aile===DR?DR:PH,tech:String(o.technique||''),desc:String(o.texte||''),src:String(o.fichier||''),a:Number(o.ratio)||(o.aile===DR?1/R2:3/2)}))}}catch(e){}
  return out.length?out:null}
 
@@ -590,7 +599,7 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  for(const k of ['enseigne','enseigneTrait','neonPlafond','neonPorte'])if(/^#[0-9a-f]{6}$/i.test(d[k]||''))o[k]=d[k];if(CADRES[d.cadre]||d.cadre==='aucun')o.cadre=d.cadre;
  const n=(v,a,b)=>Math.max(a,Math.min(b,Number(v)));
  if(isFinite(d.lumiere))o.lumiere=n(d.lumiere,.3,1.6);if(isFinite(d.neonForce))o.neonForce=n(d.neonForce,0,1.5);
- if(NEONS[d.neon])o.neon=d.neon;if(IMG_OK(d.murImage))o.murImage=d.murImage;if(IMG_OK(d.plafondImage))o.plafondImage=d.plafondImage;if(isFinite(d.voile))o.voile=n(d.voile,0,.9);
+ if(NEONS[d.neon])o.neon=d.neon;if(IMG_OK(d.murImage))o.murImage=d.murImage;o.affiche=typeof d.affiche==='string'&&/^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(d.affiche)?d.affiche:'';if(IMG_OK(d.plafondImage))o.plafondImage=d.plafondImage;if(isFinite(d.voile))o.voile=n(d.voile,0,.9);
  const MODES=['repeter','miroir','etirer'];if(MODES.includes(d.murMode))o.murMode=d.murMode;if(MODES.includes(d.plafMode))o.plafMode=d.plafMode;
  if(isFinite(d.murTaille))o.murTaille=n(d.murTaille,.25,3);if(isFinite(d.plafTaille))o.plafTaille=n(d.plafTaille,.25,3);
  if(isFinite(d.murDecX))o.murDecX=n(d.murDecX,0,1);if(isFinite(d.murDecY))o.murDecY=n(d.murDecY,0,1);if(isFinite(d.plafDec))o.plafDec=n(d.plafDec,0,1);if(['verriere','autour','tout'].includes(d.plafZone))o.plafZone=d.plafZone;return o}
@@ -653,7 +662,7 @@ function veilTex(img,veil,col){const k=Math.min(1,TEXMAX/Math.max(img.width,img.
  g.drawImage(img,0,0,c.width,c.height);g.globalAlpha=veil;g.fillStyle=col;g.fillRect(0,0,c.width,c.height);g.globalAlpha=1;
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=maxAniso;return t}
 
-function applyDecor(d){if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||{};const neon=NEONS[d.neon];
+function applyDecor(d){room.affiche=d.affiche||'';if(!room){decor=d;return}d=cleanDecor(d);const o=room.d||{};const neon=NEONS[d.neon];
  const wallKey=d.murImage?'i'+d.murImage+d.voile+d.mur:'m'+d.mur+d.motif+(d.motif==='neon'?d.neon:'');
  if(d.murImage&&room.wallKey!==wallKey){room.wallKey=wallKey;
   loadImg(d.murImage,TEXMAX).then(img=>{if(room.wallKey!==wallKey)return;room.wallA=img.width/img.height;
@@ -992,16 +1001,18 @@ function dims(wing,a){const ph=wing===PH;a=Math.max(.3,Math.min(3.5,a||1));
  const long=ph?(a>1.6?2.5:1.6):1.0;let iw,ih;if(a>=1){iw=long;ih=long/a}else{ih=long;iw=long*a}
  const maxH=ph?1.9:1.2,maxW=ph?2.9:1.5;if(ih>maxH){ih=maxH;iw=ih*a}if(iw>maxW){iw=maxW;ih=iw/a}
  const s=Math.min(iw,ih);return {iw,ih,mat:ph?s*.08+.04:s*.2+.06,fw:ph?.03:.05}}
-function layout(f){let {iw,ih,mat,fw}=dims(f.w.wing,f.a);const kf=f.w.phare&&!f.vit?1.35:1;iw*=kf;ih*=kf;mat*=kf;fw*=kf;const ow=iw+2*mat,oh=ih+2*mat,TW=ow+2*fw,TH=oh+2*fw,D=.045;
+function layout(f){let {iw,ih,mat,fw}=dims(f.w.wing,f.a);const big=f.w.geante&&!f.vit,kf=f.w.phare&&!f.vit&&!big?1.35:1;iw*=kf;ih*=kf;mat*=kf;fw*=kf;
+ // Œuvre géante : toute la hauteur du mur (du bas jusque sous le plafond), largeur dans la travée
+ if(big){const a=Math.max(.3,Math.min(3.5,f.a||1));ih=H-1.25;iw=ih*a;if(iw>STEP-1.3){iw=STEP-1.3;ih=iw/a}mat=.05;fw=.06;f.grp.position.y=.55+ih/2+mat+fw;if(f.refl)f.refl.position.y=-f.grp.position.y}const ow=iw+2*mat,oh=ih+2*mat,TW=ow+2*fw,TH=oh+2*fw,D=.045;
  f.mat.scale.set(ow,oh,1);f.lip.scale.set(iw+.014,ih+.014,1);f.art.scale.set(iw,ih,1);
  const [t,b,l,r]=f.bars;t.scale.set(TW,fw,D);t.position.set(0,oh/2+fw/2,D/2);b.scale.copy(t.scale);b.position.set(0,-oh/2-fw/2,D/2);
  l.scale.set(fw,oh,D);l.position.set(-ow/2-fw/2,0,D/2);r.scale.copy(l.scale);r.position.set(ow/2+fw/2,0,D/2);
  f.pool.scale.set(TW*1.5+1.1,TH*1.45+1.3,1);f.pool.position.y=.18;
  f.shadow.scale.set(TW+.04,TH+.04,1);f.shadow.position.set(.012,-.03,.003);
- f.cart.position.set(TW/2+.34,1.3-CENTER,.006);
+ f.cart.position.set(TW/2+.34,1.3-f.grp.position.y,.006);
  f.dimTxt=`${Math.round(ih*100)} × ${Math.round(iw*100)} cm`;
- const d=Math.min(4.6,Math.max(2.4,Math.max(TW,TH*1.25)*1.2+.7)),side=f.left?1:-1;
- f.view.set(f.x+side*d,EYE,f.z);f.look.set(f.x,CENTER,f.z);
+ const d=big?Math.min(W-1.6,Math.max(TW,TH*1.3)*1.05+.8):Math.min(4.6,Math.max(2.4,Math.max(TW,TH*1.25)*1.2+.7)),side=f.left?1:-1;
+ f.view.set(f.x+side*d,EYE,f.z);f.look.set(f.x,big?f.grp.position.y-.25:CENTER,f.z);
  // Vitrine : l'œuvre est posée inclinée sous verre, au centre de la salle ; on la regarde depuis l'allée
  if(f.vit){f.grp.scale.setScalar(Math.min(.6/TW,.5/TH));f.pool.visible=f.shadow.visible=f.cart.visible=false;f.view.set(0,EYE,f.z+2);f.look.set(0,1.1,f.z)}
  // Œuvre phare : cimaise de couleur derrière, halo plus large
@@ -1849,14 +1860,26 @@ const _hide=hide;hide=function(){stopGuide();_hide()};
 // ---------- Regarder de près : l'œuvre en plein écran, zoom et déplacement ; esquisse à côté si l'artiste l'a liée ----------
 {const dz=$('zoom'),vw=$('zmV'),pn=$('zmP'),im=$('zmI'),fe=$('zmE'),fi=$('zmEI'),eb=$('zmEsq');let sc=1,tx=0,ty=0,fit0=1;const pts=new Map();let pinch=0;
  const apply=()=>{pn.style.transform=`translate(${tx}px,${ty}px) scale(${sc})`};
- const reset=()=>{const r=vw.getBoundingClientRect(),w=pn.scrollWidth,h=pn.scrollHeight;fit0=Math.min((r.width-40)/w,(r.height-110)/h,1.5);sc=fit0;tx=-w*sc/2;ty=-h*sc/2+10;apply()};
+ const reset=()=>{const r=vw.getBoundingClientRect(),w=pn.scrollWidth,h=pn.scrollHeight;fit0=Math.min((r.width-8)/w,(r.height-8)/h,3);sc=fit0;tx=-w*sc/2;ty=-h*sc/2+10;apply()};
  const zoomAt=(k,cx,cy)=>{const r=vw.getBoundingClientRect(),x=cx-r.left-r.width/2,y=cy-r.top-r.height/2,ns=Math.max(fit0*.6,Math.min(fit0*8,sc*k));tx=x-(x-tx)*ns/sc;ty=y-(y-ty)*ns/sc;sc=ns;apply()};
  const ready=()=>requestAnimationFrame(reset);im.onload=fi.onload=ready;
  window.openZoom=()=>{if(curI<0)return;const w=frames[curI].w;stopAuto();$('zmT').textContent=w.t;
   const big=v=>v&&/^\/?(api\/image\/|oeuvres\/)/.test(v)?'/.netlify/images?url='+encodeURIComponent(v.startsWith('/')?v:'/'+v)+'&w=2400&q=88':v;
   im.onerror=()=>{if(im.src!==new URL(w.src,location.href).href)im.src=w.src};im.src=big(w.src);im.alt=w.t;
   eb.hidden=!w.esquisse;eb.setAttribute('aria-pressed','false');fe.hidden=true;if(w.esquisse){fi.onerror=()=>{if(fi.src!==new URL(w.esquisse,location.href).href)fi.src=w.esquisse};fi.src=big(w.esquisse);fi.alt='Esquisse de '+w.t}
-  const h=Math.min(innerHeight*.8,1400);im.style.height=fi.style.height=h+'px';dz.showModal();ready()};
+  const h=Math.min(innerHeight,1600);im.style.height=fi.style.height=h+'px';if(!dz.open)dz.showModal();ready();wake()};
+ // Plein écran : l'image occupe tout l'écran ; les boutons s'effacent après quelques secondes et reviennent au toucher
+ let hT=0;const wake=()=>{dz.classList.remove('calme');clearTimeout(hT);hT=setTimeout(()=>dz.classList.add('calme'),2600)};
+ ['pointerdown','pointermove','keydown'].forEach(t=>dz.addEventListener(t,wake));
+ const fs=$('zmFs'),fsOn=()=>!!document.fullscreenElement;fs.hidden=!document.documentElement.requestFullscreen;
+ fs.onclick=async()=>{try{if(fsOn())await document.exitFullscreen();else await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(e){}};
+ document.addEventListener('fullscreenchange',()=>{fs.setAttribute('aria-pressed',String(fsOn()));fs.textContent=fsOn()?'⤡':'⛶';if(dz.open)setTimeout(reset,120)});
+ dz.addEventListener('close',()=>{clearTimeout(hT);if(fsOn())document.exitFullscreen().catch(()=>{})});
+ // Œuvre précédente ou suivante sans quitter la visionneuse (boutons, flèches du clavier, balayage)
+ const nav=k=>{if(curI<0||frames.length<2)return;show(curI+k);openZoom()};$('zmPrev').onclick=()=>nav(-1);$('zmNext').onclick=()=>nav(1);
+ dz.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')nav(-1);else if(e.key==='ArrowRight')nav(1)});
+ let sw=null;vw.addEventListener('pointerdown',e=>{sw=pts.size?null:{x:e.clientX,y:e.clientY,t:performance.now(),s:sc}},true);
+ vw.addEventListener('pointerup',e=>{if(!sw||pts.size>1)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(sc<=fit0*1.05&&sw.s<=fit0*1.05&&Math.abs(dx)>70&&Math.abs(dy)<60&&performance.now()-sw.t<600)nav(dx<0?1:-1);sw=null},true);
  $('zoomB').onclick=()=>openZoom();$('zmX').onclick=()=>dz.close();dz.addEventListener('close',()=>{im.removeAttribute('src')});
  eb.onclick=()=>{const on=eb.getAttribute('aria-pressed')!=='true';eb.setAttribute('aria-pressed',String(on));fe.hidden=!on;eb.textContent=on?'Masquer l\'esquisse':'Voir l\'esquisse';ready()};
  $('zmIn').onclick=()=>{const r=vw.getBoundingClientRect();zoomAt(1.4,r.left+r.width/2,r.top+r.height/2)};$('zmOut').onclick=()=>{const r=vw.getBoundingClientRect();zoomAt(1/1.4,r.left+r.width/2,r.top+r.height/2)};
@@ -1919,6 +1942,18 @@ function vern(){const v=accueil.vernissage,el=$('vern');if(!v){el.hidden=true;re
  const when=new Date(t0).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'});
  el.textContent='✦ '+v.titre+' · '+when+' · dans '+(dd?dd+' j ':'')+(dd<3?hh+' h ':'')+(dd?'':mm+' min')}
 setInterval(vern,20000);document.addEventListener('musee-pret',vern);
+
+// ---------- Écran d'ouverture : l'image choisie par l'artiste en plein écran à l'arrivée dans l'espace (une fois par visite) ----------
+{const box=document.createElement('div');box.id='affiche';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-label',"Écran d'ouverture");
+ box.innerHTML='<div class="afB"></div><img alt=""><div class="afT"><b></b><span>Toucher pour entrer</span></div>';document.body.appendChild(box);let t=0;
+ const close=()=>{if(box.hidden)return;box.classList.remove('on');clearTimeout(t);setTimeout(()=>{box.hidden=true},450)};
+ box.addEventListener('pointerdown',e=>{e.preventDefault();close()});addEventListener('keydown',e=>{if(!box.hidden&&(e.key==='Escape'||e.key==='Enter'||e.key===' '))close()});
+ const open=()=>{const src=room&&room.affiche;if(!src||APERCU)return;const k='mn-aff-'+(RID()||'hall')+'-'+src;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
+  const u=/^\/?(api\/image\/|oeuvres\/)/.test(src)?'/.netlify/images?url='+encodeURIComponent(src.startsWith('/')?src:'/'+src)+'&w=1800&q=85':src;
+  {const im=box.querySelector('img');im.onerror=()=>{if(im.src!==new URL(src,location.href).href){im.src=src;box.querySelector('.afB').style.backgroundImage=`url("${src}")`}};im.src=u}box.querySelector('.afB').style.backgroundImage=`url("${u}")`;box.querySelector('b').textContent=SALLE?SALLE.nom:"Musée néon";
+  box.hidden=false;requestAnimationFrame(()=>box.classList.add('on'));clearTimeout(t);t=setTimeout(close,7000)};
+ // Après l'écran d'entrée (choix sans flash), sinon dès que l'espace est prêt
+ document.addEventListener('musee-pret',()=>{const e=$('entry');if(e&&!e.hidden){const go=()=>setTimeout(open,350);$('entryNormal').addEventListener('click',go,{once:true});$('entrySafe').addEventListener('click',go,{once:true})}else open()});}
 
 // ---------- Agent de salle : rappel discret si l'on s'approche trop d'une œuvre ----------
 const warned=new Set();setInterval(()=>{if(!SALLE||APERCU)return;for(const f of frames){if(f.vit)continue;if(Math.abs(me.x-f.x)<1.05&&Math.abs(me.z-f.z)<1.1&&!warned.has(f.w.key)){warned.add(f.w.key);toast('L’agent de salle : merci de ne pas toucher les œuvres 🙂');break}}},500);

@@ -9,10 +9,11 @@ export const IMG_OK = (v: unknown) =>
 export const AUDIO_KEY = /^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/;
 export const ART_KEY = /^a[0-9]{1,9}$/;
 
-export type Extra = { phare: boolean; vitrine: boolean; esquisse: string; audio: string };
+export type Extra = { phare: boolean; vitrine: boolean; geante: boolean; esquisse: string; audio: string };
 const cleanExtra = (e: any): Extra => ({
   phare: e?.phare === true,
   vitrine: e?.vitrine === true,
+  geante: e?.geante === true,
   esquisse: IMG_OK(e?.esquisse) ? String(e.esquisse) : "",
   audio: AUDIO_KEY.test(String(e?.audio ?? "")) ? String(e.audio) : "",
 });
@@ -26,7 +27,7 @@ export async function getExtras(): Promise<Record<string, Extra>> {
 export async function setExtra(key: string, patch: Partial<Extra>) {
   const all = await getExtras();
   const next = cleanExtra({ ...(all[key] ?? {}), ...patch });
-  if (!next.phare && !next.vitrine && !next.esquisse && !next.audio) delete all[key];
+  if (!next.phare && !next.vitrine && !next.geante && !next.esquisse && !next.audio) delete all[key];
   else all[key] = next;
   await store().setJSON("extras", all);
   return next;

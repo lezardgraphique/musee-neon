@@ -55,7 +55,7 @@ export default async () => {
       // Œuvre phare, en vitrine, esquisse liée, audioguide enregistré
       ...(() => {
         const e = extras["a" + r.id];
-        return e ? { phare: e.phare, vitrine: e.vitrine, esquisse: e.esquisse, audio: e.audio ? "/api/audio/" + e.audio : "" } : {};
+        return e ? { phare: e.phare, vitrine: e.vitrine, geante: e.geante, esquisse: e.esquisse, audio: e.audio ? "/api/audio/" + e.audio : "" } : {};
       })(),
     })),
     ratings: Object.fromEntries(ratings.map((r) => [r.key, { avg: Math.round(r.avg * 10) / 10, n: r.n }])),

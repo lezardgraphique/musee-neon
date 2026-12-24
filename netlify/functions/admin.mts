@@ -205,6 +205,7 @@ export default async (req: Request) => {
     const patch: Record<string, unknown> = {};
     if (b.phare !== undefined) patch.phare = b.phare === true;
     if (b.vitrine !== undefined) patch.vitrine = b.vitrine === true;
+    if (b.geante !== undefined) patch.geante = b.geante === true;
     if (b.esquisse !== undefined) patch.esquisse = IMG_OK(b.esquisse) ? b.esquisse : "";
     return json(await setExtra(idStr, patch as any));
   }

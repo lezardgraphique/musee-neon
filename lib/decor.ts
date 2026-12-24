@@ -5,7 +5,7 @@ const MOTIFS = ["uni", "lambris", "rayures", "briques", "losanges", "neon"];
 const SOLS = ["parquet", "beton", "marbre", "damier"];
 const PLAFONDS = ["verriere", "sombre", "etoiles"];
 const NEONS = ["rose-cyan", "violet-vert", "orange-bleu", "rouge-or", "blanc"];
-export const DECOR0 = { mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1, murImage: "", plafondImage: "", voile: 0.55,
+export const DECOR0 = { affiche: "", mur: "#d9d3c9", motif: "uni", sol: "parquet", plafond: "verriere", lumiere: 1, neon: "rose-cyan", neonForce: 1, murImage: "", plafondImage: "", voile: 0.55,
   murMode: "repeter", murTaille: 1, murDecX: 0, murDecY: 0, plafMode: "repeter", plafTaille: 1, plafDec: 0, plafZone: "verriere", plafCouleur: "", realiste: false, cadre: "auto", enseigne: "", enseigneTrait: "", neonPlafond: "", neonPorte: "", ambiance: "aucune", acoustique: "naturelle", ambVol: 0.7, ambMix: false, solCire: false, cordons: false, details: false, logo: { on: false, mur: "gauche", pos: 50, rot: 0, taille: 100, recul: 0, couleur: "origine", cvSalles: [] as string[] }, playlist: { pistes: [] as { key: string; titre: string }[], lien: "", aleatoire: false }, playlistCV: {} as Record<string, any> };
 const MODES = ["repeter", "miroir", "etirer"];
 // Habillage : une œuvre du musée (image servie par le site), jamais une adresse extérieure
@@ -69,6 +69,8 @@ export function cleanDecor(d: any): Decor {
     neon: NEONS.includes(d.neon) ? d.neon : DECOR0.neon,
     neonForce: bound(d.neonForce, 0, 1.5, DECOR0.neonForce),
     murImage: IMG_OK(d.murImage) ? d.murImage : "",
+    // Écran d'ouverture : une image en plein écran à l'arrivée dans l'espace, comme une affiche
+    affiche: IMG_OK(d.affiche) ? d.affiche : "",
     plafondImage: IMG_OK(d.plafondImage) ? d.plafondImage : "",
     voile: bound(d.voile, 0, 0.9, DECOR0.voile),
     murMode: MODES.includes(d.murMode) ? d.murMode : DECOR0.murMode,
