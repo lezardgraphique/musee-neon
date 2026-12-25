@@ -228,6 +228,10 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
     <section aria-labelledby="hDeco">
     <h2 id="hDeco">Décor des espaces</h2>
     <label style="max-width:360px">Espace à décorer<select id="dSpace"></select></label>
+    <fieldset class="place" style="display:grid;margin:10px 0;border-color:var(--pink)"><legend>🖼 Écran d'ouverture (plein écran)</legend>
+      <label>Image affichée en plein écran quand un visiteur arrive dans cet espace (une fois par visite)<select id="dAffiche"></select></label>
+      <p class="lead" style="margin:0">Pour mettre une œuvre en très grand dans la salle, cochez « Œuvre géante » sous l'œuvre, dans l'onglet Œuvres. Les visiteurs peuvent aussi ouvrir chaque œuvre en plein écran avec « Regarder de près ».</p>
+    </fieldset>
     <p class="lead">Changez les murs, le sol, le plafond, la lumière et les néons, ou habillez les murs et le plafond avec une de vos œuvres ou une image importée. L'aperçu se met à jour tout de suite ; les visiteurs voient le nouveau décor une fois enregistré.</p>
     <iframe id="apercu" title="Aperçu de l'espace" src="/?apercu=1#hall" loading="lazy"></iframe>
     <div class="row" id="dPresets" style="margin-top:12px;gap:8px;align-items:center"><span class="lead" style="margin:0">Préréglages :</span>
@@ -251,7 +255,6 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <span class="lead" style="margin:0">Une image qui ne fait pas partie du musée (texture, motif, photo d'ambiance). Elle s'ajoute aux choix des murs et du plafond.</span>
       </div>
       <ul class="full habs" id="habs"></ul>
-      <label>Écran d'ouverture : image en plein écran à l'arrivée dans l'espace (une fois par visite)<select id="dAffiche"></select></label>
       <label>Habiller les murs avec une image<select id="dMurImg"></select></label>
       <fieldset class="place" id="pMur" hidden><legend>Placement sur les murs</legend>
         <label>Disposition<select id="dMurMode"><option value="repeter">Répéter</option><option value="miroir">Répéter en miroir</option><option value="etirer">Étirer sur toute la surface</option></select></label>
@@ -1068,10 +1071,17 @@ function artRow(a, s, sal, w, num, wp) {
     el('span', { className: 'artnum', textContent: num + '.' }),
     el('strong', { className: 'arttitle', textContent: a.title, title: a.title }),
     up, dn, edit,
+    geante(a, msg),
     msg,
     form);
 }
 // Mise en valeur d'une œuvre : phare, vitrine, esquisse liée, audioguide (voix de l'artiste)
+// Œuvre géante : bien visible sur la fiche de l'œuvre (pas cachée dans un menu replié)
+function geante(a, msg) {
+  const key = 'a' + a.id, i = el('input', { type: 'checkbox', checked: !!((state.extras || {})[key] || {}).geante }); i.style.width = 'auto';
+  i.onchange = async () => { try { const r = await send('extras/' + key, 'PUT', { geante: i.checked }); state.extras = { ...(state.extras || {}), [key]: r }; say(msg, i.checked ? 'Œuvre géante : elle occupe maintenant toute la hauteur du mur.' : 'Taille normale rétablie.', 'ok'); } catch (e) { i.checked = !i.checked; say(msg, e.message, 'err'); } };
+  return el('label', { className: 'chk', style: 'flex-basis:100%;margin:0;font-size:14px' }, i, el('span', {}, el('b', { textContent: '⤢ Œuvre géante' }), ' : en très grand dans la salle, sur toute la hauteur du mur'));
+}
 function musee(a, msg) {
   const key = 'a' + a.id, ex = (state.extras || {})[key] || {};
   const put = async patch => { try { const r = await send('extras/' + key, 'PUT', patch); state.extras = { ...(state.extras || {}), [key]: r }; say(msg, 'Enregistré : visible dans le musée.', 'ok'); } catch (e) { say(msg, e.message, 'err'); } };
@@ -1098,7 +1108,7 @@ function musee(a, msg) {
   paintAu();
   return el('details', { className: 'mv' }, el('summary', { textContent: 'Mise en valeur et audioguide' + (ex.phare ? ' · ★ phare' : '') + (ex.vitrine ? ' · vitrine' : '') + (ex.geante ? ' · géante' : '') + (ex.audio ? ' · voix' : '') }),
     el('div', { className: 'f' },
-      chk('★ Œuvre phare (plus grande, cimaise de couleur)', 'phare'), chk('Présenter en vitrine, au centre de la salle', 'vitrine'), chk('Œuvre géante : occupe toute la hauteur du mur', 'geante'),
+      chk('★ Œuvre phare (plus grande, cimaise de couleur)', 'phare'), chk('Présenter en vitrine, au centre de la salle', 'vitrine'),
       el('label', { style: 'grid-column:1/-1' }, 'Esquisse ou étape préparatoire (montrée dans « Regarder de près »)', esq),
       el('div', { style: 'grid-column:1/-1' }, el('p', { className: 'lead', style: 'margin:0 0 6px', textContent: 'Audioguide : sans voix enregistrée, le texte du cartel est lu par une voix de synthèse.' }), au)));
 }
