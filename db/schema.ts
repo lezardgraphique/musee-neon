@@ -126,6 +126,9 @@ export const visitLog = pgTable(
     userId: text("user_id"),
     name: text().notNull().default(""),
     device: text().notNull().default(""),
+    // Approximation géographique ajoutée au journal, effacée après 30 jours
+    city: text().notNull().default(""),
+    country: text().notNull().default(""),
     // Parcours discret : espaces traversés et œuvres regardées (identifiants), sans donnée personnelle
     rooms: text().notNull().default(""),
     seen: text().notNull().default(""),

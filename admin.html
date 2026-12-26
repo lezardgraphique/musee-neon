@@ -496,7 +496,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
   </section>
     <section aria-labelledby="hJr">
     <h2 id="hJr">Journal des visites</h2>
-    <p class="lead">Chaque passage dans le musée, avec ou sans compte : l'heure d'arrivée, la durée, les espaces traversés et le nombre d'œuvres regardées de près, l'appareil, et le nom pour les visiteurs connectés. Vos propres visites n'y figurent pas.</p>
+    <p class="lead">Chaque passage dans le musée, avec ou sans compte : l'heure d'arrivée, la durée, les espaces traversés et le nombre d'œuvres regardées de près, l'appareil, la localisation approximative des 30 derniers jours, et le nom pour les visiteurs connectés. Vos propres visites n'y figurent pas.</p>
     <div class="row">
       <label>Période<select id="jrDays"><option value="1">Aujourd'hui et hier</option><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">3 derniers mois</option><option value="365">12 derniers mois</option></select></label>
       <label>Journée<select id="jrDay"><option value="">Toutes</option></select></label>
@@ -504,7 +504,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
       <button class="ghost" id="jrRe" type="button">Actualiser</button>
     </div>
     <div class="jstats" id="jrStats"></div>
-    <div class="scroll"><table class="jr"><thead><tr><th>Arrivée</th><th>Visiteur</th><th>Durée</th><th>Parcours</th><th>Appareil</th></tr></thead><tbody id="jrBody"></tbody></table></div>
+    <div class="scroll"><table class="jr"><thead><tr><th>Arrivée</th><th>Visiteur</th><th>Durée</th><th>Parcours</th><th>Appareil</th><th>Localisation</th></tr></thead><tbody id="jrBody"></tbody></table></div>
     <p class="stat" id="jrMsg"></p>
   </section>
   </div>
@@ -1443,7 +1443,8 @@ function renderJournal() {
     el('td', { className: 'n' }, el('span', { className: v.connected ? 'in' : 'anon', textContent: v.connected ? (v.name || 'Compte sans nom') : 'Visiteur sans compte' }), ...(v.here ? [el('span', { className: 'live', textContent: 'dans la salle' })] : [])),
     el('td', { textContent: dur(v.seconds || 0) }),
     el('td', { className: 'pc', textContent: parcours(v) }),
-    el('td', { textContent: v.device || '—' }))));
+    el('td', { textContent: v.device || '—' }),
+    el('td', { textContent: [v.city, v.country].filter(Boolean).join(', ') || '—' }))));
   $('jrMsg').textContent = rows.length ? (journal.visits.length >= 1000 ? 'Les 1 000 visites les plus récentes sont affichées.' : '') : 'Aucune visite sur cette période.';
 }
 $('jrDays').onchange = loadJournal; $('jrWho').onchange = renderJournal; $('jrDay').onchange = renderJournal; $('jrRe').onclick = loadJournal;

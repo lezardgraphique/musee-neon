@@ -1,4 +1,4 @@
-import type { Config } from "@netlify/functions";
+import type { Config, Context } from "@netlify/functions";
 import { and, eq, gt, gte, lt, ne, sql } from "drizzle-orm";
 import { getUser, refreshSession } from "@netlify/identity";
 import { db } from "../../db/index.js";
@@ -19,7 +19,7 @@ const visitorKey = sql<string>`coalesce('account:' || ${visitors.userId}, 'sessi
 
 // Présence en direct : chaque visiteur signale sa position toutes les 2 s
 // et reçoit en retour les autres visiteurs présents dans la salle.
-export default async (req: Request) => {
+export default async (req: Request, context: Context) => {
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
 
   let body: any;
@@ -41,9 +41,18 @@ export default async (req: Request) => {
     const u = await refreshSession().catch(() => null).then(() => getUser()).catch(() => null);
     if (u && isAdmin(u)) return new Response(null, { status: 204 });
     const nm = u ? String(u.name || String(u.email ?? "").split("@")[0]).slice(0, 60) : "";
+    const geo = context.geo;
     await db
       .insert(visitLog)
-      .values({ sessionId: id, userId: u?.id ?? null, name: nm, device: deviceOf(ua), rooms: "hall" })
+      .values({
+        sessionId: id,
+        userId: u?.id ?? null,
+        name: nm,
+        device: deviceOf(ua),
+        city: String(geo?.city ?? "").slice(0, 80),
+        country: String(geo?.country?.name ?? "").slice(0, 80),
+        rooms: "hall",
+      })
       .onConflictDoNothing()
       .catch((e) => console.error("Journal des visites (arrivée)", e));
     return new Response(null, { status: 204 });
@@ -126,7 +135,16 @@ export default async (req: Request) => {
       v ? sql`case when ${inList(col, v)} or length(${col}) > ${max} then ${col} else trim(both ',' from ${col} || ',' || ${v}) end` : sql`${col}`;
     await db
       .insert(visitLog)
-      .values({ sessionId: id, userId, name, device, rooms: place, seen: artTag })
+      .values({
+        sessionId: id,
+        userId,
+        name,
+        device,
+        city: String(context.geo?.city ?? "").slice(0, 80),
+        country: String(context.geo?.country?.name ?? "").slice(0, 80),
+        rooms: place,
+        seen: artTag,
+      })
       .onConflictDoUpdate({
         target: visitLog.sessionId,
         set: { lastSeen: sql`now()`, rooms: addTo(visitLog.rooms, place, 600), seen: addTo(visitLog.seen, artTag, 1500), ...(user ? { userId, name } : {}) },
@@ -165,6 +183,7 @@ export default async (req: Request) => {
   // Ménage occasionnel des visites anciennes
   if (Math.random() < 0.02) {
     await db.delete(visitors).where(lt(visitors.lastSeen, sql`now() - interval '3 days'`));
+    await db.update(visitLog).set({ city: "", country: "" }).where(lt(visitLog.startedAt, sql`now() - interval '30 days'`));
     await db.delete(visitLog).where(lt(visitLog.startedAt, sql`now() - interval '13 months'`));
   }
 

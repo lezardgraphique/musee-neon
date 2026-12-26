@@ -14,6 +14,8 @@ Musée virtuel en 3D (Three.js) pour exposer mes photos et mes dessins : parquet
 
 ## Visiteurs en direct
 
+Les informations géographiques approximatives affichées dans le journal des visites (ville et pays) sont effacées après 30 jours. Le reste du journal continue d'être conservé selon la durée de 13 mois déjà prévue.
+
 Les personnes présentes dans le musée au même moment apparaissent dans la salle et sur le plan. Chaque visiteur a un personnage aux proportions humaines (bras et jambes articulés qui se balancent à la marche, buste, cou, tête ovale avec oreilles, yeux, sourcils, nez et bouche) et à l'apparence variée (teint, coiffure, couleur de cheveux, lunettes, tenue, manches courtes ou longues), tirée au hasard mais stable pendant la visite. Les visiteurs, avec ou sans compte, peuvent créer leur portrait (voir « Portrait d'avatar ») : leur personnage le porte alors comme visage, fondu dans la tête, avec le teint et la couleur de cheveux tirés du portrait. Les compteurs de présence et de visites du jour comptent chaque compte connecté une seule fois, même s'il revient ou ouvre plusieurs onglets. Les visites sans connexion sont toujours comptées par session. Le cartel signale si d'autres regardent la même œuvre. La présence passe par la fonction `netlify/functions/presence.mts` et la base Netlify Database (table `visitors`).
 
 ## Formats

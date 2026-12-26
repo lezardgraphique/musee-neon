@@ -527,6 +527,8 @@ export default async (req: Request) => {
           name: visitLog.name,
           connected: sql<boolean>`${visitLog.userId} is not null`,
           device: visitLog.device,
+          city: visitLog.city,
+          country: visitLog.country,
           startedAt: visitLog.startedAt,
           seconds: sql<number>`extract(epoch from ${visitLog.lastSeen} - ${visitLog.startedAt})::int`,
           here: sql<boolean>`${visitLog.lastSeen} > now() - interval '45 seconds'`,
