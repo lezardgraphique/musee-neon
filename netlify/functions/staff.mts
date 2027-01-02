@@ -63,6 +63,8 @@ Outfit: ${PANDA_TENUE[k]}.
 Greyscale graphite tones, with only a very light touch of colour on the clothes (navy, pink lanyard). The figure is drawn fully opaque inside its outline, white paper tones on the white fur.
 Background: perfectly flat, uniform pure green (#00FF00) everywhere outside the figure, no paper texture, no shadow, no floor line.
 No text, no signature, no letters, a single panda only.`;
+// Vue de dos, tirée de l'image de face : même personnage, même style, même cadrage (on la voit quand on passe derrière)
+const DOS = `The reference image is a full-length character on a flat pure green (#00FF00) background. Draw exactly the same character seen from directly behind (back view): same art style and rendering, same proportions, height and framing, same outfit with the same colors seen from the back (back of the jacket or top, trousers, heels of the shoes), same hair or fur and ears seen from the back. Standing straight, arms relaxed at the sides, entire body visible from the top of the head to the feet. The face is not visible. Same flat pure green (#00FF00) background, evenly lit, no shadow, no floor line, no text.`;
 const PANDA_SALUT = `Same drawing, same panda, same outfit, same pencil style, same framing and the same flat pure green (#00FF00) background: now the panda raises one paw to shoulder height in a small friendly welcoming wave, with a warm smile. Whole body visible from the ears to the feet. No text, no signature.`;
 
 // DJ panda du hall : le panda de l'artiste aux platines de son dessin « Platines », deux poses qui alternent au rythme
@@ -111,14 +113,14 @@ export default async (req: Request, context: Context) => {
   if (!STAFF[id] && !(vi >= 1 && vi <= VISITEURS.length)) return Response.json({ error: "Inconnu" }, { status: 404 });
   const store = getStore({ name: "portraits", consistency: "strong" });
   const v = new URL(req.url).searchParams.get("v") ?? "";
-  if (STAFF[id] && (v === "corps" || v === "salut" || v === "dessin-corps" || v === "dessin-salut" || v === "panda-corps" || v === "panda-salut")) {
+  if (STAFF[id] && /^(dessin-|panda-)?(corps|salut|dos)$/.test(v)) {
     const key = `personnel-${id}-${v}.png`;
     if (await store.getMetadata(key)) return Response.json({ key }, { headers: { "cache-control": "public, max-age=300" } });
     const lk = `verrou-${id}-${v}`, lt = Number((await store.getMetadata(lk))?.metadata?.t ?? 0);
     if (Date.now() - lt < 180_000) return Response.json({ pending: true }, { status: 202 });
     let base: string | null = null;
-    if (v.endsWith("salut")) {
-      const src = `personnel-${id}-${v.replace("salut", "corps")}.png`;
+    if (v.endsWith("salut") || v.endsWith("dos")) {
+      const src = `personnel-${id}-${v.replace(/(salut|dos)$/, "corps")}.png`;
       if (!(await store.getMetadata(src))) return Response.json({ pending: true }, { status: 202 });
       // L'image de départ est envoyée réduite (JPEG 640 px) : la taille d'une requête à l'IA est limitée
       const r = await fetch(new URL(`/.netlify/images?url=${encodeURIComponent("/api/portrait/" + src)}&w=640&fm=jpg&q=82`, req.url));
@@ -128,7 +130,7 @@ export default async (req: Request, context: Context) => {
     await store.set(lk, "1", { metadata: { t: Date.now() } });
     try {
       let img;
-      if (base) img = await gen([{ inlineData: { mimeType: "image/jpeg", data: base } }, { text: v === "salut" ? SALUT : v === "panda-salut" ? PANDA_SALUT : DESSIN_SALUT }], "9:16");
+      if (base) img = await gen([{ inlineData: { mimeType: "image/jpeg", data: base } }, { text: v.endsWith("dos") ? DOS : v === "salut" ? SALUT : v === "panda-salut" ? PANDA_SALUT : DESSIN_SALUT }], "9:16");
       else if (v === "panda-corps") img = await gen([{ inlineData: { mimeType: "image/jpeg", data: PANDA_REF } }, { text: panda(id) }], "9:16");
       else if (v === "dessin-corps") {
         const refs = [];

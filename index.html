@@ -1571,7 +1571,7 @@ function staffMember(k,x,z,yaw){const s=STAFF[k],v=avatar('personnel-'+k,null,{t
  // Photo en pied créée par IA, détourée : elle remplace la silhouette dès qu'elle est prête
  const want=(kind,n=0)=>fetch('/api/personnel/'+k+'?v='+kind).then(r=>r.json()).then(d=>{if(!v.g.parent)return;if(d.key)cutout(d.key,v.style).then(c=>photoStaff(v,kind.replace(/^(dessin|panda)-/,''),c)).catch(()=>{});else if(d.pending&&n<10)setTimeout(()=>want(kind,n+1),30000)}).catch(()=>{});
  // Style choisi par l'artiste : photo réaliste (par défaut), illustré néon, ou dessin au crayon
- const st=accueil.personnel||'photo',pre=st==='dessin'?'dessin-':st==='panda'?'panda-':'';v.style=st;want(pre+'corps');setTimeout(()=>want(pre+'salut'),4000);
+ const st=accueil.personnel||'photo',pre=st==='dessin'?'dessin-':st==='panda'?'panda-':'';v.style=st;want(pre+'corps');setTimeout(()=>want(pre+'salut'),4000);setTimeout(()=>want(pre+'dos'),8000);
  return v}
 // Détourage : on retire le fond uni (couleur des coins), on adoucit le bord et on supprime le reflet vert ;
 // puis on recadre sur la personne et on repère le milieu des pieds pour la poser au sol
@@ -1606,7 +1606,7 @@ function photoStaff(v,kind,c){if(!v.g.parent)return;
  if(!v.bb){v.bb=new THREE.Group();v.bb.position.copy(v.g.position);v.g.parent.add(v.bb);v.mpx=null}
  const ph=c.h-2*(c.pad||0);if(kind==='corps')v.mpx=STAFF_H/ph;const mpx=v.mpx||STAFF_H/ph;
  const t=new THREE.CanvasTexture(c.c);t.anisotropy=maxAniso;const m=new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,depthWrite:true,opacity:kind==='corps'?1:0,color:0xf2efe9,toneMapped:v.style!=='panda'});
- const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),m);pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2-(c.pad||0)*mpx,0);v.bb.add(pl);v[kind]=pl;
+ const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),m);pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2-(c.pad||0)*mpx,kind==='dos'?-.006:0);if(kind==='dos'){m.depthWrite=false;pl.visible=false}v.bb.add(pl);v[kind]=pl;
  if(kind==='corps'){v.body.visible=false;v.salutT=0}dirty=true}
 // ---- Pandas en hologramme : de temps en temps un glitch (décalage, dédoublement rose/cyan, scintillement) ----
 const HOLO=()=>accueil.holo!==false;
@@ -1618,7 +1618,7 @@ function glitchMesh(m,on,amp){const gh=ghosts(m);if(!gh)return;const bx=m.userDa
   gh.forEach(g=>{g.material.opacity=op;g.visible=m.visible});m.material.color.setScalar(Math.random()<.3?1.35:.95)}
  else if(m.position.x!==bx||gh[0].material.opacity){m.position.x=bx;gh.forEach(g=>g.material.opacity=0);m.material.color.set(0xf2efe9)}}
 function glitchAll(now){const off=!HOLO()||SAFE;let need=false;
- for(const v of staff){if(!v.bb||v.style!=='panda')continue;const on=!off&&glitchK(v.bb,now);for(const m of [v.corps,v.salut])if(m)glitchMesh(m,on&&m.material.opacity>.05,.05);need=need||on||v.bb.userData.wasOn;v.bb.userData.wasOn=on}
+ for(const v of staff){if(!v.bb||v.style!=='panda')continue;const on=!off&&glitchK(v.bb,now);for(const m of [v.corps,v.salut,v.dos])if(m)glitchMesh(m,on&&m.material.opacity>.05,.05);need=need||on||v.bb.userData.wasOn;v.bb.userData.wasOn=on}
  const g=room&&room.djG;if(g&&g.visible&&g.userData.poses[0]){const on=!off&&glitchK(g,now);for(const P of g.userData.poses)if(P)P.children.forEach(m=>{if(m.isMesh&&m.material&&m.material.map&&!m.userData.isGhost){if(!m.userData.gh){ghosts(m);m.userData.gh&&m.userData.gh.forEach(x=>x.userData.isGhost=true);m.userData.c0=m.material.color.getHex()}glitchMesh(m,on,.06);if(!on)m.material.color.setHex(m.userData.c0)}});need=need||on||g.userData.wasOn;g.userData.wasOn=on}
  return need}
 // ---- Pandas qui parlent : touché, un panda explique où l'on est et comment visiter ; il propose son aide au visiteur qui semble perdu ----
@@ -1629,7 +1629,7 @@ function pandaSay(full){const b=$('pandaB');if(!b)return;const nom=SALLE?SALLE.n
    :`Besoin d'un coup de patte ? Je peux vous expliquer comment visiter le musée.`;
  $('pandaT').textContent=txt;$('pandaTour').hidden=!full||!$('tour')||$('tour').hidden;$('pandaOui').hidden=full;b.hidden=false;clearTimeout(pandaSay.t);pandaSay.t=setTimeout(()=>{b.hidden=true},full?16000:8000);
 }
-function pandaHit(e){if(!PAROLE())return null;const L=[];for(const v of staff)if(v.bb&&v.style==='panda')L.push(...[v.corps,v.salut].filter(m=>m&&m.material.opacity>.3));if(!L.length)return null;
+function pandaHit(e){if(!PAROLE())return null;const L=[];for(const v of staff)if(v.bb&&v.style==='panda')L.push(...[v.corps,v.salut,v.dos].filter(m=>m&&m.material.opacity>.3));if(!L.length)return null;
  v2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v2,C);return ray.intersectObjects(L,false).length?true:null}
 // Visiteur immobile depuis un moment près d'un panda : il lui propose son aide (une fois par espace)
 let calmT=performance.now(),helpDone=false;['pointerdown','keydown','wheel','touchstart'].forEach(t=>addEventListener(t,()=>{calmT=performance.now()},{passive:true,capture:true}));
@@ -1640,8 +1640,12 @@ let staffT=0;
 function animStaff(now){let need=false;for(const v of staff){if(!v.bb)continue;const dx=me.x-v.bb.position.x,dz=me.z-v.bb.position.z,dist=Math.hypot(dx,dz);
   v.bb.rotation.y=Math.atan2(dx,dz);if(dist>14)continue;need=true;const t=now/1000+v.k.length;
   v.bb.scale.set(1+.004*Math.sin(t*1.7+1),1+.007*Math.sin(t*1.7),1);v.bb.rotation.z=.008*Math.sin(t*.6);
-  if(v.salut){if(dist<4.5&&!v.greeted){v.greeted=true;v.salutT=now}
-   const e=v.salutT?(now-v.salutT)/1000:99,a=e<.35?e/.35:e<2.6?1:e<3?1-(e-2.6)/.4:0;v.salut.material.opacity=a;v.corps.material.opacity=1-a;if(dist>8)v.greeted=false}}
+  // Comme les avatars des visiteurs : de face l'image de face, de dos sa vue de dos, fondu en passant de profil
+  let fr=1;if(v.dos&&v.corps){const f=Math.max(0,Math.min(1,((Math.sin(v.yaw0)*dx+Math.cos(v.yaw0)*dz)/(dist||1)+.34)/.68));fr=f*f*(3-2*f);v.dos.material.opacity=1-fr;v.dos.visible=fr<.99}
+  if(v.salut){if(dist<4.5&&!v.greeted&&fr>.6){v.greeted=true;v.salutT=now}
+   const e=v.salutT?(now-v.salutT)/1000:99,a=e<.35?e/.35:e<2.6?1:e<3?1-(e-2.6)/.4:0;v.salut.material.opacity=a*fr;v.corps.material.opacity=(1-a)*fr;if(dist>8)v.greeted=false}
+  else if(v.corps)v.corps.material.opacity=fr;
+  if(v.corps)v.corps.visible=fr>.01;if(v.salut)v.salut.visible=fr>.01}
  return need}
 function avatar(id,face,o){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/360,.62+r()*.2,.5+r()*.12),g=new THREE.Group(),
   top=std({color:o&&o.top||col,roughness:o?.75:.6}),pants=std({color:o&&o.pants||pickR(r,PANTS),roughness:.8}),skinC=o&&o.skin||pickR(r,SKIN),skin=std({color:skinC,roughness:.55}),hairC=r()<.12?pickR(r,HAIR.slice(9)):pickR(r,HAIR.slice(0,9)),hair=std({color:hairC,roughness:.75}),
