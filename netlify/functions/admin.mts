@@ -295,6 +295,46 @@ export default async (req: Request) => {
 
   // Musique automatique : morceaux d'artistes indépendants trouvés sur Audius selon une ambiance, lus en entier dans le musée.
   // L'API ouverte d'Audius est gratuite ; on garde le titre, l'artiste et le lien de sa page pour le créditer.
+  // Vrais morceaux libres de droits pour l'ambiance d'un espace : catalogue officiel de Kevin MacLeod (incompetech.com),
+  // sous licence Creative Commons BY 4.0 (diffusion publique autorisée, avec le crédit de l'auteur affiché)
+  if (res === "musique-libre" && m === "GET") {
+    const theme = String(url.searchParams.get("theme") ?? "lofi");
+    const n = Math.max(1, Math.min(12, Number(url.searchParams.get("n")) || 8));
+    const sauf = new Set(String(url.searchParams.get("sauf") ?? "").split("|").filter(Boolean));
+    const [pr, gr] = await Promise.all([fetch("https://incompetech.com/music/royalty-free/pieces.json"), fetch("https://incompetech.com/music/royalty-free/genre.json")]);
+    if (!pr.ok) return json({ error: "Catalogue de musique indisponible pour le moment. Réessayez plus tard." }, 502);
+    const pieces: any[] = await pr.json();
+    const gj: any = gr.ok ? await gr.json().catch(() => ({})) : {};
+    const gname = (g: any) => String((Array.isArray(gj) ? (gj.find((x: any) => String(x?.id ?? x?.key) === String(g))?.name ?? gj[Number(g)]) : gj[String(g)]?.name ?? gj[String(g)]) ?? g).toLowerCase();
+    const secs = (l: string) => String(l || "").split(":").map(Number).reduce((a, b) => a * 60 + b, 0);
+    const has = (p: any, k: string, words: string[]) => words.some((w) => String(p[k] ?? "").toLowerCase().includes(w));
+    const RULE: Record<string, (p: any, g: string) => boolean> = {
+      jazz: (p, g) => g.includes("jazz") && has(p, "feel", ["relax", "calm", "mysteri", "groov", "somber", "dark"]) && !has(p, "feel", ["intense", "action"]),
+      lofi: (p, g) => (g.includes("jazz") || g.includes("urban") || g.includes("electronica") || g.includes("funk")) && has(p, "feel", ["relax", "calm"]) && Number(p.bpm || 90) <= 105 && !has(p, "feel", ["intense", "action"]),
+      calme: (p, g) => (g.includes("contemporary") || g.includes("classical") || g.includes("modern")) && has(p, "feel", ["calm", "relax", "peace"]) && has(p, "instruments", ["piano", "guitar", "harp", "strings", "flute"]) && !has(p, "feel", ["dark", "intense", "suspense"]),
+      vernissage: (p, g) => (g.includes("electronica") || g.includes("disco") || g.includes("funk")) && has(p, "feel", ["groov", "relax", "bright", "calm"]) && Number(p.bpm || 110) >= 85 && Number(p.bpm || 110) <= 130 && !has(p, "feel", ["intense", "dark", "action"]),
+    };
+    const rule = RULE[theme] || RULE.lofi;
+    const cand = pieces.filter((p) => p?.filename && /\.mp3$/i.test(p.filename) && secs(p.length) >= 110 && secs(p.length) <= 330 && !sauf.has(String(p.title)) && rule(p, gname(p.genre)));
+    for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+    return json({ theme, total: cand.length, morceaux: cand.slice(0, n).map((p) => ({ titre: clip(p.title, 70), fichier: String(p.filename),
+      duree: String(p.length).replace(/^00:/, ""), credit: clip(String(p.credit || `${p.title} Kevin MacLeod (incompetech.com)`).split("\n")[0], 160) })) });
+  }
+  // Ajout d'un morceau du catalogue : le serveur le télécharge depuis incompetech.com (et seulement de là) et le garde en tranches de 4 Mo
+  if (res === "musique-libre" && idStr === "ajout" && m === "POST") {
+    const b = await req.json().catch(() => ({}));
+    const fichier = String(b.fichier ?? "");
+    if (!/^[^/\\?#]{1,120}\.mp3$/i.test(fichier)) return json({ error: "Morceau invalide" }, 400);
+    const r = await fetch("https://incompetech.com/music/royalty-free/mp3-royaltyfree/" + encodeURIComponent(fichier));
+    if (!r.ok || !/audio|mpeg|octet/.test(r.headers.get("content-type") ?? "audio/mpeg")) return json({ error: "Téléchargement impossible, réessayez." }, 502);
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (buf.byteLength < 20000 || buf.byteLength > 40 * 1024 * 1024) return json({ error: "Fichier inattendu" }, 502);
+    const st = getStore("oeuvres"), key = `audio-${crypto.randomUUID()}.mp3`, T = 4 * 1024 * 1024, sizes: number[] = [];
+    for (let k = 0; k * T < buf.byteLength; k++) { const part = buf.slice(k * T, (k + 1) * T); await st.set(`part-${key}-${k}`, part.buffer as ArrayBuffer); sizes.push(part.byteLength); }
+    await st.set(key, "", { metadata: { contentType: "audio/mpeg", parts: sizes.length, sizes: sizes.join(","), source: "incompetech.com", licence: "CC BY 4.0" } });
+    return json({ key, titre: `${clip(b.titre, 70) || fichier.replace(/\.mp3$/i, "")} — Kevin MacLeod`, credit: clip(b.credit, 160), droits: true }, 201);
+  }
+
   // Répartition intelligente des morceaux de l'artiste : l'IA lit chaque espace (nom, introduction, œuvres)
   // et y range les morceaux importés qui lui conviennent. Aucune musique extérieure : uniquement les fichiers de l'artiste.
   if (res === "musique-repartir" && m === "POST") {

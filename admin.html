@@ -313,6 +313,12 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <ol class="pl full" id="plL"></ol>
         <div class="row full" id="plDrop"><button type="button" class="ghost" id="plAdd">+ Importer des morceaux</button><input type="file" id="plFile" accept="audio/*" multiple hidden><span class="lead" style="margin:0">ou déposez plusieurs fichiers ici : titre et artiste sont lus dans les fichiers</span></div>
         <div class="full" style="display:grid;gap:8px;padding:12px;border:1px solid var(--pink);border-radius:12px">
+          <b>🎵 Vrais morceaux libres de droits</b>
+          <p class="lead" style="margin:0">De vrais titres du compositeur Kevin MacLeod (incompetech.com), sous licence Creative Commons BY 4.0 : diffusion publique autorisée, son nom est crédité dans le lecteur. Choisis selon le style de la salle, de 2 à 5 minutes chacun.</p>
+          <div class="row"><button type="button" class="main sm" id="mlIci">Ajouter 8 morceaux à cet espace</button><button type="button" class="ghost sm" id="mlTout">Remplir tous les espaces</button></div>
+          <p class="msg" id="mlM" role="status"></p>
+        </div>
+        <div class="full" style="display:grid;gap:8px;padding:12px;border:1px solid var(--pink);border-radius:12px">
           <b>🎛 Programmation intelligente</b>
           <p class="lead" style="margin:0">L'IA lit chaque espace (son nom, son introduction, ses œuvres) et y range <b>vos propres morceaux</b> qui lui correspondent le mieux. Aucune musique extérieure n'est ajoutée : le musée ne diffuse que les fichiers que vous importez. D'une salle à l'autre, la musique s'enchaîne en fondu, et continue si la salle suivante n'a pas de playlist.</p>
           <div class="row"><button type="button" class="main sm" id="plIaTout">Répartir mes morceaux dans les espaces</button></div>
@@ -324,7 +330,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
           <label class="chk"><input type="checkbox" id="plAutoOn"> <span>Lecture automatique dès l'arrivée</span></label>
           <label class="chk"><input type="checkbox" id="plDl"> <span>Les visiteurs peuvent télécharger les morceaux (⬇ dans le lecteur) : à cocher seulement pour des morceaux que vous avez le droit de redistribuer</span></label></div>
         <p class="lead full" style="margin:0">Lecture automatique : la musique démarre au premier geste du visiteur (toucher, clic ou touche), car les navigateurs bloquent le son avant ; un visiteur qui coupe le son n'est plus relancé.</p>
-        <label class="full">Ambiance de la salle quand elle n'a pas de morceaux importés : composée par le musée, sans service extérieur ni droits à payer<select id="plTheme"><option value="auto">Automatique selon la salle (hall, photo : vernissage · dessin : calme · noir &amp; blanc : nu-jazz · CV : lo-fi)</option><option value="vernissage">Vernissage électro</option><option value="lofi">Lo-fi néon</option><option value="jazz">Nu-jazz noir &amp; blanc</option><option value="calme">Calme au crayon</option><option value="lien">Ma playlist en ligne (lien ci-dessous)</option><option value="aucun">Aucune musique</option></select></label>
+        <label class="full">Style musical de la salle (il choisit les vrais morceaux libres proposés ci-dessous, et règle les néons)<select id="plTheme"><option value="auto">Automatique selon la salle (hall, photo : vernissage électro · dessin : calme · noir &amp; blanc : jazz · CV : lo-fi)</option><option value="vernissage">Vernissage électro</option><option value="lofi">Lo-fi, jazz détendu</option><option value="jazz">Jazz noir &amp; blanc</option><option value="calme">Calme, piano et guitare</option><option value="lien">Ma playlist en ligne (lien ci-dessous)</option><option value="aucun">Aucune musique</option></select></label>
         <label class="full">Ma playlist en ligne (SoundCloud, YouTube, Deezer, Spotify), jouée seulement si « Ma playlist en ligne » est choisi : lien à coller<input id="plLien" type="url" maxlength="300" placeholder="https://soundcloud.com/…"></label>
         <div class="row full" style="gap:10px;align-items:flex-end"><label>Tempo de la playlist en ligne (BPM)<input id="plBpm" type="number" min="60" max="200" step="1" placeholder="100" style="width:110px"></label><button type="button" class="ghost sm" id="plTap">👆 Taper le tempo</button><span class="lead" id="plTapV" style="margin:0"></span></div>
         <p class="lead full" style="margin:0">Le DJ panda suit tout seul le rythme de vos morceaux importés. Pour une playlist en ligne, le navigateur ne laisse pas le musée écouter le lecteur : indiquez son tempo, ou tapez le bouton en rythme pendant l'écoute.</p>
@@ -951,6 +957,27 @@ $('plRnd').onchange = () => { plOf().aleatoire = $('plRnd').checked; autoSave();
 $('plAutoOn').onchange = () => { plOf().auto = $('plAutoOn').checked; autoSave(); };
 $('plDl').onchange = () => { plOf().telecharger = $('plDl').checked; autoSave(); };
 $('plTheme').onchange = () => { plOf().theme = $('plTheme').value; autoSave(); };
+// Vrais morceaux libres : le serveur choisit dans le catalogue de Kevin MacLeod selon le style, puis télécharge chaque titre
+function themeAuto(id) { if (!id) return 'vernissage'; const x = salList().find(y => y.id === id) || {}, t = ((x.nom || '') + ' ' + ((x.intro && (x.intro.titre + ' ' + x.intro.texte)) || '')).toLowerCase();
+  return /dessin|crayon|croquis|esquisse|illustr|aquarelle/.test(t) ? 'calme' : /noir|blanc|black|white|jazz/.test(t) ? 'jazz' : /galerie|photo|néon|neon|nuit|ville/.test(t) ? 'vernissage' : 'lofi'; }
+async function remplir(id, nom, m, n = 8) {
+  const cur = id === $('dSpace').value, d = cur ? deco : { ...DECOR0, ...spaceDecor(id) }, p = { pistes: [], lien: '', aleatoire: true, ...(d.playlist || {}) };
+  const th = !p.theme || p.theme === 'auto' || p.theme === 'lien' || p.theme === 'aucun' ? themeAuto(id) : p.theme;
+  const dej = p.pistes.map(x => x.titre.replace(/ — Kevin MacLeod$/, '')).join('|');
+  const r = await api(`musique-libre?theme=${th}&n=${n}&sauf=${encodeURIComponent(dej)}`), add = [];
+  for (const [k, x] of r.morceaux.entries()) { say(m, `${nom} : téléchargement ${k + 1}/${r.morceaux.length} — ${x.titre}`, 'ok');
+    try { add.push(await send('musique-libre/ajout', 'POST', x)); } catch (e) { /* un titre indisponible : on passe au suivant */ } }
+  const pl = { ...p, pistes: [...p.pistes, ...add].slice(0, 60), theme: p.theme === 'aucun' || p.theme === 'lien' ? 'auto' : p.theme };
+  if (cur) { deco.playlist = pl; renderPl(); await autoSave(); }
+  else { const res = await send(id ? 'salles/' + id + '/decor' : 'decor', 'PUT', { ...d, playlist: pl }); if (id) { const x = salList().find(y => y.id === id); if (x) x.decor = { ...res.decor }; } else state.decor = { ...res.decor }; }
+  return `${nom} : ${add.length} titres`;
+}
+$('mlIci').onclick = async () => { const m = $('mlM'), b = $('mlIci'), id = $('dSpace').value; b.disabled = true;
+  try { say(m, (await remplir(id, id ? (salList().find(x => x.id === id) || {}).nom || id : "Hall d'accueil", m)) + ' ajoutés, crédités à Kevin MacLeod (CC BY 4.0).', 'ok'); } catch (e) { say(m, e.message, 'err'); } finally { b.disabled = false; } };
+$('mlTout').onclick = async () => { const m = $('mlM'), b = $('mlTout'), spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, x.nom])];
+  if (!confirm(`Ajouter 8 vrais morceaux libres dans chacun des ${spaces.length} espaces (hall et salles, les salles CV reprennent le hall) ? Cela prend quelques minutes.`)) return;
+  b.disabled = true; const bilan = []; for (const [id, nom] of spaces) { try { bilan.push(await remplir(id, nom, m)); } catch (e) { bilan.push(nom + ' : ' + e.message); } }
+  b.disabled = false; say(m, 'Terminé — ' + bilan.join(' · '), 'ok'); };
 // Programmation intelligente : l'IA range les morceaux importés par l'artiste dans les espaces qui leur correspondent
 $('plIaTout').onclick = async () => {
   const m = $('plIaM'), b = $('plIaTout'), spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, x.nom])];

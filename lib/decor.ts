@@ -21,7 +21,9 @@ export function cleanPlaylist(p: any) {
       .filter((x: any) => PISTE.test(String(x?.key ?? "")))
       .slice(0, 60)
       // droits : l'artiste atteste avoir les droits de diffusion publique du morceau (sinon il n'est pas joué aux visiteurs)
-      .map((x: any) => ({ key: String(x.key), titre: String(x.titre ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Morceau", droits: x.droits === true })),
+      .map((x: any) => ({ key: String(x.key), titre: String(x.titre ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Morceau", droits: x.droits === true,
+        // crédit de l'auteur (licence Creative Commons BY : affiché aux visiteurs)
+        ...(x.credit ? { credit: String(x.credit).replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 160) } : {}) })),
     lien: LIEN_OK.test(String(p?.lien ?? "")) ? String(p.lien).slice(0, 300) : "",
     aleatoire: p?.aleatoire === true,
     // la musique démarre d'elle-même au premier geste du visiteur
@@ -30,7 +32,7 @@ export function cleanPlaylist(p: any) {
     // les visiteurs peuvent télécharger les morceaux : seulement si l'artiste l'active (il doit en avoir le droit)
     telecharger: p?.telecharger === true,
     // ambiance composée par le musée quand l'espace n'a pas de morceaux importés (automatique selon la salle), ou « lien » pour la playlist en ligne
-    theme: ["auto", "vernissage", "lofi", "jazz", "calme", "lien", "aucun"].includes(p?.theme) ? p.theme : "auto",
+    theme: ["auto", "vernissage", "lofi", "jazz", "calme", "lien", "aucun"].includes(p?.theme) ? p.theme : "auto", // style de la salle (pour choisir les morceaux libres)
     // tempo du lecteur en ligne (BPM) pour le DJ panda ; 0 = non réglé (100 par défaut)
     bpm: Number.isFinite(Number(p?.bpm)) ? Math.max(0, Math.min(200, Math.round(Number(p.bpm)))) : 0,
   };
