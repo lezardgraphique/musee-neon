@@ -1678,10 +1678,19 @@ function avatar(id,face,o){const r=rng(id),col=new THREE.Color().setHSL(hue(id)/
  const rg=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,depthWrite:false}));rg.rotation.x=-Math.PI/2;rg.position.y=.01;g.add(rg);
  g.scale.setScalar(.001);S.add(g);
  const dot=document.createElement('div');dot.className='vis';dot.style.background='#'+col.getHexString();dot.style.boxShadow='0 0 6px #'+col.getHexString();plan.append(dot);
- const v={g,body,hips,knees,arms,elbows,dot,neck,hd,head,looks,hairG,skin,skin0:skin.color.clone(),col,face:null,faceMesh:null,x:0,z:0,yaw:0,tx:0,tz:0,tyaw:0,art:-1,s:0,ts:1,sit:0,wk:0,phase:Math.random()*6};setLook(v,face);return v}
+ const v={g,body,hips,knees,arms,elbows,dot,neck,hd,head,looks,hairG,skin,skin0:skin.color.clone(),col,mats:{top,pants,hair,shoe},face:null,faceMesh:null,x:0,z:0,yaw:0,tx:0,tz:0,tyaw:0,art:-1,s:0,ts:1,sit:0,wk:0,phase:Math.random()*6};setLook(v,face);return v}
 // Photo en pied (suffixe « -pied ») : l'image détourée remplace tout le corps 3D de l'avatar,
 // des pieds à la tête, posée au sol comme pour le personnel du musée
 const PIED=/-pied\.\w+$/,VIS_H=1.7;
+// Vu de dos, le corps 3D reprend les couleurs du portrait (cheveux, haut, bas, chaussures)
+// pour que l'avatar reste reconnaissable quand la photo s'efface
+function tintCorps(v,cv){try{const w=cv.width,h=cv.height,d=cv.getContext('2d').getImageData(0,0,w,h).data;let y0=h,y1=0;
+ for(let y=0;y<h;y+=4)for(let x=0;x<w;x+=4)if(d[(y*w+x)*4+3]>200){if(y<y0)y0=y;if(y>y1)y1=y}if(y1-y0<40)return;const H=y1-y0;
+ const band=(fy,fw)=>{const L=[],yy=Math.round(y0+H*fy);for(let y=yy-3;y<=yy+3;y++)for(let x=Math.round(w/2-w*fw);x<w/2+w*fw;x+=2){const i=(y*w+x)*4;if(d[i+3]>200)L.push([d[i],d[i+1],d[i+2]])}
+  if(L.length<6)return null;const m=k=>L.map(c=>c[k]).sort((a,b)=>a-b)[L.length>>1];return new THREE.Color(m(0)/255,m(1)/255,m(2)/255)};
+ const put=(mat,c)=>{if(mat&&c){mat.color.copy(c);mat.needsUpdate=true}},M=v.mats||{};
+ put(M.hair,band(.015,.05));put(M.top,band(.36,.18));put(M.pants,band(.66,.08));put(M.shoe,band(.975,.18));
+ if(M.hair&&v.hairG)v.hairG.traverse(o=>{if(o.material&&o.material!==M.hair&&o.material.color&&o.material!==v.skin)o.material.color.copy(M.hair.color)})}catch(e){}}
 function dropCorps(v){if(v.bb){S.remove(v.bb);v.bb.traverse(o=>{if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});v.bb=null;v.bmat=null}if(v.bm){for(const m of v.bm){m.opacity=1;m.transparent=false;m.needsUpdate=true}v.bm=null}if(!v.body.visible){v.body.visible=true;dirty=true}}
 function setCorps(v,key){if(v.corps===key)return;v.corps=key;dropCorps(v);
  if(!key){v.dot.classList.remove('pf');v.dot.style.backgroundImage='';return}
@@ -1693,7 +1702,7 @@ function setCorps(v,key){if(v.corps===key)return;v.corps=key;dropCorps(v);
   pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2-(c.pad||0)*mpx,0);bb.add(pl);
   // Hybride photo/corps 3D : on garde la main sur les matériaux du corps pour les fondus de profil
   if(!v.bm){const seen=new Set();v.body.traverse(o=>{if(o.material&&!seen.has(o.material)){seen.add(o.material);o.material.transparent=true;o.material.needsUpdate=true}});v.bm=[...seen]}
-  v.bb=bb;v.bmat=mat;v.bby=Math.atan2(C.position.x-v.x,C.position.z-v.z);v.body.visible=false;
+  tintCorps(v,c.c);v.bb=bb;v.bmat=mat;v.bby=Math.atan2(C.position.x-v.x,C.position.z-v.z);v.body.visible=false;
   v.dot.classList.add('pf');v.dot.style.backgroundImage=`url("${c.c.toDataURL()}")`;dirty=true})
   .catch(()=>{if(v.corps===key){v.corps=null}})}
 function setLook(v,key){const pied=key&&PIED.test(key);
