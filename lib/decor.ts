@@ -65,6 +65,8 @@ export function cleanDecor(d: any): Decor {
     lumiere: bound(d.lumiere, 0.3, 1.6, DECOR0.lumiere),
     neon: NEONS.includes(d.neon) ? d.neon : DECOR0.neon,
     neonForce: bound(d.neonForce, 0, 1.5, DECOR0.neonForce),
+    // Néons et musique : « doux » (teinte qui glisse), « fort » (couleur qui change à chaque temps), « off »
+    neonMusique: ["doux", "fort", "off"].includes(d.neonMusique) ? d.neonMusique : "doux",
     murImage: IMG_OK(d.murImage) ? d.murImage : "",
     // Écran d'ouverture : une image en plein écran à l'arrivée dans l'espace, comme une affiche
     affiche: IMG_OK(d.affiche) ? d.affiche : "",

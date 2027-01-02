@@ -275,6 +275,7 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
     <div class="deco dgrp" data-g="lum" hidden>
       <label>Luminosité générale : <span class="val" id="vLum"></span><input type="range" id="dLum" min="30" max="160" step="5"></label>
       <label>Intensité des néons : <span class="val" id="vNeon"></span><input type="range" id="dNeonF" min="0" max="150" step="5"></label>
+      <label>Néons et musique<select id="dNeonMus"><option value="fort">Changent de couleur à chaque temps</option><option value="doux">Teinte qui glisse doucement</option><option value="off">Couleur fixe</option></select></label>
       <div class="full"><label id="lNeonP">Néons du plafond (les deux lignes lumineuses le long des murs)</label><div class="sw" id="neonP" role="group" aria-labelledby="lNeonP"></div></div>
       <div class="full"><label id="lNeonD">Néons des portes (cadre lumineux, nom de la salle et « Entrer »)</label><div class="sw" id="neonD" role="group" aria-labelledby="lNeonD"></div></div>
       <label>Couleur des néons<select id="dNeon">
@@ -646,7 +647,7 @@ function renderDeco() {
   $('dReel').checked = !!deco.realiste; $('dCire').checked = !!deco.solCire; $('dCord').checked = !!deco.cordons; $('dDet').checked = !!deco.details; $('dAmb').value = deco.ambiance || 'aucune'; $('dCadre').value = deco.cadre || 'auto';
   $('dMotif').value = deco.motif; $('dSol').value = deco.sol; $('dPlafond').value = deco.plafond; $('dNeon').value = deco.neon;
   $('dLum').value = Math.round(deco.lumiere * 100); $('vLum').textContent = Math.round(deco.lumiere * 100) + ' %';
-  $('dNeonF').value = Math.round(deco.neonForce * 100); $('vNeon').textContent = deco.neonForce ? Math.round(deco.neonForce * 100) + ' %' : 'éteints';
+  $('dNeonMus').value = deco.neonMusique || 'doux'; $('dNeonF').value = Math.round(deco.neonForce * 100); $('vNeon').textContent = deco.neonForce ? Math.round(deco.neonForce * 100) + ' %' : 'éteints';
 }
 [['dMotif', 'motif'], ['dSol', 'sol'], ['dPlafond', 'plafond'], ['dNeon', 'neon'], ['dCadre', 'cadre'], ['dAmb', 'ambiance'], ['dAcou', 'acoustique']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.value; pushDeco(); });
 // Décor rangé en onglets : un thème à la fois, l'aperçu reste au-dessus
@@ -702,6 +703,7 @@ $('dVoile').oninput = e => { deco.voile = e.target.value / 100; $('vVoile').text
 $('dLum').oninput = e => { deco.lumiere = e.target.value / 100; $('vLum').textContent = e.target.value + ' %'; pushDeco(); };
 $('dReel').onchange = e => { deco.realiste = e.target.checked; pushDeco(); };
 [['dCire', 'solCire'], ['dCord', 'cordons'], ['dDet', 'details']].forEach(([id, k]) => $(id).onchange = e => { deco[k] = e.target.checked; pushDeco(); });
+$('dNeonMus').onchange = e => { deco.neonMusique = e.target.value; pushDeco(); };
 $('dNeonF').oninput = e => { deco.neonForce = e.target.value / 100; $('vNeon').textContent = +e.target.value ? e.target.value + ' %' : 'éteints'; pushDeco(); };
 addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'apercu-pret') pushDeco(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pushDeco(); });

@@ -600,7 +600,7 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
   lien:/^https:\/\/(open\.spotify\.com|(www\.)?deezer\.com|link\.deezer\.com|(www\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com)\//.test(p.lien||'')?p.lien:'',aleatoire:p.aleatoire===true,auto:p.auto===true,telecharger:p.telecharger===true,theme:['auto','vernissage','lofi','calme','aucun'].includes(p.theme)?p.theme:'auto'}}
  for(const k of ['enseigne','enseigneTrait','neonPlafond','neonPorte'])if(/^#[0-9a-f]{6}$/i.test(d[k]||''))o[k]=d[k];if(CADRES[d.cadre]||d.cadre==='aucun')o.cadre=d.cadre;
  const n=(v,a,b)=>Math.max(a,Math.min(b,Number(v)));
- if(isFinite(d.lumiere))o.lumiere=n(d.lumiere,.3,1.6);if(isFinite(d.neonForce))o.neonForce=n(d.neonForce,0,1.5);
+ if(isFinite(d.lumiere))o.lumiere=n(d.lumiere,.3,1.6);if(isFinite(d.neonForce))o.neonForce=n(d.neonForce,0,1.5);o.neonMusique=['doux','fort','off'].includes(d.neonMusique)?d.neonMusique:'doux';
  if(NEONS[d.neon])o.neon=d.neon;if(IMG_OK(d.murImage))o.murImage=d.murImage;o.affiche=typeof d.affiche==='string'&&/^(\/api\/image\/[A-Za-z0-9._%-]+|oeuvres\/[a-z0-9-]+\.(webp|jpe?g|png))$/.test(d.affiche)?d.affiche:'';if(IMG_OK(d.plafondImage))o.plafondImage=d.plafondImage;if(isFinite(d.voile))o.voile=n(d.voile,0,.9);
  const MODES=['repeter','miroir','etirer'];if(MODES.includes(d.murMode))o.murMode=d.murMode;if(MODES.includes(d.plafMode))o.plafMode=d.plafMode;
  if(isFinite(d.murTaille))o.murTaille=n(d.murTaille,.25,3);if(isFinite(d.plafTaille))o.plafTaille=n(d.plafTaille,.25,3);
@@ -1783,10 +1783,18 @@ function applyHue(dst,base,rot){base.getHSL(_nhsl);_ncol.setHSL(_nhsl.h+rot,_nhs
 // Décale la teinte en écrivant directement dans « out » (sans tampon partagé) : sert à garder deux cibles en même temps
 function hueShift(out,base,rot){base.getHSL(_hsl2);out.setHSL(_hsl2.h+rot,_hsl2.s,_hsl2.l)}
 function restoreNeon(B){if(B.mats)for(const e of B.mats)e.m.color.copy(e.base);room.np.intensity=B.npI;room.nc.intensity=B.ncI;if(B.npCol)room.np.color.copy(B.npCol);if(B.ncCol)room.nc.color.copy(B.ncCol);if(B.ambCol&&room.amb)room.amb.color.copy(B.ambCol);if(B.hemiCol&&room.hemi)room.hemi.color.copy(B.hemiCol);if(B.spotCols)for(let i=0;i<room.spots.length;i++)room.spots[i].color.copy(B.spotCols[i])}
-function pulseNeon(now,dt){if(!room||!room.neonBase)return false;const B=room.neonBase;
- const bt=(!SAFE&&window.__beat)?window.__beat():null;const target=bt?Math.min(1,bt.lvl):0;neonAmt+=(target-neonAmt)*.06;
- if(bt&&bt.last!==room.__nbl){room.__nbl=bt.last;room.__boost=(room.__boost||0)+.10}room.__boost=(room.__boost||0)*.90;
- neonPhase+=(dt||.016)*.05+(room.__boost||0)*.04;
+let neonStep=0;
+function pulseNeon(now,dt){if(!room||!room.neonBase)return false;const B=room.neonBase;const mode=(room.d&&room.d.neonMusique)||'doux';
+ const bt=(!SAFE&&mode!=='off'&&window.__beat)?window.__beat():null;
+ // Lecteur en ligne (SoundCloud…) : pas d'analyse possible du son, le tempo vient du réglage BPM de la playlist (100 par défaut)
+ const emb=!SAFE&&mode!=='off'&&!bt&&!$('plP').hidden&&!!$('plF').querySelector('iframe')&&window.__sonOn&&window.__sonOn();
+ let beatNew=false;if(bt){if(bt.last!==room.__nbl){room.__nbl=bt.last;beatNew=true}}
+ else if(emb){const pl0=room.d&&room.d.playlist,k=Math.floor(now/1000/(60/((pl0&&pl0.bpm)||100)));if(k!==room.__nbk){room.__nbk=k;beatNew=true}}
+ const target=bt?Math.min(1,mode==='fort'?.6+bt.lvl:bt.lvl):emb?(mode==='fort'?.85:.45):0;neonAmt+=(target-neonAmt)*.06;
+ if(beatNew)room.__boost=(room.__boost||0)+.10;room.__boost=(room.__boost||0)*.90;
+ if(mode==='fort'){// une nouvelle couleur tous les deux temps, avec un fondu rapide (pas de clignotement brutal)
+  if(beatNew&&(room.__nbc=(room.__nbc||0)+1)%2===0)neonStep+=1/6;neonPhase+=(neonStep/Math.max(.05,neonAmt)-neonPhase)*.12}
+ else neonPhase+=(dt||.016)*.05+(room.__boost||0)*.04;
  if(neonAmt<.003){if(room.__neonOn){restoreNeon(B);room.__neonOn=false;return true}return false}
  room.__neonOn=true;const rot=neonPhase*neonAmt,bump=1+neonAmt*.45*(bt?bt.lvl:0);
  hueShift(_pinkT,B.pink,rot);hueShift(_cyanT,B.cyan,rot);
