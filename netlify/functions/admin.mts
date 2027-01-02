@@ -315,7 +315,16 @@ export default async (req: Request) => {
       vernissage: (p, g) => (g.includes("electronica") || g.includes("disco") || g.includes("funk")) && has(p, "feel", ["groov", "relax", "bright", "calm"]) && Number(p.bpm || 110) >= 85 && Number(p.bpm || 110) <= 130 && !has(p, "feel", ["intense", "dark", "action"]),
     };
     const rule = RULE[theme] || RULE.lofi;
-    const cand = pieces.filter((p) => p?.filename && /\.mp3$/i.test(p.filename) && secs(p.length) >= 110 && secs(p.length) <= 330 && !sauf.has(String(p.title)) && rule(p, gname(p.genre)));
+    const ok = (p: any) => p?.filename && /\.mp3$/i.test(p.filename) && secs(p.length) >= 110 && secs(p.length) <= 330 && !sauf.has(String(p.title));
+    let cand = pieces.filter((p) => ok(p) && rule(p, gname(p.genre)));
+    // Si les genres du catalogue ne sont pas lisibles : choix d'après l'ambiance (feel) et les instruments seulement
+    const SECOURS: Record<string, (p: any) => boolean> = {
+      jazz: (p) => has(p, "instruments", ["sax", "trumpet", "upright bass", "brush"]) && has(p, "feel", ["relax", "calm", "mysteri", "groov"]),
+      lofi: (p) => has(p, "instruments", ["piano", "guitar", "rhodes", "electric piano"]) && has(p, "feel", ["relax", "calm"]) && Number(p.bpm || 90) <= 105,
+      calme: (p) => has(p, "instruments", ["piano", "harp", "guitar"]) && has(p, "feel", ["calm", "peace"]) && !has(p, "feel", ["dark", "intense"]),
+      vernissage: (p) => has(p, "instruments", ["synth"]) && has(p, "feel", ["groov", "relax", "bright"]) && Number(p.bpm || 110) <= 130 && !has(p, "feel", ["intense", "dark"]),
+    };
+    if (cand.length < 4) cand = pieces.filter((p) => ok(p) && (SECOURS[theme] || SECOURS.lofi)(p));
     for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
     return json({ theme, total: cand.length, morceaux: cand.slice(0, n).map((p) => ({ titre: clip(p.title, 70), fichier: String(p.filename),
       duree: String(p.length).replace(/^00:/, ""), credit: clip(String(p.credit || `${p.title} Kevin MacLeod (incompetech.com)`).split("\n")[0], 160) })) });
