@@ -1691,7 +1691,7 @@ function tintCorps(v,cv){try{const w=cv.width,h=cv.height,d=cv.getContext('2d').
  const put=(mat,c)=>{if(mat&&c){mat.color.copy(c);mat.needsUpdate=true}},M=v.mats||{};
  put(M.hair,band(.015,.05));put(M.top,band(.36,.18));put(M.pants,band(.66,.08));put(M.shoe,band(.975,.18));
  if(M.hair&&v.hairG)v.hairG.traverse(o=>{if(o.material&&o.material!==M.hair&&o.material.color&&o.material!==v.skin)o.material.color.copy(M.hair.color)})}catch(e){}}
-function dropCorps(v){if(v.bb){S.remove(v.bb);v.bb.traverse(o=>{if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});v.bb=null;v.bmat=null}if(v.bm){for(const m of v.bm){m.opacity=1;m.transparent=false;m.needsUpdate=true}v.bm=null}if(!v.body.visible){v.body.visible=true;dirty=true}}
+function dropCorps(v){if(v.bb){S.remove(v.bb);v.bb.traverse(o=>{if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});v.bb=null;v.bmat=null;v.dmat=null}if(v.bm){for(const m of v.bm){m.opacity=1;m.transparent=false;m.needsUpdate=true}v.bm=null}if(!v.body.visible){v.body.visible=true;dirty=true}}
 function setCorps(v,key){if(v.corps===key)return;v.corps=key;dropCorps(v);
  if(!key){v.dot.classList.remove('pf');v.dot.style.backgroundImage='';return}
  cutout(key,'photo').then(c=>{if(v.corps!==key||!v.g.parent)return;
@@ -1703,8 +1703,20 @@ function setCorps(v,key){if(v.corps===key)return;v.corps=key;dropCorps(v);
   // Hybride photo/corps 3D : on garde la main sur les matériaux du corps pour les fondus de profil
   if(!v.bm){const seen=new Set();v.body.traverse(o=>{if(o.material&&!seen.has(o.material)){seen.add(o.material);o.material.transparent=true;o.material.needsUpdate=true}});v.bm=[...seen]}
   tintCorps(v,c.c);v.bb=bb;v.bmat=mat;v.bby=Math.atan2(C.position.x-v.x,C.position.z-v.z);v.body.visible=false;
-  v.dot.classList.add('pf');v.dot.style.backgroundImage=`url("${c.c.toDataURL()}")`;dirty=true})
+  v.dot.classList.add('pf');v.dot.style.backgroundImage=`url("${c.c.toDataURL()}")`;dirty=true;setDos(v,key)})
   .catch(()=>{if(v.corps===key){v.corps=null}})}
+// Vue de dos illustrée (même personnage, générée à partir du portrait) : quand elle existe,
+// elle remplace le corps 3D de dos, pour que l'avatar garde le même rendu sous tous les angles
+function setDos(v,key,essai=0){const dk=key.replace(PIED,m=>m.replace('-pied.','-dos.'));
+ cutout(dk,'photo').then(c=>{if(v.corps!==key||!v.bb||v.dmat)return;
+  const mpx=VIS_H/(c.h-2*(c.pad||0)),tex=new THREE.CanvasTexture(c.c);tex.anisotropy=maxAniso;
+  const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.04,toneMapped:false,opacity:0,depthWrite:false});
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(c.w*mpx,c.h*mpx),mat);pl.position.set((c.w/2-c.foot)*mpx,c.h*mpx/2-(c.pad||0)*mpx,-.01);pl.renderOrder=1;
+  v.bb.add(pl);v.dmat=mat;v.body.visible=false;dirty=true})
+ .catch(()=>{const ck=dk+'|photo';cutouts.delete(ck);for(const k of [...imgCache.keys()])if(k.includes(dk))imgCache.delete(k);
+  // la vue de dos peut arriver un peu après le portrait : deux nouvelles tentatives espacées
+  if(essai<2)setTimeout(()=>{if(v.corps===key&&v.bb&&!v.dmat)setDos(v,key,essai+1)},essai?90000:40000)})}
+function reloadDos(v){if(!v||!v.corps||v.dmat)return;const dk=v.corps.replace('-pied.','-dos.');cutouts.delete(dk+'|photo');for(const k of [...imgCache.keys()])if(k.includes(dk))imgCache.delete(k);setDos(v,v.corps,2)}
 function setLook(v,key){const pied=key&&PIED.test(key);
  if(pied){if(v.face)setFace(v,null);setCorps(v,key)}
  else{if(v.corps){v.corps=null;dropCorps(v)}setFace(v,key)}}
@@ -1755,7 +1767,7 @@ function tpSet(v){tpOn=!!v;try{localStorage.setItem('mn-tp',tpOn?'1':'0')}catch(
  if(tpOn&&!moi){moi=avatar(myId,moiKey());moi.mine=true;moi.x=moi.tx=me.x;moi.z=moi.tz=me.z;moi.yaw=moi.tyaw=me.yaw;moi.dot.style.display='none';others.set('moi',moi);
   if(!moiKey())toast('Astuce : créez votre portrait avec 📷 pour visiter le musée sous vos traits')}
  if(!tpOn&&moi){moi.ts=0;moi=null}dirty=true}
-addEventListener('mon-avatar',()=>{if(moi)setLook(moi,moiKey())});
+addEventListener('mon-avatar',()=>{if(moi)setLook(moi,moiKey())});addEventListener('mon-avatar-dos',()=>reloadDos(moi));
 function animOthers(dt,t){let any=false;const k=1-Math.exp(-dt*2.6),ks=1-Math.exp(-dt*6);
  others.forEach((v,id)=>{if(v.mine){v.tx=me.x;v.tz=me.z;v.tyaw=me.yaw}const dx=v.tx-v.x,dzz=v.tz-v.z,seat=!v.mine&&onBench(v.tx,v.tz),walking=v.mine?(path?me.v:Math.hypot(me.vx,me.vz))>.25:!seat&&Math.hypot(dx,dzz)>.05,kk=v.mine?1:k;
   v.x+=dx*kk;v.z+=dzz*kk;v.yaw+=angD((seat?Math.sign(v.tx||1)*Math.PI/2:v.mine?v.tyaw:walking?Math.atan2(dx,dzz):v.tyaw)-v.yaw)*(v.mine?1-Math.exp(-dt*8):k);v.s+=(v.ts-v.s)*ks;
@@ -1775,9 +1787,9 @@ function animOthers(dt,t){let any=false;const k=1-Math.exp(-dt*2.6),ks=1-Math.ex
    // 1 = le visiteur nous fait face, 0 = il nous tourne le dos, fondu entre les deux en profil
    const dot=(Math.sin(v.yaw)*dx+Math.cos(v.yaw)*dz)/dl,f=Math.max(0,Math.min(1,(dot+.34)/.68)),ph=f*f*(3-2*f),bo=1-ph;
    v.bb.position.set(v.x,Math.abs(Math.cos(t*3.5+v.phase))*.03*v.wk,v.z);v.bb.rotation.y=v.bby;
-   v.bb.visible=ph>.01;if(v.bmat)v.bmat.opacity=ph;
+   v.bb.visible=v.dmat?true:ph>.01;if(v.bmat)v.bmat.opacity=ph;if(v.dmat)v.dmat.opacity=bo;
    if(v.bm)for(const m of v.bm)m.opacity=bo;
-   v.body.visible=bo>.01;
+   v.body.visible=!v.dmat&&bo>.01;
    if(ph>.01&&ph<.99)any=true;
    if(bo>.01&&Math.abs(angD(v.tyaw-v.yaw))>.01)any=true;
    const s=Math.max(.001,v.s);
@@ -2393,6 +2405,7 @@ function anonId(create) {
     return ANON_RE.test(t || '') ? t : '';
   } catch { return ''; }
 }
+let dosAsked = null;
 function avFetch(url, opts = {}) {
   if (user) return authFetch(url, opts);
   const t = anonId(true);
@@ -2429,6 +2442,8 @@ $('cpAnon').addEventListener('submit', async e => {
 function paintPic() {
   const el = $('cpPic');
   window.__monAvatar = pic || ''; dispatchEvent(new Event('mon-avatar'));
+  // portrait créé avant la vue de dos : on la demande une fois (le serveur renvoie celle qui existe déjà)
+  if (pic && /-pied\.\w+$/.test(pic) && !picBusy && dosAsked !== pic) { dosAsked = pic; avFetch('/api/avatar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dos: true }) }).then(r => { if (r.ok) dispatchEvent(new Event('mon-avatar-dos')) }).catch(() => {}); }
   el.style.backgroundImage = pic ? `url("${pic}")` : '';
   // Photo en pied : on affiche la version détourée, sans le fond vert
   if (pic && /-pied\.\w+$/.test(pic)) cutout(pic.slice('/api/portrait/'.length), 'photo').then(c => { if (pic) el.style.backgroundImage = `url("${c.c.toDataURL()}")` }).catch(() => {});
