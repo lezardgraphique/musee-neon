@@ -323,7 +323,8 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
           <label class="chk"><input type="checkbox" id="plAutoOn"> <span>Lecture automatique dès l'arrivée</span></label>
           <label class="chk"><input type="checkbox" id="plDl"> <span>Les visiteurs peuvent télécharger les morceaux (⬇ dans le lecteur) : à cocher seulement pour des morceaux que vous avez le droit de redistribuer</span></label></div>
         <p class="lead full" style="margin:0">Lecture automatique : la musique démarre au premier geste du visiteur (toucher, clic ou touche), car les navigateurs bloquent le son avant ; un visiteur qui coupe le son n'est plus relancé.</p>
-        <label class="full">Ou une playlist en ligne (Spotify, Deezer, YouTube, SoundCloud) : lien à coller<input id="plLien" type="url" maxlength="300" placeholder="https://open.spotify.com/playlist/…"></label>
+        <label class="full">Sans morceaux importés ni lien, l'espace joue une ambiance SoundCloud (morceaux en entier, lecteur officiel)<select id="plTheme"><option value="auto">Automatique selon la salle (hall : vernissage · dessin : calme · noir &amp; blanc, CV : lo-fi jazz)</option><option value="vernissage">Vernissage électro · Anjunadeep</option><option value="lofi">Lo-fi jazz · Chillhop Music</option><option value="calme">Calme · Chillhop Music</option><option value="aucun">Aucune musique</option></select></label>
+        <label class="full">Ou votre propre playlist en ligne, SoundCloud ou YouTube (un lien Deezer ou Spotify, limité à 30 s sans compte, est remplacé par l'ambiance SoundCloud ci-dessus, sauf si vous choisissez « Aucune musique ») : lien à coller<input id="plLien" type="url" maxlength="300" placeholder="https://soundcloud.com/…"></label>
         <div class="row full" style="gap:10px;align-items:flex-end"><label>Tempo de la playlist en ligne (BPM)<input id="plBpm" type="number" min="60" max="200" step="1" placeholder="100" style="width:110px"></label><button type="button" class="ghost sm" id="plTap">👆 Taper le tempo</button><span class="lead" id="plTapV" style="margin:0"></span></div>
         <p class="lead full" style="margin:0">Le DJ panda suit tout seul le rythme de vos morceaux importés. Pour une playlist en ligne, le navigateur ne laisse pas le musée écouter le lecteur : indiquez son tempo, ou tapez le bouton en rythme pendant l'écoute.</p>
         <p class="lead full" style="margin:0">La playlist en ligne démarre seule quand le visiteur active « ♪ Son », dans un lecteur réduit qui le laisse parcourir les œuvres sans quitter le musée (Spotify ne permet pas le démarrage automatique : le visiteur appuie sur ▶). Sur Spotify et Deezer, les visiteurs non connectés n'entendent que des extraits de 30 secondes ; YouTube et SoundCloud jouent les morceaux en entier.</p>
@@ -821,7 +822,7 @@ $('lgColP').oninput = e => lgSet('couleur', e.target.value);
 const plOf = () => { const p = (deco.playlist = { pistes: [], lien: '', aleatoire: false, ...(deco.playlist || {}) }); p.pistes = (p.pistes || []).filter(x => x.key); return p; };
 function renderPl() {
   const p = plOf();
-  $('plRnd').checked = !!p.aleatoire; $('plAutoOn').checked = !!p.auto; $('plDl').checked = p.telecharger === true; if (document.activeElement !== $('plBpm')) $('plBpm').value = p.bpm || ''; if (document.activeElement !== $('plLien')) $('plLien').value = p.lien || '';
+  $('plRnd').checked = !!p.aleatoire; $('plAutoOn').checked = !!p.auto; $('plDl').checked = p.telecharger === true; $('plTheme').value = p.theme || 'auto'; if (document.activeElement !== $('plBpm')) $('plBpm').value = p.bpm || ''; if (document.activeElement !== $('plLien')) $('plLien').value = p.lien || '';
   $('plL').replaceChildren(...p.pistes.map((x, i) => {
     const t = el('input', { value: x.titre, maxLength: 80, ariaLabel: 'Titre du morceau' }); t.onchange = () => { x.titre = t.value.trim() || 'Morceau'; autoSave(); };
     const play = el('audio', { controls: true, preload: 'none', src: x.audius ? 'https://api.audius.co/v1/tracks/' + x.audius + '/stream?app_name=MuseeNeon' : '/api/audio/' + x.key }); play.style.height = '34px'; play.style.maxWidth = '200px';
@@ -945,6 +946,7 @@ $('plDel').onclick = async () => {
 $('plRnd').onchange = () => { plOf().aleatoire = $('plRnd').checked; autoSave(); };
 $('plAutoOn').onchange = () => { plOf().auto = $('plAutoOn').checked; autoSave(); };
 $('plDl').onchange = () => { plOf().telecharger = $('plDl').checked; autoSave(); };
+$('plTheme').onchange = () => { plOf().theme = $('plTheme').value; autoSave(); };
 // Programmation intelligente : l'IA range les morceaux importés par l'artiste dans les espaces qui leur correspondent
 $('plIaTout').onclick = async () => {
   const m = $('plIaM'), b = $('plIaTout'), spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, x.nom])];

@@ -113,3 +113,9 @@ test("playlist : uniquement les morceaux importés par l'artiste, aucune musique
   const p = cleanPlaylist({ pistes: [{ key: "audio-a.mp3", titre: "Le mien" }, { audius: "abc123", titre: "Extérieur" }] });
   assert.deepEqual(p.pistes, [{ key: "audio-a.mp3", titre: "Le mien" }]);
 });
+
+test("playlist : ambiance SoundCloud automatique par défaut, thèmes connus seulement", () => {
+  assert.equal(cleanPlaylist({}).theme, "auto");
+  assert.equal(cleanPlaylist({ theme: "calme" }).theme, "calme");
+  assert.equal(cleanPlaylist({ theme: "pirate" }).theme, "auto");
+});

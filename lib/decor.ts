@@ -28,6 +28,8 @@ export function cleanPlaylist(p: any) {
     // les visiteurs peuvent télécharger les morceaux importés (ceux d'Audius renvoient vers la page de l'artiste)
     // les visiteurs peuvent télécharger les morceaux : seulement si l'artiste l'active (il doit en avoir le droit)
     telecharger: p?.telecharger === true,
+    // ambiance SoundCloud jouée quand l'espace n'a ni morceaux importés ni lien : automatique selon la salle par défaut
+    theme: ["auto", "vernissage", "lofi", "calme", "aucun"].includes(p?.theme) ? p.theme : "auto",
     // tempo du lecteur en ligne (BPM) pour le DJ panda ; 0 = non réglé (100 par défaut)
     bpm: Number.isFinite(Number(p?.bpm)) ? Math.max(0, Math.min(200, Math.round(Number(p.bpm)))) : 0,
   };

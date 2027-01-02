@@ -163,6 +163,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 <div id="toast" role="status"></div>
 <div id="plP" hidden><div class="ph"><b id="plT">Playlist de la salle</b><button type="button" id="plR" aria-expanded="true" aria-label="Réduire le lecteur">–</button><button type="button" id="plX" aria-label="Fermer la playlist">×</button></div><div id="plF"></div><p id="plHint" hidden>Extraits de 30 s : pour écouter les morceaux en entier, <a id="plLog" href="https://www.deezer.com/login" target="_blank" rel="noopener">connectez-vous à Deezer</a> dans ce navigateur, puis relancez la lecture.</p></div>
 <style>
+#plP .plOk{padding:10px 12px;font-size:13px;line-height:1.4}#plP .plOk p{margin:0 0 8px}#plP .plOk a{color:#7fe9ff}#plP .plOk div{display:flex;gap:8px;flex-wrap:wrap}#plP .plOk button{min-height:34px;padding:0 12px;font-size:13px}#plP .plOk .ok{border-color:var(--pink)}
 #np{margin:4px 0 0;font-size:13px;color:#bff6ff;display:inline-flex;gap:6px;align-items:center;padding:2px 4px 2px 10px;border:1px solid rgba(34,228,255,.45);border-radius:999px;background:rgba(7,6,12,.6);pointer-events:auto;max-width:min(92vw,420px)}
 #np #npT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #npD{display:inline-flex;min-height:28px;min-width:28px;align-items:center;justify-content:center;color:#bff6ff;text-decoration:none;font-size:14px}#npD[hidden]{display:none}
@@ -596,7 +597,7 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  if(['aucune','musee','galerie','vernissage','pluie','musique','nuit'].includes(d.ambiance))o.ambiance=d.ambiance;
  if(['seche','naturelle','grande','cathedrale'].includes(d.acoustique))o.acoustique=d.acoustique;if(isFinite(d.ambVol))o.ambVol=Math.max(0,Math.min(1,+d.ambVol));o.ambMix=d.ambMix===true;
  {const p=d.playlist||{};o.playlist={bpm:Math.max(0,Math.min(200,Math.round(+p.bpm||0))),pistes:(Array.isArray(p.pistes)?p.pistes:[]).filter(x=>x&&/^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/.test(x.key)).slice(0,60).map(x=>({key:x.key,titre:String(x.titre||'Morceau').slice(0,80)})),
-  lien:/^https:\/\/(open\.spotify\.com|(www\.)?deezer\.com|link\.deezer\.com|(www\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com)\//.test(p.lien||'')?p.lien:'',aleatoire:p.aleatoire===true,auto:p.auto===true,telecharger:p.telecharger===true}}
+  lien:/^https:\/\/(open\.spotify\.com|(www\.)?deezer\.com|link\.deezer\.com|(www\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com)\//.test(p.lien||'')?p.lien:'',aleatoire:p.aleatoire===true,auto:p.auto===true,telecharger:p.telecharger===true,theme:['auto','vernissage','lofi','calme','aucun'].includes(p.theme)?p.theme:'auto'}}
  for(const k of ['enseigne','enseigneTrait','neonPlafond','neonPorte'])if(/^#[0-9a-f]{6}$/i.test(d[k]||''))o[k]=d[k];if(CADRES[d.cadre]||d.cadre==='aucun')o.cadre=d.cadre;
  const n=(v,a,b)=>Math.max(a,Math.min(b,Number(v)));
  if(isFinite(d.lumiere))o.lumiere=n(d.lumiere,.3,1.6);if(isFinite(d.neonForce))o.neonForce=n(d.neonForce,0,1.5);
@@ -1962,18 +1963,41 @@ document.addEventListener('musee-pret',()=>warned.clear());
 
 // ---------- Playlist en ligne de l'espace (Spotify, Deezer, YouTube, SoundCloud) dans un petit lecteur ----------
 let plLien='';window.__roomLen=()=>room?room.LEN:20;window.__sol=()=>room&&room.d?room.d.sol:'parquet';window.__me=()=>me;
+// Ambiances SoundCloud par thème : lecteur officiel de SoundCloud, comptes officiels des labels qui publient leurs propres sorties.
+// Jouées quand l'espace n'a ni morceaux importés ni lien choisi par l'artiste.
+const THEMES={vernissage:{nom:'Vernissage électro · Anjunadeep',lien:'https://soundcloud.com/anjunadeep/sets/the-anjunadeep-edition'},
+ lofi:{nom:'Lo-fi jazz · Chillhop Music',lien:'https://soundcloud.com/chillhopdotcom'},
+ calme:{nom:'Calme · Chillhop Music',lien:'https://soundcloud.com/chillhopdotcom/sets/philanthrope-mommy-invisible'}};
+function themeOf(p){const t=(p&&p.theme)||'auto';if(t!=='auto')return t;if(!SALLE)return 'vernissage';if(SALLE.cv)return 'lofi';
+ const s=((SALLE.nom||'')+' '+((SALLE.intro&&(SALLE.intro.titre+' '+SALLE.intro.texte))||'')).toLowerCase();
+ if(/dessin|crayon|croquis|esquisse|illustr|aquarelle/.test(s))return 'calme';if(/noir|blanc|black|white|jazz|portrait/.test(s))return 'lofi';if(/galerie|photo|néon|neon|nuit|ville/.test(s))return 'vernissage';return 'lofi'}
+// SoundCloud d'abord : un lien Deezer ou Spotify (30 s sans compte) cède la place à l'ambiance SoundCloud du thème
+function lienPrefere(p){const l=(p&&p.lien)||'';if(l&&!/deezer\.|spotify\./.test(l))return l;if(p&&p.theme==='aucun')return l;return themeLien(p)||l}
+function themeLien(p){if(p&&p.pistes&&p.pistes.length)return '';const t=THEMES[themeOf(p)];return t?t.lien:''}
 function embedOf(u){try{const x=new URL(u),h=x.hostname.replace(/^www\./,''),p=x.pathname;
  if(h==='open.spotify.com'){const m=p.match(/\/(playlist|album|track|artist|show|episode)\/([A-Za-z0-9]+)/);if(m)return {src:`https://open.spotify.com/embed/${m[1]}/${m[2]}?theme=0`,h:80}}
  if(/deezer\.com$/.test(h)){const m=p.match(/\/(playlist|album|track|artist)\/(\d+)/);if(m)return {src:`https://widget.deezer.com/widget/dark/${m[1]}/${m[2]}?tracklist=false`,h:92,auto:'&autoplay=true'}}
  if(/youtube\.com$/.test(h)){const l=x.searchParams.get('list'),v=x.searchParams.get('v');if(l)return {src:`https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(l)}`,h:150,auto:'&autoplay=1'};if(v)return {src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(v)}`,h:150,auto:'?autoplay=1'}}
  if(h==='youtu.be')return {src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(p.slice(1))}`,h:150,auto:'?autoplay=1'};
- if(/soundcloud\.com$/.test(h))return {src:`https://w.soundcloud.com/player/?url=${encodeURIComponent(u)}&color=%23ff2d95&visual=false&show_artwork=false&show_comments=false`,h:120,auto:'&auto_play=true'}}catch(e){}return null}
+ if(/soundcloud\.com$/.test(h))return {src:`https://w.soundcloud.com/player/?url=${encodeURIComponent(u)}&color=%23ff2d95&visual=false&show_artwork=true&show_comments=false&show_teaser=false&hide_related=true`,h:/\/sets\/|^\/[^/]+\/?$/.test(p)?300:166,auto:'&auto_play=true'}}catch(e){}return null}
 function playlistLink(u){const nu=u&&embedOf(u)?u:'';const was=!$('plP').hidden,wasMin=$('plP').classList.contains('min');if(nu!==plLien)closePl();plLien=nu;const act=!navigator.userActivation||navigator.userActivation.hasBeenActive;if(act&&nu&&nu!==plOpen&&window.__sonOn&&window.__sonOn()&&!window.__hasTracks())openPl(true,!was||wasMin);const b=$('plB');b.hidden=!plLien||APERCU;if(!plLien)closePl()}
 function closePl(){plOpen='';$('plP').hidden=true;$('plP').classList.remove('min');$('plF').style.height='';$('plR').textContent='–';$('plF').replaceChildren();$('plB').setAttribute('aria-expanded','false')}
 // Ouvre le lecteur ; avec « auto », la musique démarre seule et le lecteur reste réduit en pastille pour laisser voir les œuvres.
 // Le lecteur ne peut ouvrir ni onglet ni page Deezer/Spotify : on reste dans le musée.
 let plOpen='';
+// Lecteur d'un service extérieur (SoundCloud, Deezer, Spotify, YouTube) : il peut déposer ses propres cookies,
+// donc il ne se charge qu'avec l'accord du visiteur, demandé une fois et gardé dans ce navigateur.
+const tiersOK=()=>{try{return localStorage.getItem('mn-tiers')}catch(e){return null}};
+const svcOf=u=>/soundcloud/.test(u)?'SoundCloud':/deezer/.test(u)?'Deezer':/spotify/.test(u)?'Spotify':'YouTube';
 function openPl(auto,mini){const e=embedOf(plLien);if(!e)return;const p=$('plP');
+ if(tiersOK()==='0'&&auto)return;
+ if(tiersOK()!=='1'){const sv=svcOf(plLien),box=document.createElement('div');box.className='plOk';
+  box.innerHTML=`<p>Cet espace propose une playlist <b>${sv}</b>. Son lecteur est fourni par ${sv}, qui peut déposer ses propres cookies. <a href="/confidentialite.html#lecteurs" target="_blank" rel="noopener">En savoir plus</a></p><div><button type="button" class="ok">Écouter avec ${sv}</button><button type="button" class="no">Non merci</button></div>`;
+  box.querySelector('.ok').onclick=()=>{try{localStorage.setItem('mn-tiers','1')}catch(e){}plOpen='';openPl(true,false)};
+  box.querySelector('.no').onclick=()=>{try{localStorage.setItem('mn-tiers','0')}catch(e){}closePl()};
+  $('plF').replaceChildren(box);$('plF').style.height='';plOpen='';$('plHint').hidden=true;
+  $('plT').textContent='Playlist · '+(SALLE?SALLE.nom:'Hall d\u2019accueil');p.style.top=Math.round(document.querySelector('header').getBoundingClientRect().bottom+6)+'px';
+  p.hidden=false;p.classList.remove('min');$('plB').setAttribute('aria-expanded','true');return}
  if(plOpen!==plLien){const f=document.createElement('iframe');f.src=e.src+(auto&&e.auto?e.auto:'');f.style.height=e.h+'px';
   f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');f.title='Playlist de l\u2019espace';
   $('plF').replaceChildren(f);plOpen=plLien}
@@ -2076,7 +2100,7 @@ $('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
   const key=p&&p.pistes?p.pistes.map(x=>x.key||x.audius).join(','):'';if(p&&p.auto&&!APERCU)setTimeout(armAuto,0);const garde=!key&&pl&&au&&!au.paused;if(garde){pl={...pl,telecharger:p?p.telecharger:pl.telecharger}}
   else if(key!==(pl&&pl.key)){if(au&&!au.paused){killNext();const old=au;au=null;ramp(old,0,2600);xfIn=2600}else if(au)stopTrack();pl=p&&p.pistes.length?{...p,key}:null;pi=0;
    order=pl?pl.pistes.map((_,i)=>i):[];if(pl&&pl.aleatoire)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}}
-  playlistLink(p&&p.lien);sync()};
+  playlistLink(lienPrefere(p));sync()};
  window.__sonOn=()=>on;window.__hasTracks=()=>!!music();
  // Rythme du morceau en cours : énergie des basses, détection des temps forts et tempo estimé (pour le DJ panda)
  let beatAn=null;const BT={avg:0,last:0,per:.6,ints:[],lvl:0,buf:null};
