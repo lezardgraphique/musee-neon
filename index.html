@@ -150,6 +150,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
         <button id="xpB" type="button" hidden title="Visite express du CV, environ 2 minutes"><span class="ic" aria-hidden="true">⚡</span> <span class="lbl">CV express</span><small>Le CV en 2 minutes</small></button>
         <button id="plB" type="button" aria-expanded="false" aria-controls="plP" hidden><span class="ic" aria-hidden="true">🎧</span> <span class="lbl">Playlist</span><small>Choisir la musique</small></button>
         <a id="depot" class="btn" href="/admin" hidden><span class="ic" aria-hidden="true">＋</span> <span class="lbl">Accrocher un tableau</span><small>Espace artiste</small></a>
+        <button id="tpB" type="button" aria-pressed="false" title="Vous vous voyez marcher dans le musée, comme dans une vraie visite"><span class="ic" aria-hidden="true">🚶</span> <span class="lbl">Visiter avec mon avatar</span><small>Se voir dans le musée</small></button>
         <button id="loBtn" type="button" aria-haspopup="dialog"><span class="ic" aria-hidden="true">✎</span> <span class="lbl">Livre d'or</span><small>Laisser un mot</small></button>
         <button id="safeB" type="button" aria-pressed="false" title="Coupe les clignotements, pulsations et scintillements lumineux"><span class="ic" aria-hidden="true">🛡️</span> <span class="lbl">Mode sans flash</span><small>Couper les effets lumineux</small></button>
         <button id="sigGo" type="button" aria-pressed="false" hidden title="Laissez votre signature sur un mur, hors des œuvres"><span class="ic" aria-hidden="true">✍</span> <span class="lbl">Signer un mur</span><small>Votre signature néon</small></button>
@@ -1385,6 +1386,7 @@ function mailyAnim(now){if(!maily||!maily.g.parent)return false;const g=maily.g,
  return true}
 function mailyBubble(){const b=$('mailyB');b.hidden=false;clearTimeout(mailyBubble.t);mailyBubble.t=setTimeout(()=>{b.hidden=true},9000)}
 $('mailyX').onclick=()=>{$('mailyB').hidden=true};
+$('tpB').onclick=()=>{tpSet(!tpOn);moreSet&&0};try{if(localStorage.getItem('mn-tp')==='1'&&!APERCU)setTimeout(()=>tpSet(true),1500)}catch(e){}
 $('pandaX').onclick=()=>{$('pandaB').hidden=true;};$('pandaTour').onclick=()=>{$('pandaB').hidden=true;$('tour').click()};$('pandaOui').onclick=()=>pandaSay(true);
 // ---- Signatures des visiteurs sur les murs, hors des œuvres ----
 // Mode signature : on touche un endroit libre du mur, on dessine sa signature, elle est peinte au néon (après validation de l'artiste si elle l'a demandé)
@@ -1723,7 +1725,7 @@ function poolFace(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))
 function applyPresence(data){online=true;const seen=new Set();let arrived=0;
  for(const o of data.others||[]){seen.add(o.id);let v=others.get(o.id);if(!v){v=avatar(o.id,o.avatar);v.x=v.tx=o.x;v.z=v.tz=o.z;v.yaw=v.tyaw=o.yaw;others.set(o.id,v);if(!firstPoll)arrived++}
   v.tx=o.x;v.tz=o.z;v.tyaw=v.yaw+angD(o.yaw-v.yaw);v.art=o.art;v.ts=1;v.real=!!o.avatar;setLook(v,o.avatar||poolFace(o.id))}
- let left=0;others.forEach((v,id)=>{if(!seen.has(id)&&v.ts){v.ts=0;left++}});
+ let left=0;others.forEach((v,id)=>{if(!v.mine&&!seen.has(id)&&v.ts){v.ts=0;left++}});
  const n=(data.others||[]).length+(data.counted===false?0:1);$('nNow').textContent=n;$('nNowL').textContent=n>1?'visiteurs':'visiteur';
  if(data.rooms){const rc=JSON.stringify(data.rooms);if(rc!==JSON.stringify(roomCount)){roomCount=data.rooms;doors.forEach(d=>d.userData.draw())}}
  $('nDay').textContent=data.today?`· ${data.today} visite${data.today>1?'s':''} aujourd'hui`:'';$('crowd').classList.add('on');
@@ -1737,9 +1739,17 @@ async function poll(){clearTimeout(pollT);if(document.hidden||APERCU)return;let 
 function leave(){if(APERCU)return;try{navigator.sendBeacon('/api/presence',JSON.stringify({id:myId,leave:true}))}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(pollT);leave()}else poll()});
 addEventListener('pagehide',leave);
+// ---- Visiter avec son avatar : on se voit marcher dans le musée, la caméra derrière l'épaule (l'œuvre regardée repasse en vue directe) ----
+let tpOn=false,tpK=0,moi=null;
+function moiKey(){return (window.__monAvatar||'').replace('/api/portrait/','')||null}
+function tpSet(v){tpOn=!!v;try{localStorage.setItem('mn-tp',tpOn?'1':'0')}catch(e){}const b=$('tpB');if(b){b.setAttribute('aria-pressed',String(tpOn));b.querySelector('.lbl').textContent=tpOn?'Revenir à ma vue':'Visiter avec mon avatar'}
+ if(tpOn&&!moi){moi=avatar(myId,moiKey());moi.mine=true;moi.x=moi.tx=me.x;moi.z=moi.tz=me.z;moi.yaw=moi.tyaw=me.yaw;moi.dot.style.display='none';others.set('moi',moi);
+  if(!moiKey())toast('Astuce : créez votre portrait avec 📷 pour visiter le musée sous vos traits')}
+ if(!tpOn&&moi){moi.ts=0;moi=null}dirty=true}
+addEventListener('mon-avatar',()=>{if(moi)setLook(moi,moiKey())});
 function animOthers(dt,t){let any=false;const k=1-Math.exp(-dt*2.6),ks=1-Math.exp(-dt*6);
- others.forEach((v,id)=>{const dx=v.tx-v.x,dzz=v.tz-v.z,seat=onBench(v.tx,v.tz),walking=!seat&&Math.hypot(dx,dzz)>.05;
-  v.x+=dx*k;v.z+=dzz*k;v.yaw+=angD((seat?Math.sign(v.tx||1)*Math.PI/2:walking?Math.atan2(dx,dzz):v.tyaw)-v.yaw)*k;v.s+=(v.ts-v.s)*ks;
+ others.forEach((v,id)=>{if(v.mine){v.tx=me.x;v.tz=me.z;v.tyaw=me.yaw}const dx=v.tx-v.x,dzz=v.tz-v.z,seat=!v.mine&&onBench(v.tx,v.tz),walking=v.mine?(path?me.v:Math.hypot(me.vx,me.vz))>.25:!seat&&Math.hypot(dx,dzz)>.05,kk=v.mine?1:k;
+  v.x+=dx*kk;v.z+=dzz*kk;v.yaw+=angD((seat?Math.sign(v.tx||1)*Math.PI/2:v.mine?v.tyaw:walking?Math.atan2(dx,dzz):v.tyaw)-v.yaw)*(v.mine?1-Math.exp(-dt*8):k);v.s+=(v.ts-v.s)*ks;
   // Assis : la place est atteinte, on plie hanches et genoux et on descend sur l'assise
   const st=seat&&Math.hypot(dx,dzz)<.25?1:0;if(Math.abs(st-v.sit)>.002){v.sit+=(st-v.sit)*(1-Math.exp(-dt*5));any=true}else v.sit=st;
   v.body.position.y=-.15*v.sit;
@@ -1821,8 +1831,11 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(djAnim(now))dirty=true; // à chaque image : mouvements réguliers
  if(pulseNeon(now,dt))dirty=true; // néons au rythme de la musique (coupé en mode sans flash)
  if(dirty)for(const v of staff){const dx=me.x-v.g.position.x,dz=me.z-v.g.position.z,d=Math.hypot(dx,dz),a=angD(Math.atan2(dx,dz)-v.yaw0),t=d<9?Math.max(-1,Math.min(1,a)):0;v.head.rotation.y+=(t-v.head.rotation.y)*.12;v.looks.rotation.y=v.hairG.rotation.y=v.head.rotation.y}
- if(dirty){const sp=path?me.v:Math.hypot(me.vx,me.vz);bob+=dt*sp*3.4;const by=sp>.3?Math.sin(bob)*.018:0;
-  C.position.set(me.x,me.eye+by,me.z);C.lookAt(me.x+Math.sin(me.yaw)*Math.cos(me.pitch),me.eye+by+Math.sin(me.pitch),me.z+Math.cos(me.yaw)*Math.cos(me.pitch));
+ {const tgt=tpOn&&curI<0?1:0;if(Math.abs(tgt-tpK)>.001){tpK+=(tgt-tpK)*(1-Math.exp(-dt*4));dirty=true}else tpK=tgt}
+ if(dirty){const sp=path?me.v:Math.hypot(me.vx,me.vz);bob+=dt*sp*3.4*(1-tpK);const by=sp>.3?Math.sin(bob)*.018*(1-tpK):0;
+  const tk=tpK,sx=Math.sin(me.yaw),cz=Math.cos(me.yaw),back=3.1*tk,side=.42*tk;
+  let cx=me.x-sx*back+cz*side,cz2=me.z-cz*back-sx*side;if(room){cx=Math.max(-W/2+.35,Math.min(W/2-.35,cx));cz2=Math.max(-room.LEN+ZS+.35,Math.min(ZS-.35,cz2))}
+  C.position.set(cx,me.eye+by+.6*tk,cz2);C.lookAt(me.x+sx*Math.cos(me.pitch)*(1+tk*.6),me.eye+by+Math.sin(me.pitch)-.18*tk,me.z+cz*Math.cos(me.pitch)*(1+tk*.6));
   R.render(S,C);tune(dt);meDot.style.left=px(me.x)+'px';meDot.style.top=pz(me.z)+'px';meDot.style.transform=`rotate(${Math.atan2(Math.sin(me.yaw),-Math.cos(me.yaw))}rad)`;dirty=false}
  requestAnimationFrame(loop)}
 
@@ -2406,6 +2419,7 @@ $('cpAnon').addEventListener('submit', async e => {
 });
 function paintPic() {
   const el = $('cpPic');
+  window.__monAvatar = pic || ''; dispatchEvent(new Event('mon-avatar'));
   el.style.backgroundImage = pic ? `url("${pic}")` : '';
   // Photo en pied : on affiche la version détourée, sans le fond vert
   if (pic && /-pied\.\w+$/.test(pic)) cutout(pic.slice('/api/portrait/'.length), 'photo').then(c => { if (pic) el.style.backgroundImage = `url("${c.c.toDataURL()}")` }).catch(() => {});
