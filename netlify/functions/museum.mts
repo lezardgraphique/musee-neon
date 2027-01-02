@@ -4,7 +4,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { artworks, comments, museum } from "../../db/schema.js";
 import { json } from "../../lib/http.js";
-import { getDecor } from "../../lib/decor.js";
+import { getDecor, publicDecor } from "../../lib/decor.js";
 import { getEcran } from "../../lib/ecran.js";
 import { getSalles } from "../../lib/salles.js";
 import { getTextes } from "../../lib/textes.js";
@@ -33,10 +33,10 @@ export default async () => {
   return json({
     // Fichiers du dépôt déjà copiés dans la base : la page ne les affiche plus depuis oeuvres.json
     imported,
-    // decor : celui du hall d'accueil ; chaque salle a le sien
-    decor,
+    // decor : celui du hall d'accueil ; chaque salle a le sien (sans les morceaux dont les droits ne sont pas attestés)
+    decor: publicDecor(decor),
     ecran,
-    salles,
+    salles: salles.map((s: any) => (s.decor ? { ...s, decor: publicDecor(s.decor) } : s)),
     textes,
     accueil,
     cv,

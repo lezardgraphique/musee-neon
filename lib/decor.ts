@@ -20,7 +20,8 @@ export function cleanPlaylist(p: any) {
       // Uniquement les fichiers importés par l'artiste (plus aucune musique extérieure)
       .filter((x: any) => PISTE.test(String(x?.key ?? "")))
       .slice(0, 60)
-      .map((x: any) => ({ key: String(x.key), titre: String(x.titre ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Morceau" })),
+      // droits : l'artiste atteste avoir les droits de diffusion publique du morceau (sinon il n'est pas joué aux visiteurs)
+      .map((x: any) => ({ key: String(x.key), titre: String(x.titre ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Morceau", droits: x.droits === true })),
     lien: LIEN_OK.test(String(p?.lien ?? "")) ? String(p.lien).slice(0, 300) : "",
     aleatoire: p?.aleatoire === true,
     // la musique démarre d'elle-même au premier geste du visiteur
@@ -130,6 +131,20 @@ export function cleanDecor(d: any): Decor {
 }
 
 const store = () => getStore("reglages");
+// Version publique d'un décor : seuls les morceaux dont l'artiste a attesté les droits de diffusion sont envoyés aux visiteurs
+export function publicDecor<T extends { playlist?: any }>(d: T): T {
+  if (!d || !d.playlist) return d;
+  return { ...d, playlist: { ...d.playlist, pistes: (d.playlist.pistes || []).filter((x: any) => x.droits === true) } };
+}
+// Clés des morceaux de playlist sans attestation de droits : le serveur audio refuse de les diffuser
+export async function keysSansDroits(): Promise<Set<string>> {
+  const { getSalles } = await import("./salles.js");
+  const all = [await getDecor(), ...(await getSalles()).map((s: any) => s.decor)].filter(Boolean);
+  const ok = new Set<string>(), ko = new Set<string>();
+  for (const d of all) for (const x of d.playlist?.pistes || []) (x.droits === true ? ok : ko).add(x.key);
+  for (const k of ok) ko.delete(k);
+  return ko;
+}
 export async function getDecor(): Promise<Decor> {
   const d = await store().get("decor", { type: "json" }).catch(() => null);
   return cleanDecor(d);

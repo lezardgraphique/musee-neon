@@ -834,7 +834,9 @@ function renderPl() {
     const dn = el('button', { type: 'button', className: 'sm ghost', textContent: '↓', ariaLabel: 'Descendre ' + x.titre }); dn.onclick = mv(1);
     const del = el('button', { type: 'button', className: 'sm danger', textContent: 'Retirer' });
     del.onclick = async () => { const kept = x.key && savedUses(x.key); if (!confirm(`Retirer « ${x.titre} » de la playlist${x.audius || kept ? '' : ' et le supprimer'} ?`)) return; p.pistes.splice(i, 1); renderPl(); await autoSave(); if (x.key && !kept) api('pistes/' + x.key, { method: 'DELETE' }).catch(() => {}); };
-    return el('li', {}, t, cr, play, el('div', { className: 'row', style: 'gap:6px' }, up, dn, del));
+    const dr = el('input', { type: 'checkbox', checked: x.droits === true }); dr.style.width = 'auto'; dr.onchange = () => { x.droits = dr.checked; renderPl(); autoSave(); };
+    const drL = el('label', { className: 'chk', style: 'font-size:13px;margin:0' }, dr, el('span', { textContent: x.droits ? '✓ Diffusé aux visiteurs (j\'ai les droits)' : '⚠️ Non diffusé : cochez seulement si vous avez les droits de diffusion publique (votre création, ou licence qui l\'autorise)' }));
+    return el('li', {}, t, cr, play, drL, el('div', { className: 'row', style: 'gap:6px' }, up, dn, del));
   }));
   $('plAdd').disabled = p.pistes.length >= 60;
 }

@@ -2,7 +2,7 @@
 // Lancement : npm test (Node intégré, sans framework)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanDecor, cleanPlaylist, DECOR0 } from "../lib/decor.js";
+import { cleanDecor, cleanPlaylist, DECOR0, publicDecor } from "../lib/decor.js";
 import { cleanAccueil, IMG_OK, AUDIO_KEY, ART_KEY } from "../lib/accueil.js";
 import { cleanCV, CV0 } from "../lib/cv.js";
 import { clip, clipText, wingOf, sha256, CLE_ADMIN, EMAIL } from "../lib/http.js";
@@ -111,7 +111,7 @@ test("playlist : téléchargement seulement si l'artiste l'active", () => {
 
 test("playlist : uniquement les morceaux importés par l'artiste, aucune musique extérieure", () => {
   const p = cleanPlaylist({ pistes: [{ key: "audio-a.mp3", titre: "Le mien" }, { audius: "abc123", titre: "Extérieur" }] });
-  assert.deepEqual(p.pistes, [{ key: "audio-a.mp3", titre: "Le mien" }]);
+  assert.deepEqual(p.pistes, [{ key: "audio-a.mp3", titre: "Le mien", droits: false }]);
 });
 
 test("playlist : ambiance composée automatique par défaut, thèmes connus seulement", () => {
@@ -124,4 +124,10 @@ test("playlist : ambiance composée automatique par défaut, thèmes connus seul
 test("néons : réglés selon l'ambiance de la salle par défaut", () => {
   assert.equal(cleanDecor({}).neonMusique, "auto");
   assert.equal(cleanDecor({ neonMusique: "off" }).neonMusique, "off");
+});
+
+test("droits : seuls les morceaux attestés sont envoyés aux visiteurs", () => {
+  const d = cleanDecor({ playlist: { pistes: [{ key: "audio-a.mp3", titre: "À moi", droits: true }, { key: "audio-b.mp3", titre: "Chanson commerciale" }] } });
+  assert.deepEqual(publicDecor(d).playlist.pistes.map((x: any) => x.key), ["audio-a.mp3"]);
+  assert.equal(d.playlist.pistes.length, 2, "l'artiste garde ses fichiers dans l'admin");
 });
