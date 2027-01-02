@@ -1990,7 +1990,12 @@ let plOpen='';
 const tiersOK=()=>{try{return localStorage.getItem('mn-tiers')}catch(e){return null}};
 const svcOf=u=>/soundcloud/.test(u)?'SoundCloud':/deezer/.test(u)?'Deezer':/spotify/.test(u)?'Spotify':'YouTube';
 // Lecteur SoundCloud : avec l'API officielle du lecteur, un morceau de plus de 8 minutes (mix, podcast) est passé
-function scCourts(f){const go=()=>{try{const w=SC.Widget(f),skip=()=>w.getCurrentSound(s=>{if(s&&s.duration>8*60000)w.next()});w.bind(SC.Widget.Events.PLAY,skip)}catch(e){}};
+function scCourts(f){const court=s=>s&&s.duration&&s.duration<=8*60000;
+ const go=()=>{try{const w=SC.Widget(f);let pret=false;
+  // Dès le chargement, le lecteur se place directement sur le premier vrai morceau (sans parcourir la liste à l'écoute)
+  w.bind(SC.Widget.Events.READY,()=>w.getSounds(L=>{const i=(L||[]).findIndex(court);if(i>0){w.setVolume(0);w.skip(i)}pret=true}));
+  // Par sécurité, un long mix qui passe quand même est sauté en silence ; le son revient sur le morceau suivant
+  w.bind(SC.Widget.Events.PLAY,()=>w.getCurrentSound(s=>{if(s&&!court(s)){w.setVolume(0);w.next()}else w.setVolume(85)}))}catch(e){}};
  if(window.SC&&SC.Widget)return go();if(!scCourts.js){scCourts.js=document.createElement('script');scCourts.js.src='https://w.soundcloud.com/player/api.js';document.head.appendChild(scCourts.js)}scCourts.js.addEventListener('load',go,{once:true})}
 function openPl(auto,mini){const e=embedOf(plLien);if(!e)return;const p=$('plP');
  if(tiersOK()==='0'&&auto)return;
