@@ -295,95 +295,39 @@ export default async (req: Request) => {
 
   // Musique automatique : morceaux d'artistes indépendants trouvés sur Audius selon une ambiance, lus en entier dans le musée.
   // L'API ouverte d'Audius est gratuite ; on garde le titre, l'artiste et le lien de sa page pour le créditer.
-  // Playlist composée par l'IA pour un espace : elle lit le nom, l'introduction et les œuvres de la salle,
-  // choisit une ambiance et des recherches, puis sélectionne des morceaux libres et complets sur Audius (artiste crédité)
-  if (res === "musique-ia" && m === "GET") {
-    const esp = String(url.searchParams.get("espace") ?? "");
-    const n = Math.max(4, Math.min(14, Number(url.searchParams.get("n")) || 8));
-    const exclure = new Set(String(url.searchParams.get("sauf") ?? "").split(",").filter(Boolean));
-    const salles = await getSalles();
-    const sa = esp ? salles.find((x) => x.id === esp) : null;
-    if (esp && !sa) return json({ error: "Salle inconnue" }, 404);
-    const arts = (await db.select().from(artworks)).filter((w) => (esp ? (w.salle || salles[0]?.id) === esp : false)).slice(0, 30);
-    const ctx = [
-      `Espace : ${sa ? sa.nom : "Hall d'accueil du musée (accueil des visiteurs, DJ panda, ambiance de vernissage)"}`,
-      sa?.intro?.titre || sa?.intro?.texte ? `Introduction : ${clip(sa.intro.titre, 80)} — ${clip(sa.intro.texte, 400)}` : "",
-      arts.length ? `Œuvres : ${arts.map((w) => `${clip(w.title, 60)}${w.technique ? ` (${clip(w.technique, 40)})` : ""}${w.wing ? ` [${w.wing}]` : ""}`).join(" ; ")}` : "",
-      "Univers du musée : néon rose et cyan, photographies et dessins au crayon de Thomas Champeau.",
-    ].filter(Boolean).join("\n");
-    let ia = false;
-    let plan: { ambiance: string; requetes: string[]; bpm: [number, number] } = { ambiance: "Ambiance calme de galerie", requetes: ["ambient piano", "chill electronic", "lofi chill"], bpm: [60, 110] };
+  // Répartition intelligente des morceaux de l'artiste : l'IA lit chaque espace (nom, introduction, œuvres)
+  // et y range les morceaux importés qui lui conviennent. Aucune musique extérieure : uniquement les fichiers de l'artiste.
+  if (res === "musique-repartir" && m === "POST") {
+    const b = await req.json().catch(() => ({}));
+    const pistes = (Array.isArray(b.pistes) ? b.pistes : []).filter((x: any) => AUDIO_KEY.test(String(x?.key ?? ""))).slice(0, 120)
+      .map((x: any) => ({ key: String(x.key), titre: clip(x.titre, 80) || "Morceau" }));
+    if (!pistes.length) return json({ error: "Importez d'abord vos morceaux : la répartition se fait parmi vos propres fichiers." }, 400);
+    const salles = await getSalles(), arts = await db.select().from(artworks);
+    const espaces = [{ id: "", nom: "Hall d'accueil (accueil, DJ panda, ambiance de vernissage)", intro: "", oeuvres: "" },
+      ...salles.map((sa) => ({ id: sa.id, nom: sa.nom, intro: clip(`${sa.intro?.titre ?? ""} ${sa.intro?.texte ?? ""}`, 300),
+        oeuvres: arts.filter((w) => (w.salle || salles[0]?.id) === sa.id).slice(0, 20).map((w) => clip(w.title, 50) + (w.technique ? ` (${clip(w.technique, 30)})` : "")).join(" ; ") }))];
+    const valid = new Set(pistes.map((p: any) => p.key));
+    let plan: Record<string, string[]> = {}, ia = false, pourquoi: Record<string, string> = {};
     try {
       const { GoogleGenAI } = await import("@google/genai");
       const ai = new GoogleGenAI({ apiKey: process.env.NETLIFY_AI_GATEWAY_KEY, httpOptions: { baseUrl: process.env.NETLIFY_AI_GATEWAY_URL?.replace(/\/$/, "") } });
       const r = await ai.models.generateContent({
         model: "gemini-2.5-flash",
-        contents: [{ role: "user", parts: [{ text: `Tu es programmateur musical d'un musée virtuel. Compose l'ambiance sonore de cet espace, pour accompagner la visite sans distraire.\n${ctx}\n\nRéponds en JSON : {"ambiance": "une phrase courte en français décrivant l'ambiance", "requetes": ["3 ou 4 recherches en anglais de 1 à 3 mots, genres ou humeurs instrumentales (ex. ambient piano, synthwave, lofi jazz)"], "bpm": [min, max]}` }] }],
-        config: { responseMimeType: "application/json", temperature: 0.7 },
+        contents: [{ role: "user", parts: [{ text: `Tu es programmateur musical d'un musée virtuel (univers néon, photos et dessins au crayon). Range les morceaux de l'artiste dans les espaces où ils conviennent le mieux, d'après leur titre et l'ambiance de chaque espace. Chaque espace reçoit au moins un morceau ; un morceau peut servir dans plusieurs espaces.\nEspaces :\n${espaces.map((e) => `- id "${e.id}" : ${e.nom}${e.intro ? ` — ${e.intro}` : ""}${e.oeuvres ? ` — œuvres : ${e.oeuvres}` : ""}`).join("\n")}\nMorceaux :\n${pistes.map((p: any) => `- ${p.key} : ${p.titre}`).join("\n")}\n\nRéponds en JSON : {"espaces": [{"id": "...", "pistes": ["clé", ...], "pourquoi": "une phrase courte en français"}]}` }] }],
+        config: { responseMimeType: "application/json", temperature: 0.4 },
       });
       const j = JSON.parse(String(r.text ?? "{}"));
-      const rq = (Array.isArray(j.requetes) ? j.requetes : []).map((q: unknown) => clip(q, 40).replace(/[^\p{L}\p{N} &-]/gu, "")).filter(Boolean).slice(0, 4);
-      if (rq.length) ia = true, plan = { ambiance: clip(j.ambiance, 140) || plan.ambiance, requetes: rq, bpm: [Math.max(40, Number(j.bpm?.[0]) || 60), Math.min(200, Number(j.bpm?.[1]) || 130)] };
-    } catch { /* sans IA : ambiance calme par défaut */ }
-    const found: any[] = [];
-    for (const q of plan.requetes) {
-      const r = await fetch(`https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=30&app_name=MuseeNeon`).catch(() => null);
-      const j: any = r && r.ok ? await r.json().catch(() => null) : null;
-      for (const t of j?.data ?? []) {
-        if (!t?.id || t.is_streamable === false || t.stream_conditions || t.is_delete || exclure.has(t.id)) continue;
-        if (!(t.duration >= 90 && t.duration <= 480) || found.some((f) => f.audius === t.id)) continue;
-        const bpm = Math.round(Number(t.bpm) || 0);
-        found.push({ audius: String(t.id), titre: String(t.title ?? "Morceau").slice(0, 80), artiste: String(t.user?.name ?? "").slice(0, 60),
-          lien: t.permalink ? `https://audius.co${t.permalink}` : "", bpm, dl: t.is_downloadable === true || t.download_conditions === null && t.is_downloadable === true,
-          score: (Number(t.play_count) || 0) * (bpm && (bpm < plan.bpm[0] || bpm > plan.bpm[1]) ? 0.3 : 1), q });
+      for (const e of Array.isArray(j.espaces) ? j.espaces : []) {
+        const id = String(e?.id ?? "");
+        if (!espaces.some((x) => x.id === id)) continue;
+        const L = (Array.isArray(e.pistes) ? e.pistes : []).map(String).filter((k: string) => valid.has(k));
+        if (L.length) { plan[id] = [...new Set(L)] as string[]; pourquoi[id] = clip(e.pourquoi, 140); ia = true; }
       }
-    }
-    if (!found.length) return json({ error: "Aucun morceau trouvé pour le moment. Réessayez dans un instant." }, 502);
-    // Un peu de chaque recherche, les mieux écoutés d'abord, avec un brin de hasard pour varier d'un essai à l'autre
-    found.sort((a, b) => b.score - a.score);
-    const pick: any[] = [];
-    for (let round = 0; pick.length < n && round < 20; round++)
-      for (const q of plan.requetes) { const t = found.filter((f) => f.q === q && !pick.includes(f))[Math.floor(Math.random() * 2)]; if (t && pick.length < n) pick.push(t); }
-    return json({ ia, ambiance: plan.ambiance, requetes: plan.requetes, pistes: pick.map(({ score, q, dl, ...t }) => t) });
+    } catch { /* sans IA : tous les morceaux partout */ }
+    for (const e of espaces) if (!plan[e.id]) plan[e.id] = pistes.map((p: any) => p.key);
+    return json({ ia, espaces: espaces.map((e) => ({ id: e.id, pistes: plan[e.id].map((k) => pistes.find((p: any) => p.key === k)), pourquoi: pourquoi[e.id] || "" })) });
   }
 
-  if (res === "musique-auto" && m === "GET") {
-    const AMB: Record<string, string[]> = {
-      calme: ["ambient piano", "ambient calm"],
-      lofi: ["lofi chill", "lofi beats"],
-      jazz: ["jazz lounge", "smooth jazz"],
-      electro: ["chillwave", "chill electronic"],
-      synthwave: ["synthwave", "retrowave"],
-      classique: ["classical piano", "neoclassical"],
-      vernissage: ["deep house lounge", "nu disco"],
-    };
-    const amb = AMB[String(url.searchParams.get("ambiance"))] ? String(url.searchParams.get("ambiance")) : "calme";
-    const n = Math.max(1, Math.min(10, Number(url.searchParams.get("n")) || 6));
-    const exclure = new Set(String(url.searchParams.get("sauf") ?? "").split(",").filter(Boolean));
-    const found: any[] = [];
-    for (const q of AMB[amb]) {
-      const r = await fetch(`https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=40&app_name=MuseeNeon`).catch(() => null);
-      const j: any = r && r.ok ? await r.json().catch(() => null) : null;
-      for (const t of j?.data ?? []) {
-        if (!t?.id || t.is_streamable === false || t.stream_conditions || t.is_delete || exclure.has(t.id)) continue;
-        if (!(t.duration >= 90 && t.duration <= 480)) continue;
-        if (found.some((f) => f.audius === t.id)) continue;
-        found.push({
-          audius: String(t.id),
-          titre: String(t.title ?? "Morceau").slice(0, 80),
-          artiste: String(t.user?.name ?? "").slice(0, 60),
-          lien: t.permalink ? `https://audius.co${t.permalink}` : "",
-          bpm: Math.round(Number(t.bpm) || 0),
-          plays: Number(t.play_count) || 0,
-        });
-      }
-    }
-    if (!found.length) return json({ error: "Aucun morceau trouvé pour cette ambiance pour le moment. Réessayez dans un instant." }, 502);
-    // Les plus écoutés d'abord, puis un peu de hasard pour varier d'un clic à l'autre
-    found.sort((a, b) => b.plays - a.plays);
-    const pool = found.slice(0, Math.max(n * 3, 12)).sort(() => Math.random() - 0.5).slice(0, n).map(({ plays, ...t }) => t);
-    return json({ ambiance: amb, pistes: pool });
-  }
 
   // Signatures des visiteurs sur les murs : réglages, dessin (même en attente), validation, suppression
   if (res === "signatures") {

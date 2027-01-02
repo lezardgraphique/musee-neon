@@ -104,7 +104,12 @@ test("salles : identifiants, dates et images de porte", () => {
   assert.equal(PORTE_OK("oeuvres/porte.webp"), true); assert.equal(PORTE_OK("http://x/y.png"), false);
 });
 
-test("playlist : téléchargement autorisé par défaut, désactivable", () => {
-  assert.equal(cleanPlaylist({}).telecharger, true);
-  assert.equal(cleanPlaylist({ telecharger: false }).telecharger, false);
+test("playlist : téléchargement seulement si l'artiste l'active", () => {
+  assert.equal(cleanPlaylist({}).telecharger, false);
+  assert.equal(cleanPlaylist({ telecharger: true }).telecharger, true);
+});
+
+test("playlist : uniquement les morceaux importés par l'artiste, aucune musique extérieure", () => {
+  const p = cleanPlaylist({ pistes: [{ key: "audio-a.mp3", titre: "Le mien" }, { audius: "abc123", titre: "Extérieur" }] });
+  assert.deepEqual(p.pistes, [{ key: "audio-a.mp3", titre: "Le mien" }]);
 });

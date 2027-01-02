@@ -595,8 +595,8 @@ function cleanDecor(d){d=d||{};const o={...DECOR0};
  o.realiste=d.realiste===true;o.solCire=d.solCire===true;o.cordons=d.cordons===true;o.details=d.details===true;
  if(['aucune','musee','galerie','vernissage','pluie','musique','nuit'].includes(d.ambiance))o.ambiance=d.ambiance;
  if(['seche','naturelle','grande','cathedrale'].includes(d.acoustique))o.acoustique=d.acoustique;if(isFinite(d.ambVol))o.ambVol=Math.max(0,Math.min(1,+d.ambVol));o.ambMix=d.ambMix===true;
- {const p=d.playlist||{};o.playlist={bpm:Math.max(0,Math.min(200,Math.round(+p.bpm||0))),pistes:(Array.isArray(p.pistes)?p.pistes:[]).filter(x=>x&&(/^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/.test(x.key)||/^[A-Za-z0-9]{3,16}$/.test(x.audius||''))).slice(0,60).map(x=>x.audius?{audius:x.audius,titre:String(x.titre||'Morceau').slice(0,80),artiste:String(x.artiste||'').slice(0,60),lien:/^https:\/\/audius\.co\//.test(x.lien||'')?x.lien:'',bpm:+x.bpm||0}:{key:x.key,titre:String(x.titre||'Morceau').slice(0,80)}),
-  lien:/^https:\/\/(open\.spotify\.com|(www\.)?deezer\.com|link\.deezer\.com|(www\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com)\//.test(p.lien||'')?p.lien:'',aleatoire:p.aleatoire===true,auto:p.auto===true}}
+ {const p=d.playlist||{};o.playlist={bpm:Math.max(0,Math.min(200,Math.round(+p.bpm||0))),pistes:(Array.isArray(p.pistes)?p.pistes:[]).filter(x=>x&&/^audio-[a-z0-9-]+\.(webm|mp3|m4a|ogg|wav)$/.test(x.key)).slice(0,60).map(x=>({key:x.key,titre:String(x.titre||'Morceau').slice(0,80)})),
+  lien:/^https:\/\/(open\.spotify\.com|(www\.)?deezer\.com|link\.deezer\.com|(www\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com)\//.test(p.lien||'')?p.lien:'',aleatoire:p.aleatoire===true,auto:p.auto===true,telecharger:p.telecharger===true}}
  for(const k of ['enseigne','enseigneTrait','neonPlafond','neonPorte'])if(/^#[0-9a-f]{6}$/i.test(d[k]||''))o[k]=d[k];if(CADRES[d.cadre]||d.cadre==='aucun')o.cadre=d.cadre;
  const n=(v,a,b)=>Math.max(a,Math.min(b,Number(v)));
  if(isFinite(d.lumiere))o.lumiere=n(d.lumiere,.3,1.6);if(isFinite(d.neonForce))o.neonForce=n(d.neonForce,0,1.5);
@@ -2045,10 +2045,10 @@ $('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
  let pl=null,au=null,pi=0,order=[];
  const npP=$('np'),npT=$('npT');
  let nextA=null,fading=false;const CF=5; // fondu enchaîné entre deux morceaux, comme un DJ
- const trackURL=p=>p.audius?'https://api.audius.co/v1/tracks/'+p.audius+'/stream?app_name=MuseeNeon':'/api/audio/'+p.key;
+ const trackURL=p=>'/api/audio/'+p.key; // uniquement les morceaux importés par l'artiste
  const npLabel=p=>{npT.textContent=p.titre+(p.artiste?' — '+p.artiste:'');npT.title=p.audius?'Morceau de '+(p.artiste||'l’artiste')+', diffusé via Audius':'';
  // Téléchargement : les morceaux importés par l'artiste se téléchargent ; ceux d'Audius renvoient vers la page de leur artiste (ses conditions)
- const d=$('npD'),ok=pl&&pl.telecharger!==false&&(p.key||p.lien);d.hidden=!ok;if(!ok)return;
+ const d=$('npD'),ok=pl&&pl.telecharger===true&&p.key;d.hidden=!ok;if(!ok)return;
  if(p.key){d.href='/api/audio/'+p.key;d.download=(p.titre||'morceau').replace(/[\\/:*?"<>|]+/g,' ').trim()+'.'+(p.key.split('.').pop()||'mp3');d.removeAttribute('target');d.title='Télécharger « '+p.titre+' »'}
  else{d.href=p.lien;d.removeAttribute('download');d.target='_blank';d.rel='noopener';d.title='Écouter ou télécharger sur la page de '+(p.artiste||'l’artiste')+' (Audius)'}};
  function wire(a,plain){if(!plain&&ensureAc()){try{ac.resume();const ms=ac.createMediaElementSource(a);ms.connect(master);if(!beatAn){beatAn=ac.createAnalyser();beatAn.fftSize=1024;beatAn.smoothingTimeConstant=.2}ms.connect(beatAn)}catch(e){}}}
