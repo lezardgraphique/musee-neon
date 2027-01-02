@@ -1964,8 +1964,8 @@ document.addEventListener('musee-pret',()=>warned.clear());
 // ---------- Playlist en ligne de l'espace (Spotify, Deezer, YouTube, SoundCloud) dans un petit lecteur ----------
 let plLien='';window.__roomLen=()=>room?room.LEN:20;window.__sol=()=>room&&room.d?room.d.sol:'parquet';window.__me=()=>me;
 // Ambiances SoundCloud par thème : lecteur officiel de SoundCloud, comptes officiels des labels qui publient leurs propres sorties.
-// Jouées quand l'espace n'a ni morceaux importés ni lien choisi par l'artiste.
-const THEMES={vernissage:{nom:'Vernissage électro · Anjunadeep',lien:'https://soundcloud.com/anjunadeep/sets/the-anjunadeep-edition'},
+// Jouées quand l'espace n'a ni morceaux importés ni lien choisi par l'artiste. Les longs mixes (plus de 8 min) sont sautés : des morceaux, pas des heures de mix.
+const THEMES={vernissage:{nom:'Vernissage électro · Anjunadeep',lien:'https://soundcloud.com/anjunadeep'},
  lofi:{nom:'Lo-fi jazz · Chillhop Music',lien:'https://soundcloud.com/chillhopdotcom'},
  calme:{nom:'Calme · Chillhop Music',lien:'https://soundcloud.com/chillhopdotcom/sets/philanthrope-mommy-invisible'}};
 function themeOf(p){const t=(p&&p.theme)||'auto';if(t!=='auto')return t;if(!SALLE)return 'vernissage';if(SALLE.cv)return 'lofi';
@@ -1989,6 +1989,9 @@ let plOpen='';
 // donc il ne se charge qu'avec l'accord du visiteur, demandé une fois et gardé dans ce navigateur.
 const tiersOK=()=>{try{return localStorage.getItem('mn-tiers')}catch(e){return null}};
 const svcOf=u=>/soundcloud/.test(u)?'SoundCloud':/deezer/.test(u)?'Deezer':/spotify/.test(u)?'Spotify':'YouTube';
+// Lecteur SoundCloud : avec l'API officielle du lecteur, un morceau de plus de 8 minutes (mix, podcast) est passé
+function scCourts(f){const go=()=>{try{const w=SC.Widget(f),skip=()=>w.getCurrentSound(s=>{if(s&&s.duration>8*60000)w.next()});w.bind(SC.Widget.Events.PLAY,skip)}catch(e){}};
+ if(window.SC&&SC.Widget)return go();if(!scCourts.js){scCourts.js=document.createElement('script');scCourts.js.src='https://w.soundcloud.com/player/api.js';document.head.appendChild(scCourts.js)}scCourts.js.addEventListener('load',go,{once:true})}
 function openPl(auto,mini){const e=embedOf(plLien);if(!e)return;const p=$('plP');
  if(tiersOK()==='0'&&auto)return;
  if(tiersOK()!=='1'){const sv=svcOf(plLien),box=document.createElement('div');box.className='plOk';
@@ -2000,7 +2003,7 @@ function openPl(auto,mini){const e=embedOf(plLien);if(!e)return;const p=$('plP')
   p.hidden=false;p.classList.remove('min');$('plB').setAttribute('aria-expanded','true');return}
  if(plOpen!==plLien){const f=document.createElement('iframe');f.src=e.src+(auto&&e.auto?e.auto:'');f.style.height=e.h+'px';
   f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');f.title='Playlist de l\u2019espace';
-  $('plF').replaceChildren(f);plOpen=plLien}
+  $('plF').replaceChildren(f);plOpen=plLien;if(/soundcloud\./.test(plLien))scCourts(f)}
  {const dz=/deezer\./.test(plLien),sp=/spotify\./.test(plLien);$('plHint').hidden=!(dz||sp);if(dz||sp){$('plLog').href=dz?'https://www.deezer.com/login':'https://accounts.spotify.com/login';$('plLog').textContent='connectez-vous à '+(dz?'Deezer':'Spotify')}}
  $('plT').textContent='Playlist · '+(SALLE?SALLE.nom:'Hall d\u2019accueil');p.style.top=Math.round(document.querySelector('header').getBoundingClientRect().bottom+6)+'px';
  p.hidden=false;$('plB').setAttribute('aria-expanded','true');setMini(!!mini&&!!e.auto);
