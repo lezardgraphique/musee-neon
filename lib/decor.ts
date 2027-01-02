@@ -33,6 +33,8 @@ export function cleanPlaylist(p: any) {
     aleatoire: p?.aleatoire === true,
     // la musique démarre d'elle-même au premier geste du visiteur
     auto: p?.auto === true,
+    // les visiteurs peuvent télécharger les morceaux importés (ceux d'Audius renvoient vers la page de l'artiste)
+    telecharger: p?.telecharger !== false,
     // tempo du lecteur en ligne (BPM) pour le DJ panda ; 0 = non réglé (100 par défaut)
     bpm: Number.isFinite(Number(p?.bpm)) ? Math.max(0, Math.min(200, Math.round(Number(p.bpm)))) : 0,
   };

@@ -313,10 +313,17 @@ ol.pl{margin:0;padding-left:22px;display:grid;gap:8px}ol.pl li{display:flex;flex
         <div class="row full" id="plDrop"><button type="button" class="ghost" id="plAdd">+ Importer des morceaux</button><input type="file" id="plFile" accept="audio/*" multiple hidden><span class="lead" style="margin:0">ou déposez plusieurs fichiers ici : titre et artiste sont lus dans les fichiers</span></div>
         <div class="row full" style="gap:10px;align-items:flex-end"><label>Musique automatique selon l'ambiance<select id="plAmb"><option value="calme">Calme (ambient, piano)</option><option value="lofi">Lo-fi chill</option><option value="jazz">Jazz lounge</option><option value="electro">Électro douce</option><option value="synthwave">Synthwave néon</option><option value="classique">Néo-classique</option><option value="vernissage">Vernissage (house lounge)</option></select></label>
           <label>Nombre<select id="plNb"><option>3</option><option selected>6</option><option>10</option></select></label><button type="button" class="ghost" id="plAuto">✨ Ajouter des musiques</button></div>
+        <div class="full" style="display:grid;gap:8px;padding:12px;border:1px solid var(--pink);border-radius:12px">
+          <b>🎛 Programmation intelligente</b>
+          <p class="lead" style="margin:0">L'IA lit l'espace (son nom, son introduction, ses œuvres) et compose une vraie playlist de morceaux complets d'artistes indépendants, à son image. Vos morceaux importés sont gardés en tête ; seuls les morceaux trouvés automatiquement sont remplacés. D'une salle à l'autre, la musique s'enchaîne en fondu, et continue si la salle suivante n'a pas de playlist.</p>
+          <div class="row"><button type="button" class="main sm" id="plIa">Composer pour cet espace</button><button type="button" class="ghost sm" id="plIaTout">Composer pour tous les espaces</button></div>
+          <p class="msg" id="plIaM" role="status"></p>
+        </div>
         <p class="lead full" style="margin:0">Morceaux d'artistes indépendants trouvés sur Audius, lus en entier et gratuitement ; le titre et l'artiste s'affichent pendant l'écoute. Écoutez-les, retirez ceux qui ne vous plaisent pas.</p>
         <div class="row full">
           <label class="chk"><input type="checkbox" id="plRnd"> <span>Lecture aléatoire</span></label>
-          <label class="chk"><input type="checkbox" id="plAutoOn"> <span>Lecture automatique dès l'arrivée</span></label></div>
+          <label class="chk"><input type="checkbox" id="plAutoOn"> <span>Lecture automatique dès l'arrivée</span></label>
+          <label class="chk"><input type="checkbox" id="plDl"> <span>Les visiteurs peuvent télécharger les morceaux (⬇ dans le lecteur)</span></label></div>
         <p class="lead full" style="margin:0">Lecture automatique : la musique démarre au premier geste du visiteur (toucher, clic ou touche), car les navigateurs bloquent le son avant ; un visiteur qui coupe le son n'est plus relancé.</p>
         <label class="full">Ou une playlist en ligne (Spotify, Deezer, YouTube, SoundCloud) : lien à coller<input id="plLien" type="url" maxlength="300" placeholder="https://open.spotify.com/playlist/…"></label>
         <div class="row full" style="gap:10px;align-items:flex-end"><label>Tempo de la playlist en ligne (BPM)<input id="plBpm" type="number" min="60" max="200" step="1" placeholder="100" style="width:110px"></label><button type="button" class="ghost sm" id="plTap">👆 Taper le tempo</button><span class="lead" id="plTapV" style="margin:0"></span></div>
@@ -816,7 +823,7 @@ $('lgColP').oninput = e => lgSet('couleur', e.target.value);
 const plOf = () => (deco.playlist = { pistes: [], lien: '', aleatoire: false, ...(deco.playlist || {}) });
 function renderPl() {
   const p = plOf();
-  $('plRnd').checked = !!p.aleatoire; $('plAutoOn').checked = !!p.auto; if (document.activeElement !== $('plBpm')) $('plBpm').value = p.bpm || ''; if (document.activeElement !== $('plLien')) $('plLien').value = p.lien || '';
+  $('plRnd').checked = !!p.aleatoire; $('plAutoOn').checked = !!p.auto; $('plDl').checked = p.telecharger !== false; if (document.activeElement !== $('plBpm')) $('plBpm').value = p.bpm || ''; if (document.activeElement !== $('plLien')) $('plLien').value = p.lien || '';
   $('plL').replaceChildren(...p.pistes.map((x, i) => {
     const t = el('input', { value: x.titre, maxLength: 80, ariaLabel: 'Titre du morceau' }); t.onchange = () => { x.titre = t.value.trim() || 'Morceau'; autoSave(); };
     const play = el('audio', { controls: true, preload: 'none', src: x.audius ? 'https://api.audius.co/v1/tracks/' + x.audius + '/stream?app_name=MuseeNeon' : '/api/audio/' + x.key }); play.style.height = '34px'; play.style.maxWidth = '200px';
@@ -949,6 +956,30 @@ $('plAuto').onclick = async () => {
 };
 $('plRnd').onchange = () => { plOf().aleatoire = $('plRnd').checked; autoSave(); };
 $('plAutoOn').onchange = () => { plOf().auto = $('plAutoOn').checked; autoSave(); };
+$('plDl').onchange = () => { plOf().telecharger = $('plDl').checked; autoSave(); };
+// Programmation intelligente : une playlist composée par l'IA pour un espace (les imports de l'artiste restent en tête)
+const iaMix = (p, r) => ({ ...p, pistes: [...(p.pistes || []).filter(x => x.key), ...r.pistes].slice(0, 60) });
+$('plIa').onclick = async () => {
+  const m = $('plIaM'), b = $('plIa'), id = $('dSpace').value; b.disabled = true; say(m, 'L\'IA écoute la salle et compose la playlist…', 'ok');
+  try { const p = plOf(), r = await api('musique-ia?espace=' + encodeURIComponent(id) + '&sauf=' + encodeURIComponent(p.pistes.filter(x => x.audius).map(x => x.audius).join(',')));
+    deco.playlist = iaMix(p, r); renderPl(); await autoSave(); say(m, (r.ia ? '' : 'IA indisponible, ambiance calme par défaut. ') + `« ${r.ambiance} » — ${r.pistes.length} morceaux (${r.requetes.join(', ')}). Écoutez-les et retirez ceux qui ne vous plaisent pas.`, 'ok'); }
+  catch (e) { say(m, e.message, 'err'); } finally { b.disabled = false; }
+};
+$('plIaTout').onclick = async () => {
+  const m = $('plIaM'), b = $('plIaTout'), spaces = [['', "Hall d'accueil"], ...salList().map(x => [x.id, x.nom])];
+  if (!confirm(`Composer une playlist pour les ${spaces.length} espaces ? Les morceaux trouvés automatiquement y sont remplacés ; vos imports sont gardés.`)) return;
+  b.disabled = true; const bilan = [];
+  for (const [id, nom] of spaces) {
+    say(m, `Composition : ${nom}… (${bilan.length + 1}/${spaces.length})`, 'ok');
+    try { const cur = id === $('dSpace').value, d = cur ? deco : { ...DECOR0, ...spaceDecor(id) }, p = { pistes: [], lien: '', aleatoire: false, ...(d.playlist || {}) };
+      const r = await api('musique-ia?espace=' + encodeURIComponent(id) + '&sauf=' + encodeURIComponent(p.pistes.filter(x => x.audius).map(x => x.audius).join(',')));
+      if (cur) { deco.playlist = iaMix(p, r); renderPl(); await autoSave(); }
+      else { const res = await send(id ? 'salles/' + id + '/decor' : 'decor', 'PUT', { ...d, playlist: iaMix(p, r) }); if (id) { const x = salList().find(y => y.id === id); if (x) x.decor = { ...res.decor }; } else state.decor = { ...res.decor }; }
+      bilan.push(`${nom} : « ${r.ambiance} »`); }
+    catch (e) { bilan.push(`${nom} : ${e.message}`); }
+  }
+  b.disabled = false; say(m, 'Playlists composées — ' + bilan.join(' · '), 'ok');
+};
 // Tempo du lecteur en ligne : saisi ou tapé en rythme (moyenne des derniers intervalles)
 $('plBpm').onchange = () => { const v = Math.round(+$('plBpm').value || 0); plOf().bpm = v ? Math.max(60, Math.min(200, v)) : 0; $('plBpm').value = plOf().bpm || ''; pushDeco(); autoSave(); };
 { let taps = []; $('plTap').onclick = () => { const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 2000) taps = []; taps.push(t); if (taps.length > 8) taps.shift();

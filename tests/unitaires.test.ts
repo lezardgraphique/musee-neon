@@ -103,3 +103,8 @@ test("salles : identifiants, dates et images de porte", () => {
   assert.equal(cleanDate("2026-12-28"), "2026-12-28"); assert.equal(cleanDate("demain"), "");
   assert.equal(PORTE_OK("oeuvres/porte.webp"), true); assert.equal(PORTE_OK("http://x/y.png"), false);
 });
+
+test("playlist : téléchargement autorisé par défaut, désactivable", () => {
+  assert.equal(cleanPlaylist({}).telecharger, true);
+  assert.equal(cleanPlaylist({ telecharger: false }).telecharger, false);
+});

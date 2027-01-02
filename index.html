@@ -138,7 +138,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     <p class="sub" id="sub">Hall d'accueil</p>
     <p class="sub" style="font-size:11px;opacity:.7">Fait avec ❤️, bienveillance & un brin de néon</p>
     <p id="vern" hidden></p>
-    <p id="np" hidden><span aria-hidden="true">♪</span> <span id="npT"></span> <button type="button" id="npN" aria-label="Morceau suivant">⏭</button></p>
+    <p id="np" hidden><span aria-hidden="true">♪</span> <span id="npT"></span> <a id="npD" hidden aria-label="Télécharger ce morceau">⬇</a><button type="button" id="npN" aria-label="Morceau suivant">⏭</button></p>
   </div>
   <div class="acts">
     <a id="toHall" class="btn" href="#hall" hidden aria-label="Retour au hall d'accueil"><span aria-hidden="true">‹</span> <span class="lg">Hall d'accueil</span><span class="sh">Hall</span></a>
@@ -165,6 +165,7 @@ a.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 <style>
 #np{margin:4px 0 0;font-size:13px;color:#bff6ff;display:inline-flex;gap:6px;align-items:center;padding:2px 4px 2px 10px;border:1px solid rgba(34,228,255,.45);border-radius:999px;background:rgba(7,6,12,.6);pointer-events:auto;max-width:min(92vw,420px)}
 #np #npT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#npD{display:inline-flex;min-height:28px;min-width:28px;align-items:center;justify-content:center;color:#bff6ff;text-decoration:none;font-size:14px}#npD[hidden]{display:none}
 #np button{min-height:28px;min-width:28px;padding:0;justify-content:center;border:0;background:transparent;font-size:14px}
 #plB[aria-expanded=true]{background:rgba(34,228,255,.16);border-color:var(--cyan)}
 #plP{position:fixed;left:12px;top:150px;z-index:6;width:min(300px,calc(100vw - 24px));background:rgba(14,12,24,.82);backdrop-filter:blur(6px);border:1px solid rgba(34,228,255,.45);border-radius:12px;box-shadow:0 0 18px rgba(34,228,255,.15);overflow:hidden}
@@ -2045,16 +2046,20 @@ $('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
  const npP=$('np'),npT=$('npT');
  let nextA=null,fading=false;const CF=5; // fondu enchaîné entre deux morceaux, comme un DJ
  const trackURL=p=>p.audius?'https://api.audius.co/v1/tracks/'+p.audius+'/stream?app_name=MuseeNeon':'/api/audio/'+p.key;
- const npLabel=p=>{npT.textContent=p.titre+(p.artiste?' — '+p.artiste:'');npT.title=p.audius?'Morceau de '+(p.artiste||'l’artiste')+', diffusé via Audius':''};
+ const npLabel=p=>{npT.textContent=p.titre+(p.artiste?' — '+p.artiste:'');npT.title=p.audius?'Morceau de '+(p.artiste||'l’artiste')+', diffusé via Audius':'';
+ // Téléchargement : les morceaux importés par l'artiste se téléchargent ; ceux d'Audius renvoient vers la page de leur artiste (ses conditions)
+ const d=$('npD'),ok=pl&&pl.telecharger!==false&&(p.key||p.lien);d.hidden=!ok;if(!ok)return;
+ if(p.key){d.href='/api/audio/'+p.key;d.download=(p.titre||'morceau').replace(/[\\/:*?"<>|]+/g,' ').trim()+'.'+(p.key.split('.').pop()||'mp3');d.removeAttribute('target');d.title='Télécharger « '+p.titre+' »'}
+ else{d.href=p.lien;d.removeAttribute('download');d.target='_blank';d.rel='noopener';d.title='Écouter ou télécharger sur la page de '+(p.artiste||'l’artiste')+' (Audius)'}};
  function wire(a,plain){if(!plain&&ensureAc()){try{ac.resume();const ms=ac.createMediaElementSource(a);ms.connect(master);if(!beatAn){beatAn=ac.createAnalyser();beatAn.fftSize=1024;beatAn.smoothingTimeConstant=.2}ms.connect(beatAn)}catch(e){}}}
  function ramp(a,to,ms){if(!a)return;const t0=performance.now(),v0=a.volume,id=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/ms);a.volume=Math.max(0,Math.min(1,v0+(to-v0)*k));if(k>=1){clearInterval(id);if(to<=0){try{a.pause();a.src=''}catch(e){}}}},50)}
  function killNext(){if(nextA){try{nextA.pause();nextA.src=''}catch(e){}nextA=null}fading=false}
  function stopTrack(){killNext();if(!au)return;const a=au;au=null;let v=a.volume;const t=setInterval(()=>{v-=.08;if(v<=0){clearInterval(t);a.pause();a.src=''}else a.volume=v},60);npP.hidden=true}
  function arm(a,p){a.ontimeupdate=()=>segue(a);a.onended=()=>{if(au===a){killNext();pi++;playTrack()}};a.onerror=()=>{if(au!==a)return;if(p.audius&&a.crossOrigin==='anonymous')return playTrack(true);killNext();pi++;if(pi<order.length*2)playTrack()}}
  // Morceaux importés (servis par le musée) ou Audius (lus en entier, crédit affiché). CORS refusé → rejoué sans effet de salle.
- function playTrack(plain){if(!pl||!pl.pistes.length)return;killNext();const p=pl.pistes[order[pi%order.length]];stopTrack();
+ let xfIn=0;function playTrack(plain){if(!pl||!pl.pistes.length)return;killNext();const p=pl.pistes[order[pi%order.length]];stopTrack();
   const a=new Audio();if(p.audius&&!plain)a.crossOrigin='anonymous';a.src=trackURL(p);a.volume=0;au=a;wire(a,plain);arm(a,p);
-  a.play().then(()=>ramp(a,.85,800)).catch(()=>{});npLabel(p);npP.hidden=false}
+  a.play().then(()=>ramp(a,.85,xfIn||800)).catch(()=>{});xfIn=0;npLabel(p);npP.hidden=false}
  // Fondu enchaîné façon DJ : le morceau suivant démarre avant la fin du courant et monte pendant que l'autre descend
  function segue(cur){if(au!==cur||fading||!pl||pl.pistes.length<2)return;const d=cur.duration;if(!isFinite(d)||d<CF*2)return;if(d-cur.currentTime>CF)return;
   fading=true;cur.ontimeupdate=null;cur.onended=null;const ni=pi+1,p=pl.pistes[order[ni%order.length]];
@@ -2068,7 +2073,8 @@ $('plR').onclick=()=>setMini(!$('plP').classList.contains('min'));
   if(!ensureAc())return;
   if(ac.state==='suspended')ac.resume();if(cur&&cur.kind===want)return;if(cur)cur.stop();cur={kind:want,stop:make(want)}}
  window.__ambiance=(k,p,d)=>{want=k||'aucune';sonB.hidden=APERCU;if(d){acou=d.acoustique||'naturelle';ambVol=d.ambVol==null?.7:d.ambVol;ambMix=!!d.ambMix}if(ac){room();ambLevel()}
-  const key=p&&p.pistes?p.pistes.map(x=>x.key||x.audius).join(','):'';if(p&&p.auto&&!APERCU)setTimeout(armAuto,0);if(key!==(pl&&pl.key)){if(au)stopTrack();pl=p&&p.pistes.length?{...p,key}:null;pi=0;
+  const key=p&&p.pistes?p.pistes.map(x=>x.key||x.audius).join(','):'';if(p&&p.auto&&!APERCU)setTimeout(armAuto,0);const garde=!key&&pl&&au&&!au.paused;if(garde){pl={...pl,telecharger:p?p.telecharger:pl.telecharger}}
+  else if(key!==(pl&&pl.key)){if(au&&!au.paused){killNext();const old=au;au=null;ramp(old,0,2600);xfIn=2600}else if(au)stopTrack();pl=p&&p.pistes.length?{...p,key}:null;pi=0;
    order=pl?pl.pistes.map((_,i)=>i):[];if(pl&&pl.aleatoire)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}}
   playlistLink(p&&p.lien);sync()};
  window.__sonOn=()=>on;window.__hasTracks=()=>!!music();
