@@ -114,8 +114,14 @@ test("playlist : uniquement les morceaux importés par l'artiste, aucune musique
   assert.deepEqual(p.pistes, [{ key: "audio-a.mp3", titre: "Le mien" }]);
 });
 
-test("playlist : ambiance SoundCloud automatique par défaut, thèmes connus seulement", () => {
+test("playlist : ambiance composée automatique par défaut, thèmes connus seulement", () => {
   assert.equal(cleanPlaylist({}).theme, "auto");
-  assert.equal(cleanPlaylist({ theme: "calme" }).theme, "calme");
+  assert.equal(cleanPlaylist({ theme: "jazz" }).theme, "jazz");
+  assert.equal(cleanPlaylist({ theme: "lien" }).theme, "lien");
   assert.equal(cleanPlaylist({ theme: "pirate" }).theme, "auto");
+});
+
+test("néons : réglés selon l'ambiance de la salle par défaut", () => {
+  assert.equal(cleanDecor({}).neonMusique, "auto");
+  assert.equal(cleanDecor({ neonMusique: "off" }).neonMusique, "off");
 });

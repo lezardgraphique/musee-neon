@@ -28,8 +28,8 @@ export function cleanPlaylist(p: any) {
     // les visiteurs peuvent télécharger les morceaux importés (ceux d'Audius renvoient vers la page de l'artiste)
     // les visiteurs peuvent télécharger les morceaux : seulement si l'artiste l'active (il doit en avoir le droit)
     telecharger: p?.telecharger === true,
-    // ambiance SoundCloud jouée quand l'espace n'a ni morceaux importés ni lien : automatique selon la salle par défaut
-    theme: ["auto", "vernissage", "lofi", "calme", "aucun"].includes(p?.theme) ? p.theme : "auto",
+    // ambiance composée par le musée quand l'espace n'a pas de morceaux importés (automatique selon la salle), ou « lien » pour la playlist en ligne
+    theme: ["auto", "vernissage", "lofi", "jazz", "calme", "lien", "aucun"].includes(p?.theme) ? p.theme : "auto",
     // tempo du lecteur en ligne (BPM) pour le DJ panda ; 0 = non réglé (100 par défaut)
     bpm: Number.isFinite(Number(p?.bpm)) ? Math.max(0, Math.min(200, Math.round(Number(p.bpm)))) : 0,
   };
@@ -66,7 +66,7 @@ export function cleanDecor(d: any): Decor {
     neon: NEONS.includes(d.neon) ? d.neon : DECOR0.neon,
     neonForce: bound(d.neonForce, 0, 1.5, DECOR0.neonForce),
     // Néons et musique : « doux » (teinte qui glisse), « fort » (couleur qui change à chaque temps), « off »
-    neonMusique: ["doux", "fort", "off"].includes(d.neonMusique) ? d.neonMusique : "doux",
+    neonMusique: ["auto", "doux", "fort", "off"].includes(d.neonMusique) ? d.neonMusique : "auto",
     murImage: IMG_OK(d.murImage) ? d.murImage : "",
     // Écran d'ouverture : une image en plein écran à l'arrivée dans l'espace, comme une affiche
     affiche: IMG_OK(d.affiche) ? d.affiche : "",
